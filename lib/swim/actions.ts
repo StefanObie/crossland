@@ -7,6 +7,7 @@ import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import type { Json } from "@/lib/supabase/database.types";
 import type { PoolLength } from "@/lib/results/points";
 import { publishLeagueResults } from "@/lib/results/actions";
+import { timeError } from "@/lib/scan/time";
 
 export interface SwimResultInput {
   athleteNo: number;
@@ -37,7 +38,6 @@ export interface SaveSwimResultsState {
   fatalError?: string;
 }
 
-const TIME_PATTERN = /^\d{2}:\d{2}\.\d{2}$/;
 const VALID_STATUS = new Set(["ok", "dns", "dnf", "dq"]);
 
 /**
@@ -45,9 +45,9 @@ const VALID_STATUS = new Set(["ok", "dns", "dnf", "dq"]);
  *
  * Validated server-side rather than trusted from the client: unlike the
  * start list, these rows have been hand-edited in the browser, so a bad
- * time or status can reach here even though the parser never produces one.
- * A malformed time would otherwise hit the check constraint as an opaque
- * database error.
+ * time or status can reach here. The database checks only a time's shape,
+ * so a malformed one would fail there with an opaque error, and one with 60
+ * or more seconds would be saved.
  */
 export async function saveSwimResults(
   league: LeagueRef,
@@ -229,8 +229,9 @@ async function currentActor(supabase: Supabase): Promise<string> {
  */
 function invalidRows(rows: SwimResultInput[]): string | null {
   for (const row of rows) {
-    if (row.swimTime !== null && !TIME_PATTERN.test(row.swimTime)) {
-      return `Athlete ${row.athleteNo}: time must be mm:SS.ss (got "${row.swimTime}").`;
+    const badTime = row.swimTime === null ? null : timeError(row.swimTime);
+    if (badTime) {
+      return `Athlete ${row.athleteNo}: ${badTime} (got "${row.swimTime}").`;
     }
     if (!VALID_STATUS.has(row.status)) {
       return `Athlete ${row.athleteNo}: unknown status "${row.status}".`;

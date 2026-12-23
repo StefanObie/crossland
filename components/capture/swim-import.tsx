@@ -50,6 +50,7 @@ import {
   type AthleteOption,
 } from "@/components/capture/athlete-combobox";
 import { TimeInput } from "@/components/capture/time-input";
+import { timeError } from "@/lib/scan/time";
 import { parseSwimResults } from "@/lib/swim/parse-results";
 import {
   duplicateAthletes,
@@ -86,8 +87,6 @@ export type ExistingSwimResult = SavedSwimResult;
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 /** How long polling runs after a save from Drive starts or restarts it. */
 const POLL_WINDOW_MS = 2 * 60 * 60 * 1000;
-
-const TIME_PATTERN = /^\d{2}:\d{2}\.\d{2}$/;
 
 const STATE_LABEL: Record<SwimRowState, string> = {
   matched: "Matched",
@@ -358,9 +357,12 @@ export function SwimImport({
     [rows.length, keptRows, roster],
   );
 
-  const invalidTime = savableRows.find(
-    (r) => r.time !== null && !TIME_PATTERN.test(r.time),
-  );
+  const invalidTime = savableRows
+    .map((row) => ({
+      row,
+      error: row.time === null ? null : timeError(row.time),
+    }))
+    .find(({ error }) => error !== null);
 
   const blocked =
     unresolvedCount > 0 || duplicates.length > 0 || invalidTime !== undefined;
@@ -669,8 +671,8 @@ export function SwimImport({
 
       {invalidTime && (
         <p className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">
-          {invalidTime.athleteName ?? invalidTime.athleteNo}: time must be
-          mm:SS.ss
+          {invalidTime.row.athleteName ?? invalidTime.row.athleteNo}:{" "}
+          {invalidTime.error}
         </p>
       )}
 
