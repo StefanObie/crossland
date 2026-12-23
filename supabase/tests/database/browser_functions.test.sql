@@ -54,12 +54,12 @@ select set_eq(
 
 -- The caller's identity comes from auth.uid(), and a secret is passed only to
 -- a function that service_role alone may execute. So an input parameter is
--- refused if its name suggests an identity or a secret, which any name with
--- user_id or caller in it does, or if it has no name to judge it by. Only
--- member_user_id is let through: it names the Member being changed, not the
--- caller. Case doesn't matter, and output columns (modes o and t) don't count.
--- argtypes gives every parameter a row, as proargnames is null when none is
--- named.
+-- refused if its name suggests an identity or a secret, or if it has no name to
+-- judge it by. Any name with user_id or caller in it is refused, even one that
+-- means the Caller Role. Only member_user_id is let through: it names the
+-- Member being changed, not the caller. Case doesn't matter, and output columns
+-- (modes o and t) don't count. argtypes gives every parameter a row, as
+-- proargnames is null when none is named.
 select is_empty(
   $$ select f.signature, coalesce(nullif(a.name, ''), '(unnamed)')
        from browser_function f
