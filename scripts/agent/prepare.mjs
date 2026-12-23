@@ -20,6 +20,7 @@ import {
   issueOf,
   MARKS,
   MAX_CI_FIXES,
+  MAX_MINUTES,
   MODELS,
   openReviews,
   ticketProblems,
@@ -156,6 +157,9 @@ function failingOutput(checks) {
 const number = Number(process.env.NUMBER);
 if (!Number.isInteger(number) || number < 1)
   refuse("Give an issue or PR number.");
+const minutes = Number(process.env.MINUTES);
+if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES)
+  refuse(`Give a number of minutes from 1 to ${MAX_MINUTES}.`);
 
 let issue = api(`issues/${number}`);
 let plan;

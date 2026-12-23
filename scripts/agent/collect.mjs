@@ -14,13 +14,15 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join, relative } from "node:path";
 
-import { holdsToken, readSession } from "./rules.mjs";
+import { holdsToken, readSession, wasCutShort } from "./rules.mjs";
 
-const { OUT, BRANCH, EXECUTION_FILE } = process.env;
+const { OUT, BRANCH, EXECUTION_FILE, MINUTES, STARTED } = process.env;
+const cutShort = wasCutShort(Number(MINUTES), Date.now() / 1000 - STARTED);
 const git = (...args) =>
   execFileSync("git", args, { maxBuffer: 1024 ** 3 })
     .toString()
@@ -36,6 +38,8 @@ const session = readSession(
 const finished = ["pr.md", "question.md", "failed.md"].some((f) =>
   existsSync(join(".agent", f)),
 );
+// Claude can be stopped in the middle of a commit.
+rmSync(".git/index.lock", { force: true });
 const uncommitted = git("status", "--porcelain");
 if (uncommitted && !finished) {
   // Stopped half-way: keep what it had, hooks or not.
@@ -86,6 +90,7 @@ writeFileSync(
   join(OUT, "result.json"),
   JSON.stringify({
     session,
+    cutShort,
     commits,
     leaked,
     leftUncommitted:

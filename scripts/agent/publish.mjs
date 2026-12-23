@@ -210,16 +210,19 @@ function main() {
         `::warning::${result.leftUncommitted} changed files were not committed.`,
       );
     }
-  } else if (session?.limit) {
+  } else if (session?.limit || result?.cutShort) {
     const stops = limitStops(all(`issues/${issue}/comments`), BOT) + 1;
     if (stops >= MAX_LIMIT_STOPS) {
       fail(
-        `it hit the plan's limit ${stops} times. The ticket is probably too big.`,
+        `the plan's limit stopped it ${stops} times. The ticket is probably too big.`,
       );
     } else {
+      const why = session?.limit
+        ? `The plan's limit stopped this run (resets ${session.resets ?? "at an unknown time"}).`
+        : "This run was stopped because the plan's session was about to reset.";
       stop(
         [pr ? "agent:pr-open" : "agent:queued"],
-        `The plan's limit stopped this run (resets ${session.resets ?? "at an unknown time"}).${hasCommits() ? ` The next run continues from [${BRANCH}](${branchUrl}).` : ""}`,
+        `${why}${hasCommits() ? ` The next run continues from [${BRANCH}](${branchUrl}).` : ""}`,
         MARKS.limit,
       );
     }

@@ -4,6 +4,8 @@
 export const MODELS = { sonnet: "claude-sonnet-5-6", opus: "claude-opus-5-6" };
 export const MAX_CI_FIXES = 2;
 export const MAX_LIMIT_STOPS = 3;
+/** The longest a run may take. The orchestrator gives less near a reset. */
+export const MAX_MINUTES = 90;
 
 const HEADINGS = [
   "What to build",
@@ -93,6 +95,13 @@ export function limitStops(comments, bot) {
   }
   return stops;
 }
+
+/**
+ * Whether the orchestrator's time limit stopped a run, so that it can go on
+ * later. A run that used all of MAX_MINUTES is stuck or too big instead.
+ */
+export const wasCutShort = (minutes, seconds) =>
+  minutes < MAX_MINUTES && seconds >= minutes * 60;
 
 const botComments = (comments, bot) =>
   comments.filter((c) => c.user?.login === bot);
