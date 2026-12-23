@@ -14,6 +14,7 @@ import {
   readPrText,
   readSession,
   ticketProblems,
+  wasCutShort,
 } from "./rules.mjs";
 
 const OWNER = "maintainer";
@@ -35,6 +36,16 @@ const ticket = (change = {}) => ({
   labels: [{ name: "ready-for-agent" }],
   body,
   ...change,
+});
+
+describe("wasCutShort", () => {
+  it.each([
+    ["stopped by the orchestrator's limit", 40, 40 * 60 + 5, true],
+    ["ended by itself", 40, 12 * 60, false],
+    ["used the full 90 minutes", 90, 90 * 60 + 5, false],
+  ])("%s", (_, minutes, seconds, expected) => {
+    expect(wasCutShort(minutes, seconds)).toBe(expected);
+  });
 });
 
 describe("ticketProblems", () => {

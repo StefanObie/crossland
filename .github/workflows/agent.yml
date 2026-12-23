@@ -12,6 +12,10 @@ on:
         description: A ticket to build, or an agent's PR to fix
         required: true
         type: string
+      minutes:
+        description: Stop Claude after this many minutes, at most 90
+        default: "90"
+        type: string
 
 # One agent at a time. Others wait their turn.
 concurrency:
@@ -56,6 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ inputs.number }}
+          MINUTES: ${{ inputs.minutes }}
 
   # Holds the Claude token and a GitHub token that can only read. Everything it
   # hands on is treated as the agent's word, never run.
@@ -112,10 +117,11 @@ jobs:
           key: playwright-${{ hashFiles('package-lock.json') }}
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
 
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - id: claude
         name: Run Claude
         continue-on-error: true
-        timeout-minutes: 90
+        timeout-minutes: ${{ fromJSON(inputs.minutes) }}
         uses: anthropics/claude-code-action@v1
         # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB can't be set: it turns auto mode off,
         # and then every edit is refused. collect.mjs looks for a leaked token.
@@ -137,6 +143,7 @@ jobs:
         run: node "$RUNNER_TEMP/pipeline/collect.mjs"
         env:
           EXECUTION_FILE: ${{ runner.temp }}/claude-execution-output.json
+          MINUTES: ${{ inputs.minutes }}
       - if: always() && steps.claude.outcome != 'skipped'
         uses: actions/upload-artifact@v7
         with:

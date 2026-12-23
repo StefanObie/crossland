@@ -11,6 +11,14 @@ How a ticket becomes a PR without anyone at the keyboard. The workflow is `.gith
 
 One run goes at a time, and others wait.
 
+## In the background
+
+Add `agent:queued` to a ticket, and a script on the maintainer's own machine starts it when the Claude plan has room. It only starts a run inside a session of the plan that is already open. PR fixes need no label: they go first, then the ticket queued longest.
+
+- Each time the label is added, the ticket gets one run. If the workflow refuses the ticket, take the label off, fix the ticket and add it again.
+- `minutes` stops Claude before the plan's session resets, so that a run never opens a session of its own. "Run now" leaves it at 90, the most a run can get.
+- The script's token can only start workflows. Its limits and its code are kept out of this repo, where an agent could change them.
+
 ## The three jobs
 
 | Job                | What it does                                                        | What it can reach                                  |
@@ -35,7 +43,7 @@ Everything is in `.agent/`, which git ignores:
 | `replies.json` | Its answers to the comments of a review          |
 | `screenshots/` | Copied to the `agent-evidence` branch            |
 
-With none of the first three, the run was cut short. If that was the plan's limit, the ticket gets `agent:queued`, and the next run continues from its branch. Three limit stops in a row count as a failure, and so do two failed CI fixes.
+With none of the first three, the run was cut short. If that was the plan's limit, or a time limit below 90 minutes, the ticket gets `agent:queued`, and the next run continues from its branch. Three limit stops in a row count as a failure, and so do two failed CI fixes.
 
 ## Learning from a run
 
