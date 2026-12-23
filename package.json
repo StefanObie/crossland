@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "prepare": "husky",
     "check:personal-data": "node scripts/check-personal-data.mjs",
+    "sign-in": "node scripts/sign-in.mjs",
     "env:local": "node scripts/local-env.mjs",
     "db:start": "supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "db:test": "supabase test db",
