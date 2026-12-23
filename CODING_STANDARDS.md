@@ -1,6 +1,6 @@
 # Coding standards
 
-Judgement calls that no tool checks. ESLint, TypeScript, Prettier and the `npm run` checks cover the rest.
+Judgement calls that no tool checks. oxlint, TypeScript, oxfmt and the `npm run` checks cover the rest.
 
 ## Everywhere
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { createLeague, type CreateLeagueState } from "@/lib/leagues/actions";
 import { POOL_LENGTHS } from "@/lib/results/points";
@@ -35,6 +35,7 @@ export function CreateLeagueForm({
     createLeague,
     initialState,
   );
+  const [currentYear] = useState(() => new Date().getFullYear());
 
   return (
     <form action={formAction} className="max-w-sm">
@@ -80,7 +81,7 @@ export function CreateLeagueForm({
             name="season"
             type="number"
             required
-            defaultValue={new Date().getFullYear()}
+            defaultValue={currentYear}
           />
         </Field>
         <Field>
