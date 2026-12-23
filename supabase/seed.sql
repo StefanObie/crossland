@@ -4,16 +4,19 @@
 -- and what the capture screens record are seeded — no run_result or
 -- audit_log rows, so every heat is still waiting to be reconciled.
 --
+-- Every athlete is invented: numbered from 90001, with a plainly made-up name.
+--
 --   Heat 1: a clean run. 10 on the roster, 10 times, 10 positions.
 --   Heat 2: a messy run for reconciliation to work through —
 --           time seq 4 is a Missed finish, seq 7 was undone (voided) and
 --           re-pressed as seq 8, position 6 is a Skip, and position 11 is
---           athlete 121 from heat 3, so the Position screen reads 11 / 10.
+--           athlete 90021 from heat 3, so the Position screen reads 11 / 10.
 --   Heat 3: start list only, not started, for trying the capture screens.
 --
 -- League 1 belongs to Gauteng North Biathlon, which the organizations
 -- migration creates. Sign in locally with one of these emails (the code
--- arrives in Mailpit) to see League 1 as that Role:
+-- arrives in Mailpit), or open a signed-in browser with `npm run sign-in
+-- <role>`, to see League 1 as that Role:
 --
 --   admin@example.com       Admin of the Organization
 --   timekeeper@example.com  Timekeeper on League 1's team
@@ -28,41 +31,41 @@
 
 insert into athlete (organization_id, athlete_no, full_name, gender)
 select (select id from organization where name = 'Gauteng North Biathlon'), athlete_no, full_name, gender::gender from (values
-  (101, 'Liam Botha', 'M'),
-  (102, 'Emma van Wyk', 'F'),
-  (103, 'Noah Naidoo', 'M'),
-  (104, 'Mia Dlamini', 'F'),
-  (105, 'Ethan Pretorius', 'M'),
-  (106, 'Olivia Mokoena', 'F'),
-  (107, 'Lucas Smit', 'M'),
-  (108, 'Ava Jacobs', 'F'),
-  (109, 'Daniel Khumalo', 'M'),
-  (110, 'Zoe Fourie', 'F'),
-  (111, 'Jacob Venter', 'M'),
-  (112, 'Chloe Nel', 'F'),
-  (113, 'Ruben Maharaj', 'M'),
-  (114, 'Lily Coetzee', 'F'),
-  (115, 'Adam Mahlangu', 'M'),
-  (116, 'Grace du Toit', 'F'),
-  (117, 'Luke Petersen', 'M'),
-  (118, 'Hannah Kruger', 'F'),
-  (119, 'Sipho Ndlovu', 'M'),
-  (120, 'Megan Swart', 'F'),
-  (121, 'Pieter Meyer', 'M'),
-  (122, 'Nadia Joubert', 'F'),
-  (123, 'Thabo Zulu', 'M'),
-  (124, 'Karen Visser', 'F'),
-  (125, 'Johan Steyn', 'M'),
-  (126, 'Anne le Roux', 'F'),
-  (127, 'Willem Brink', 'M'),
-  (128, 'Sarah Adams', 'F'),
-  (129, 'Kobus Viljoen', 'M')
+  (90001, 'Adam Fictional', 'M'),
+  (90002, 'Bella Madeup', 'F'),
+  (90003, 'Caleb Pretend', 'M'),
+  (90004, 'Daisy Imaginary', 'F'),
+  (90005, 'Eli Placeholder', 'M'),
+  (90006, 'Freya Fictional', 'F'),
+  (90007, 'Gus Madeup', 'M'),
+  (90008, 'Hazel Pretend', 'F'),
+  (90009, 'Ivan Imaginary', 'M'),
+  (90010, 'Jade Placeholder', 'F'),
+  (90011, 'Kian Fictional', 'M'),
+  (90012, 'Luna Madeup', 'F'),
+  (90013, 'Milo Pretend', 'M'),
+  (90014, 'Nora Imaginary', 'F'),
+  (90015, 'Otto Placeholder', 'M'),
+  (90016, 'Poppy Fictional', 'F'),
+  (90017, 'Quinn Madeup', 'M'),
+  (90018, 'Rosa Pretend', 'F'),
+  (90019, 'Seth Imaginary', 'M'),
+  (90020, 'Tessa Placeholder', 'F'),
+  (90021, 'Umar Fictional', 'M'),
+  (90022, 'Vera Madeup', 'F'),
+  (90023, 'Wade Pretend', 'M'),
+  (90024, 'Xena Imaginary', 'F'),
+  (90025, 'Yusuf Placeholder', 'M'),
+  (90026, 'Zelda Fictional', 'F'),
+  (90027, 'Arlo Madeup', 'M'),
+  (90028, 'Bianca Pretend', 'F'),
+  (90029, 'Cyrus Imaginary', 'M')
 ) as v (athlete_no, full_name, gender);
 
--- Estimated birth years for the age bonus on League 2 (ADR 0007). 129 has none,
--- so a bonus of 0, and 124 is young for Masters, so also 0.
+-- Estimated birth years for the age bonus on League 2 (ADR 0007). 90029 has none,
+-- so a bonus of 0, and 90024 is young for Masters, so also 0.
 update athlete set birth_year = v.birth_year
-from (values (121, 1990), (123, 1979), (124, 1988), (125, 1970), (126, 1975)) as v (athlete_no, birth_year)
+from (values (90021, 1990), (90023, 1979), (90024, 1988), (90025, 1970), (90026, 1975)) as v (athlete_no, birth_year)
 where athlete.athlete_no = v.athlete_no
   and athlete.organization_id = (select id from organization where name = 'Gauteng North Biathlon');
 
@@ -154,34 +157,34 @@ from organization, (values
 where name = 'Gauteng North Biathlon';
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
-  (1, 101, 1, 1, 1, 'U13'),
-  (1, 102, 1, 1, 2, 'U13'),
-  (1, 103, 1, 1, 3, 'U13'),
-  (1, 104, 1, 1, 4, 'U13'),
-  (1, 105, 1, 1, 5, 'U15'),
-  (1, 106, 1, 1, 6, 'U15'),
-  (1, 107, 1, 1, 7, 'U15'),
-  (1, 108, 1, 1, 8, 'U15'),
-  (1, 109, 1, 2, 1, 'U15'),
-  (1, 110, 1, 2, 2, 'U15'),
-  (1, 111, 2, 2, 3, 'U17'),
-  (1, 112, 2, 2, 4, 'U17'),
-  (1, 113, 2, 2, 5, 'U17'),
-  (1, 114, 2, 2, 6, 'U17'),
-  (1, 115, 2, 2, 7, 'U19'),
-  (1, 116, 2, 2, 8, 'U19'),
-  (1, 117, 2, 3, 1, 'U19'),
-  (1, 118, 2, 3, 2, 'U19'),
-  (1, 119, 2, 3, 3, 'JNR'),
-  (1, 120, 2, 3, 4, 'JNR'),
-  (1, 121, 3, 3, 5, 'SEN'),
-  (1, 122, 3, 3, 6, 'SEN'),
-  (1, 123, 3, 3, 7, 'M40'),
-  (1, 124, 3, 3, 8, 'M40'),
-  (1, 125, 3, 4, 1, 'M50'),
-  (1, 126, 3, 4, 2, 'M50'),
-  (1, 127, 3, 4, 3, 'M60'),
-  (1, 128, 3, 4, 4, 'SN');
+  (1, 90001, 1, 1, 1, 'U13'),
+  (1, 90002, 1, 1, 2, 'U13'),
+  (1, 90003, 1, 1, 3, 'U13'),
+  (1, 90004, 1, 1, 4, 'U13'),
+  (1, 90005, 1, 1, 5, 'U15'),
+  (1, 90006, 1, 1, 6, 'U15'),
+  (1, 90007, 1, 1, 7, 'U15'),
+  (1, 90008, 1, 1, 8, 'U15'),
+  (1, 90009, 1, 2, 1, 'U15'),
+  (1, 90010, 1, 2, 2, 'U15'),
+  (1, 90011, 2, 2, 3, 'U17'),
+  (1, 90012, 2, 2, 4, 'U17'),
+  (1, 90013, 2, 2, 5, 'U17'),
+  (1, 90014, 2, 2, 6, 'U17'),
+  (1, 90015, 2, 2, 7, 'U19'),
+  (1, 90016, 2, 2, 8, 'U19'),
+  (1, 90017, 2, 3, 1, 'U19'),
+  (1, 90018, 2, 3, 2, 'U19'),
+  (1, 90019, 2, 3, 3, 'JNR'),
+  (1, 90020, 2, 3, 4, 'JNR'),
+  (1, 90021, 3, 3, 5, 'SEN'),
+  (1, 90022, 3, 3, 6, 'SEN'),
+  (1, 90023, 3, 3, 7, 'M40'),
+  (1, 90024, 3, 3, 8, 'M40'),
+  (1, 90025, 3, 4, 1, 'M50'),
+  (1, 90026, 3, 4, 2, 'M50'),
+  (1, 90027, 3, 4, 3, 'M60'),
+  (1, 90028, 3, 4, 4, 'SN');
 
 insert into league_race (league_id, run_heat, started_at, device_id) values
   (1, 1, '2026-08-25T09:00:00+02:00', 'seed-timer'),
@@ -211,36 +214,36 @@ insert into time_capture (id, league_id, run_heat, seq, elapsed_time, is_placeho
   ('01K5SEEDTH2N11000000000000', 1, 2, 11, '07:15.40', false, 'seed-timer', '2026-08-25T09:27:15.400000+02:00', false, null);
 
 insert into position_capture (id, league_id, run_heat, position, athlete_no, device_id, scanned_at) values
-  ('01K5SEEDPH1N01000000000000', 1, 1, 1, 105, 'seed-position', '2026-08-25T09:06:56.200000+02:00'),
-  ('01K5SEEDPH1N02000000000000', 1, 1, 2, 101, 'seed-position', '2026-08-25T09:07:03.930000+02:00'),
-  ('01K5SEEDPH1N03000000000000', 1, 1, 3, 109, 'seed-position', '2026-08-25T09:07:10.070000+02:00'),
-  ('01K5SEEDPH1N04000000000000', 1, 1, 4, 102, 'seed-position', '2026-08-25T09:07:17.660000+02:00'),
-  ('01K5SEEDPH1N05000000000000', 1, 1, 5, 107, 'seed-position', '2026-08-25T09:07:25.410000+02:00'),
-  ('01K5SEEDPH1N06000000000000', 1, 1, 6, 106, 'seed-position', '2026-08-25T09:07:33.020000+02:00'),
-  ('01K5SEEDPH1N07000000000000', 1, 1, 7, 103, 'seed-position', '2026-08-25T09:07:39.850000+02:00'),
-  ('01K5SEEDPH1N08000000000000', 1, 1, 8, 110, 'seed-position', '2026-08-25T09:07:48.190000+02:00'),
-  ('01K5SEEDPH1N09000000000000', 1, 1, 9, 104, 'seed-position', '2026-08-25T09:08:02.500000+02:00'),
-  ('01K5SEEDPH1N10000000000000', 1, 1, 10, 108, 'seed-position', '2026-08-25T09:08:20.340000+02:00'),
-  ('01K5SEEDPH2N01000000000000', 1, 2, 1, 115, 'seed-position', '2026-08-25T09:26:13.120000+02:00'),
-  ('01K5SEEDPH2N02000000000000', 1, 2, 2, 119, 'seed-position', '2026-08-25T09:26:18.470000+02:00'),
-  ('01K5SEEDPH2N03000000000000', 1, 2, 3, 111, 'seed-position', '2026-08-25T09:26:26.900000+02:00'),
-  ('01K5SEEDPH2N04000000000000', 1, 2, 4, 117, 'seed-position', '2026-08-25T09:26:34.330000+02:00'),
-  ('01K5SEEDPH2N05000000000000', 1, 2, 5, 113, 'seed-position', '2026-08-25T09:26:41.080000+02:00'),
+  ('01K5SEEDPH1N01000000000000', 1, 1, 1, 90005, 'seed-position', '2026-08-25T09:06:56.200000+02:00'),
+  ('01K5SEEDPH1N02000000000000', 1, 1, 2, 90001, 'seed-position', '2026-08-25T09:07:03.930000+02:00'),
+  ('01K5SEEDPH1N03000000000000', 1, 1, 3, 90009, 'seed-position', '2026-08-25T09:07:10.070000+02:00'),
+  ('01K5SEEDPH1N04000000000000', 1, 1, 4, 90002, 'seed-position', '2026-08-25T09:07:17.660000+02:00'),
+  ('01K5SEEDPH1N05000000000000', 1, 1, 5, 90007, 'seed-position', '2026-08-25T09:07:25.410000+02:00'),
+  ('01K5SEEDPH1N06000000000000', 1, 1, 6, 90006, 'seed-position', '2026-08-25T09:07:33.020000+02:00'),
+  ('01K5SEEDPH1N07000000000000', 1, 1, 7, 90003, 'seed-position', '2026-08-25T09:07:39.850000+02:00'),
+  ('01K5SEEDPH1N08000000000000', 1, 1, 8, 90010, 'seed-position', '2026-08-25T09:07:48.190000+02:00'),
+  ('01K5SEEDPH1N09000000000000', 1, 1, 9, 90004, 'seed-position', '2026-08-25T09:08:02.500000+02:00'),
+  ('01K5SEEDPH1N10000000000000', 1, 1, 10, 90008, 'seed-position', '2026-08-25T09:08:20.340000+02:00'),
+  ('01K5SEEDPH2N01000000000000', 1, 2, 1, 90015, 'seed-position', '2026-08-25T09:26:13.120000+02:00'),
+  ('01K5SEEDPH2N02000000000000', 1, 2, 2, 90019, 'seed-position', '2026-08-25T09:26:18.470000+02:00'),
+  ('01K5SEEDPH2N03000000000000', 1, 2, 3, 90011, 'seed-position', '2026-08-25T09:26:26.900000+02:00'),
+  ('01K5SEEDPH2N04000000000000', 1, 2, 4, 90017, 'seed-position', '2026-08-25T09:26:34.330000+02:00'),
+  ('01K5SEEDPH2N05000000000000', 1, 2, 5, 90013, 'seed-position', '2026-08-25T09:26:41.080000+02:00'),
   ('01K5SEEDPH2N06000000000000', 1, 2, 6, null, 'seed-position', '2026-08-25T09:26:49.710000+02:00'),
-  ('01K5SEEDPH2N07000000000000', 1, 2, 7, 112, 'seed-position', '2026-08-25T09:26:57.550000+02:00'),
-  ('01K5SEEDPH2N08000000000000', 1, 2, 8, 116, 'seed-position', '2026-08-25T09:27:05.160000+02:00'),
-  ('01K5SEEDPH2N09000000000000', 1, 2, 9, 120, 'seed-position', '2026-08-25T09:27:16.880000+02:00'),
-  ('01K5SEEDPH2N10000000000000', 1, 2, 10, 114, 'seed-position', '2026-08-25T09:27:30.400000+02:00'),
-  ('01K5SEEDPH2N11000000000000', 1, 2, 11, 121, 'seed-position', '2026-08-25T09:27:30.400000+02:00');
+  ('01K5SEEDPH2N07000000000000', 1, 2, 7, 90012, 'seed-position', '2026-08-25T09:26:57.550000+02:00'),
+  ('01K5SEEDPH2N08000000000000', 1, 2, 8, 90016, 'seed-position', '2026-08-25T09:27:05.160000+02:00'),
+  ('01K5SEEDPH2N09000000000000', 1, 2, 9, 90020, 'seed-position', '2026-08-25T09:27:16.880000+02:00'),
+  ('01K5SEEDPH2N10000000000000', 1, 2, 10, 90014, 'seed-position', '2026-08-25T09:27:30.400000+02:00'),
+  ('01K5SEEDPH2N11000000000000', 1, 2, 11, 90021, 'seed-position', '2026-08-25T09:27:30.400000+02:00');
 
 -- League 2: a finished day to look at the public results page. Heats 1 and 2
 -- are Closed, heat 3 is still open, so its run times are not shown yet.
 -- Public at /results/gauteng-north-biathlon-results-demo. The mix covers a
--- tie (101 and 103), a run-only athlete (109), a swim-only athlete (111),
--- no-shows (110, 128) and an athlete in heat 3 with no published time yet
--- (122), none of whom are listed, and a Masters 80+ athlete (127). Masters
--- show the age bonus: 123's
--- bonus puts 123 ahead of 129, who is faster but has no birth year, and 121 has
+-- tie (90001 and 90003), a run-only athlete (90009), a swim-only athlete (90011),
+-- no-shows (90010, 90028) and an athlete in heat 3 with no published time yet
+-- (90022), none of whom are listed, and a Masters 80+ athlete (90027). Masters
+-- show the age bonus: 90023's
+-- bonus puts 90023 ahead of 90029, who is faster but has no birth year, and 90021 has
 -- a birth year but only a swim, so no bonus.
 insert into league (id, name, league_date, season, organization_id) overriding system value
 select 2, 'Results Demo', '2026-09-26', 2026, id
@@ -249,35 +252,35 @@ from organization where name = 'Gauteng North Biathlon';
 select setval(pg_get_serial_sequence('league', 'id'), (select max(id) from league));
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
-  (2, 101, 1, 1, 1, 'U13'),
-  (2, 102, 1, 1, 2, 'U13'),
-  (2, 103, 1, 1, 3, 'U13'),
-  (2, 104, 1, 1, 4, 'U13'),
-  (2, 105, 1, 1, 5, 'U15'),
-  (2, 106, 1, 1, 6, 'U15'),
-  (2, 107, 1, 1, 7, 'U15'),
-  (2, 108, 1, 1, 8, 'U15'),
-  (2, 109, 1, 2, 1, 'U15'),
-  (2, 110, 1, 2, 2, 'U15'),
-  (2, 111, 2, 2, 3, 'U17'),
-  (2, 112, 2, 2, 4, 'U17'),
-  (2, 113, 2, 2, 5, 'U17'),
-  (2, 114, 2, 2, 6, 'U17'),
-  (2, 115, 2, 2, 7, 'U19'),
-  (2, 116, 2, 2, 8, 'U19'),
-  (2, 117, 2, 3, 1, 'U19'),
-  (2, 118, 2, 3, 2, 'U19'),
-  (2, 119, 2, 3, 3, 'JNR'),
-  (2, 120, 2, 3, 4, 'JNR'),
-  (2, 121, 3, 3, 5, 'SEN'),
-  (2, 122, 3, 3, 6, 'SEN'),
-  (2, 123, 2, 3, 7, 'M40'),
-  (2, 124, 2, 3, 8, 'M40'),
-  (2, 125, 2, 4, 1, 'M50'),
-  (2, 126, 2, 4, 2, 'M50'),
-  (2, 127, 3, 4, 3, 'M80'),
-  (2, 128, 3, 4, 4, 'SN'),
-  (2, 129, 2, 4, 5, 'M40');
+  (2, 90001, 1, 1, 1, 'U13'),
+  (2, 90002, 1, 1, 2, 'U13'),
+  (2, 90003, 1, 1, 3, 'U13'),
+  (2, 90004, 1, 1, 4, 'U13'),
+  (2, 90005, 1, 1, 5, 'U15'),
+  (2, 90006, 1, 1, 6, 'U15'),
+  (2, 90007, 1, 1, 7, 'U15'),
+  (2, 90008, 1, 1, 8, 'U15'),
+  (2, 90009, 1, 2, 1, 'U15'),
+  (2, 90010, 1, 2, 2, 'U15'),
+  (2, 90011, 2, 2, 3, 'U17'),
+  (2, 90012, 2, 2, 4, 'U17'),
+  (2, 90013, 2, 2, 5, 'U17'),
+  (2, 90014, 2, 2, 6, 'U17'),
+  (2, 90015, 2, 2, 7, 'U19'),
+  (2, 90016, 2, 2, 8, 'U19'),
+  (2, 90017, 2, 3, 1, 'U19'),
+  (2, 90018, 2, 3, 2, 'U19'),
+  (2, 90019, 2, 3, 3, 'JNR'),
+  (2, 90020, 2, 3, 4, 'JNR'),
+  (2, 90021, 3, 3, 5, 'SEN'),
+  (2, 90022, 3, 3, 6, 'SEN'),
+  (2, 90023, 2, 3, 7, 'M40'),
+  (2, 90024, 2, 3, 8, 'M40'),
+  (2, 90025, 2, 4, 1, 'M50'),
+  (2, 90026, 2, 4, 2, 'M50'),
+  (2, 90027, 3, 4, 3, 'M80'),
+  (2, 90028, 3, 4, 4, 'SN'),
+  (2, 90029, 2, 4, 5, 'M40');
 
 insert into league_race (league_id, run_heat, started_at, device_id, closed_at, closed_by) values
   (2, 1, '2026-09-26T09:00:00+02:00', 'seed-timer', '2026-09-26T09:40:00+02:00', 'seed-official'),
@@ -285,53 +288,53 @@ insert into league_race (league_id, run_heat, started_at, device_id, closed_at, 
   (2, 3, '2026-09-26T09:40:00+02:00', 'seed-timer', null, null);
 
 insert into run_result (league_id, athlete_no, run_heat, run_time, status, source) values
-  (2, 101, 1, '02:57.66', 'ok', 'seed'),
-  (2, 102, 1, '03:10.43', 'ok', 'seed'),
-  (2, 103, 1, '02:57.66', 'ok', 'seed'),
-  (2, 104, 1, '02:49.09', 'ok', 'seed'),
-  (2, 105, 1, '02:34.35', 'ok', 'seed'),
-  (2, 106, 1, '02:41.51', 'ok', 'seed'),
-  (2, 107, 1, '02:48.28', 'ok', 'seed'),
-  (2, 108, 1, '02:43.46', 'ok', 'seed'),
-  (2, 109, 1, '02:55.59', 'ok', 'seed'),
-  (2, 112, 2, '03:04.15', 'ok', 'seed'),
-  (2, 113, 2, '02:52.90', 'ok', 'seed'),
-  (2, 114, 2, '02:34.19', 'ok', 'seed'),
-  (2, 115, 2, '02:26.11', 'ok', 'seed'),
-  (2, 116, 2, '02:46.51', 'ok', 'seed'),
-  (2, 117, 2, '02:38.00', 'ok', 'seed'),
-  (2, 118, 2, '02:59.72', 'ok', 'seed'),
-  (2, 119, 2, '02:23.15', 'ok', 'seed'),
-  (2, 120, 2, '03:08.49', 'ok', 'seed'),
-  (2, 123, 2, '02:44.00', 'ok', 'seed'),
-  (2, 124, 2, '03:05.00', 'ok', 'seed'),
-  (2, 125, 2, '02:50.00', 'ok', 'seed'),
-  (2, 126, 2, '03:15.00', 'ok', 'seed'),
-  (2, 129, 2, '02:42.00', 'ok', 'seed');
+  (2, 90001, 1, '02:57.66', 'ok', 'seed'),
+  (2, 90002, 1, '03:10.43', 'ok', 'seed'),
+  (2, 90003, 1, '02:57.66', 'ok', 'seed'),
+  (2, 90004, 1, '02:49.09', 'ok', 'seed'),
+  (2, 90005, 1, '02:34.35', 'ok', 'seed'),
+  (2, 90006, 1, '02:41.51', 'ok', 'seed'),
+  (2, 90007, 1, '02:48.28', 'ok', 'seed'),
+  (2, 90008, 1, '02:43.46', 'ok', 'seed'),
+  (2, 90009, 1, '02:55.59', 'ok', 'seed'),
+  (2, 90012, 2, '03:04.15', 'ok', 'seed'),
+  (2, 90013, 2, '02:52.90', 'ok', 'seed'),
+  (2, 90014, 2, '02:34.19', 'ok', 'seed'),
+  (2, 90015, 2, '02:26.11', 'ok', 'seed'),
+  (2, 90016, 2, '02:46.51', 'ok', 'seed'),
+  (2, 90017, 2, '02:38.00', 'ok', 'seed'),
+  (2, 90018, 2, '02:59.72', 'ok', 'seed'),
+  (2, 90019, 2, '02:23.15', 'ok', 'seed'),
+  (2, 90020, 2, '03:08.49', 'ok', 'seed'),
+  (2, 90023, 2, '02:44.00', 'ok', 'seed'),
+  (2, 90024, 2, '03:05.00', 'ok', 'seed'),
+  (2, 90025, 2, '02:50.00', 'ok', 'seed'),
+  (2, 90026, 2, '03:15.00', 'ok', 'seed'),
+  (2, 90029, 2, '02:42.00', 'ok', 'seed');
 
 insert into swim_result (league_id, athlete_no, event_no, heat, lane, swim_time, status, source) values
-  (2, 101, 1, 1, 1, '00:33.11', 'ok', 'seed'),
-  (2, 102, 1, 1, 2, '00:34.01', 'ok', 'seed'),
-  (2, 103, 1, 1, 3, '00:33.11', 'ok', 'seed'),
-  (2, 104, 1, 1, 4, '00:40.10', 'ok', 'seed'),
-  (2, 105, 1, 1, 5, '01:14.07', 'ok', 'seed'),
-  (2, 106, 1, 1, 6, '01:11.27', 'ok', 'seed'),
-  (2, 107, 1, 1, 7, '01:19.58', 'ok', 'seed'),
-  (2, 108, 1, 1, 8, '01:13.13', 'ok', 'seed'),
-  (2, 111, 2, 2, 3, '01:10.55', 'ok', 'seed'),
-  (2, 112, 2, 2, 4, '01:10.65', 'ok', 'seed'),
-  (2, 113, 2, 2, 5, '01:09.05', 'ok', 'seed'),
-  (2, 114, 2, 2, 6, '01:11.65', 'ok', 'seed'),
-  (2, 115, 2, 2, 7, '01:14.43', 'ok', 'seed'),
-  (2, 116, 2, 2, 8, '01:17.14', 'ok', 'seed'),
-  (2, 117, 3, 3, 1, '01:08.21', 'ok', 'seed'),
-  (2, 118, 3, 3, 2, '01:09.88', 'ok', 'seed'),
-  (2, 119, 3, 3, 3, '01:06.88', 'ok', 'seed'),
-  (2, 120, 3, 3, 4, '01:19.99', 'ok', 'seed'),
-  (2, 121, 3, 3, 5, '01:18.20', 'ok', 'seed'),
-  (2, 123, 3, 3, 7, '01:19.79', 'ok', 'seed'),
-  (2, 124, 3, 3, 8, '01:27.04', 'ok', 'seed'),
-  (2, 125, 4, 4, 1, '01:25.25', 'ok', 'seed'),
-  (2, 126, 4, 4, 2, '01:33.03', 'ok', 'seed'),
-  (2, 127, 4, 4, 3, '00:49.65', 'ok', 'seed'),
-  (2, 129, 4, 4, 5, '01:19.00', 'ok', 'seed');
+  (2, 90001, 1, 1, 1, '00:33.11', 'ok', 'seed'),
+  (2, 90002, 1, 1, 2, '00:34.01', 'ok', 'seed'),
+  (2, 90003, 1, 1, 3, '00:33.11', 'ok', 'seed'),
+  (2, 90004, 1, 1, 4, '00:40.10', 'ok', 'seed'),
+  (2, 90005, 1, 1, 5, '01:14.07', 'ok', 'seed'),
+  (2, 90006, 1, 1, 6, '01:11.27', 'ok', 'seed'),
+  (2, 90007, 1, 1, 7, '01:19.58', 'ok', 'seed'),
+  (2, 90008, 1, 1, 8, '01:13.13', 'ok', 'seed'),
+  (2, 90011, 2, 2, 3, '01:10.55', 'ok', 'seed'),
+  (2, 90012, 2, 2, 4, '01:10.65', 'ok', 'seed'),
+  (2, 90013, 2, 2, 5, '01:09.05', 'ok', 'seed'),
+  (2, 90014, 2, 2, 6, '01:11.65', 'ok', 'seed'),
+  (2, 90015, 2, 2, 7, '01:14.43', 'ok', 'seed'),
+  (2, 90016, 2, 2, 8, '01:17.14', 'ok', 'seed'),
+  (2, 90017, 3, 3, 1, '01:08.21', 'ok', 'seed'),
+  (2, 90018, 3, 3, 2, '01:09.88', 'ok', 'seed'),
+  (2, 90019, 3, 3, 3, '01:06.88', 'ok', 'seed'),
+  (2, 90020, 3, 3, 4, '01:19.99', 'ok', 'seed'),
+  (2, 90021, 3, 3, 5, '01:18.20', 'ok', 'seed'),
+  (2, 90023, 3, 3, 7, '01:19.79', 'ok', 'seed'),
+  (2, 90024, 3, 3, 8, '01:27.04', 'ok', 'seed'),
+  (2, 90025, 4, 4, 1, '01:25.25', 'ok', 'seed'),
+  (2, 90026, 4, 4, 2, '01:33.03', 'ok', 'seed'),
+  (2, 90027, 4, 4, 3, '00:49.65', 'ok', 'seed'),
+  (2, 90029, 4, 4, 5, '01:19.00', 'ok', 'seed');

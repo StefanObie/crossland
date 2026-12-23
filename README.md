@@ -40,6 +40,8 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 
    The app runs at [localhost:3000](http://localhost:3000). Sign-in is email + one-time code, not a password — codes are sent through Supabase's local email inbox (printed in the `supabase start` output as `Inbucket URL`).
 
+   To skip the email, `npm run sign-in <role>` opens a phone-sized browser signed in as the seeded `admin`, `timekeeper`, `placer` or `caller`. Control it with `npx playwright-cli -s=<role> <command>`, for example `screenshot`. It needs a browser once: `npx playwright-cli install-browser chromium`.
+
 ## Scripts
 
 | Command                           | Does                                                                               |
@@ -50,6 +52,7 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 | `npm run db:new <name>`           | Create an empty, timestamped migration for a hand-written data change              |
 | `npm run db:migrate`              | Apply pending migrations                                                           |
 | `npm run db:types`                | Regenerate `lib/supabase/database.types.ts` from the local DB                      |
+| `npm run sign-in <role>`          | Open a phone-sized browser signed in as a seeded user                              |
 | `npm run env:local`               | Write `.env.local` from the running local Supabase; never replaces an existing one |
 | `npm run db:start`                | Start local Supabase without Studio, the mail inbox and other extras               |
 
