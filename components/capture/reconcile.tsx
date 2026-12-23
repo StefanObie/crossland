@@ -42,6 +42,7 @@ import { AGE_GROUP_LABELS, parseAgeGroup } from "@/lib/import/age-group";
 import { OPEN_HEAT, type HeatClosed } from "@/lib/capture/heat-closed";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
 import { TimeInput } from "@/components/capture/time-input";
+import { timeError } from "@/lib/scan/time";
 import {
   authorOffTeamChecks,
   capturedAfterCloseChecks,
@@ -153,8 +154,6 @@ const MISMATCH_LABEL: Record<Mismatch, string> = {
   "time-without-position": "No position captured",
   gap: "Gap — needs athlete and time",
 };
-
-const TIME_PATTERN = /^\d{2}:\d{2}\.\d{2}$/;
 
 function NoteList({ notes }: { notes: OperatorNote[] }) {
   return (
@@ -612,15 +611,14 @@ export function Reconcile({
     setSaving(true);
     try {
       const toSave = rows.filter((r) => r.athleteNo !== null);
-      const invalidTime = rows.findIndex(
-        (r) => r.runTime !== null && !TIME_PATTERN.test(r.runTime),
-      );
-      if (invalidTime !== -1) {
-        const row = rows[invalidTime];
-        toast.error(
-          `${row.athleteName ?? row.athleteNo ?? `Row ${invalidTime + 1}`}: time must be mm:SS.ss`,
-        );
-        return;
+      for (const [index, row] of rows.entries()) {
+        const error = timeError(row.runTime);
+        if (error) {
+          toast.error(
+            `${row.athleteName ?? row.athleteNo ?? `Row ${index + 1}`}: ${error}`,
+          );
+          return;
+        }
       }
 
       const offStartList = [
