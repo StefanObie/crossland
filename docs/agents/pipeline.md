@@ -21,7 +21,7 @@ One run goes at a time, and others wait.
 
 They are separate machines, so the agent never shares one with the app's key. The last job reads what the agent left, but never runs it.
 
-Commands the agent runs may be able to see the Claude token. So the agent's job hands nothing on if its work holds one, and the agent has no web tools and only reads tickets the maintainer wrote.
+Claude doesn't pass its token on to the commands it runs, but a program that goes looking can still read it from Claude's own process. As a safety net, the agent's job hands nothing on if its work holds one. Besides, the agent has no web tools and only reads tickets the maintainer wrote.
 
 ## What the agent leaves
 
