@@ -74,6 +74,10 @@ jobs:
       BRANCH: ${{ needs.prepare.outputs.branch }}
       OUT: /tmp/agent-out
     steps:
+      # Linux gives outgoing connections any free port from 32768 up, so one can
+      # hold a port that supabase/config.toml needs. First, before any download.
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.checkout }}
