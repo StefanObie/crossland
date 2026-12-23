@@ -54,5 +54,8 @@ next-env.d.ts
 # playwright-cli session artifacts
 /.playwright-cli/
 
+# agent worktrees: each is its own checkout on its own branch
+/.claude/worktrees/
+
 NOTES.md
 scripts/afk-watch.sh

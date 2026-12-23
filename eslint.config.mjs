@@ -5,7 +5,7 @@ import eslintConfigPrettier from "eslint-config-prettier/flat";
 import noUncheckedSupabaseError from "./eslint/no-unchecked-supabase-error.mjs";
 
 const eslintConfig = [
-  { ignores: [".next/**"] },
+  { ignores: [".next/**", ".claude/worktrees/**"] },
   ...nextVitals,
   ...nextTs,
   eslintConfigPrettier,
