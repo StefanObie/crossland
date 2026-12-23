@@ -20,6 +20,7 @@ import {
   REPO,
 } from "./github.mjs";
 import {
+  closing,
   costLine,
   limitStops,
   linkScreenshots,
@@ -122,7 +123,7 @@ function openPr() {
       title,
       head: BRANCH,
       base: BASE,
-      body: `${body}\n\nCloses #${issue}`,
+      body: closing(body, issue),
     },
   });
   askForReview(made.number);

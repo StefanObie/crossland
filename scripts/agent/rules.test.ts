@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ciFixesTried,
   ciState,
+  closing,
   costLine,
   holdsToken,
   issueOf,
@@ -218,4 +219,10 @@ it("points the PR's screenshots at the published ones", () => {
   expect(linkScreenshots("![b](.agent/screenshots/b.png)", url)).toBe(
     "![b](#screenshot-missing)",
   );
+});
+
+it("closes the ticket once", () => {
+  expect(closing("Done", 20)).toBe("Done\n\nCloses #20");
+  expect(closing("Closes #20\n\nDone", 20)).toBe("Closes #20\n\nDone");
+  expect(closing("Closes #201", 20)).toBe("Closes #201\n\nCloses #20");
 });
