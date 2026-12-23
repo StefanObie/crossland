@@ -190,3 +190,9 @@ export const linkScreenshots = (text, screenshotUrl) =>
     /\]\((?:\.\/)?(?:\.agent\/)?screenshots\/([\w.-]+)\)/g,
     (_, name) => `](${screenshotUrl(name) ?? "#screenshot-missing"})`,
   );
+
+/** The PR's text, ending with the line that closes its ticket, once. */
+export const closing = (body, issue) =>
+  new RegExp(`^closes #${issue}\\b`, "im").test(body)
+    ? body
+    : `${body}\n\nCloses #${issue}`;
