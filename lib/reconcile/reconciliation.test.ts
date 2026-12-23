@@ -7,7 +7,6 @@ import {
   openReconciliation,
   reconciliationPayload,
   rowChanges,
-  runTimeInput,
   unplacedCaptures,
   voidedCapture,
   type PositionCaptureFacts,
@@ -303,17 +302,6 @@ describe("rowChanges", () => {
       names,
     });
     expect(rowChanges(leftOver)).toEqual(["Saved, no capture"]);
-  });
-});
-
-describe("runTimeInput", () => {
-  it("reads a cleared time field as no time", () => {
-    expect(runTimeInput("")).toBeNull();
-    expect(runTimeInput("   ")).toBeNull();
-  });
-
-  it("keeps a typed time as typed", () => {
-    expect(runTimeInput("02:30.90")).toBe("02:30.90");
   });
 });
 

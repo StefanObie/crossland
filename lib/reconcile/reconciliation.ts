@@ -273,12 +273,6 @@ export function rowChanges(row: WorkingRow): string[] {
   return changes;
 }
 
-/** A row's time field as typed: a cleared field is no time, not "". */
-export function runTimeInput(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
-
 /** One row as save_reconciliation takes it. */
 export interface ReconciliationPayloadRow {
   athlete_no: number | null;

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -42,6 +41,7 @@ import type { StoredAthlete } from "@/lib/leagues/organization-athletes";
 import { AGE_GROUP_LABELS, parseAgeGroup } from "@/lib/import/age-group";
 import { OPEN_HEAT, type HeatClosed } from "@/lib/capture/heat-closed";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
+import { TimeInput } from "@/components/capture/time-input";
 import {
   authorOffTeamChecks,
   capturedAfterCloseChecks,
@@ -59,7 +59,6 @@ import {
   openReconciliation,
   reconciliationPayload,
   rowChanges,
-  runTimeInput,
   unplacedCaptures,
   voidedCapture,
   type PositionCaptureFacts,
@@ -834,15 +833,12 @@ export function Reconcile({
                   <TableCell className="tabular-nums">{index + 1}</TableCell>
                   <TableCell>
                     {editable ? (
-                      <Input
-                        value={row.runTime ?? ""}
-                        onChange={(e) =>
-                          updateRow(row.localId, {
-                            runTime: runTimeInput(e.target.value),
-                          })
+                      <TimeInput
+                        value={row.runTime}
+                        onChange={(runTime) =>
+                          updateRow(row.localId, { runTime })
                         }
-                        placeholder="mm:SS.ss"
-                        className="h-8 w-28 tabular-nums"
+                        className="h-8 w-28"
                       />
                     ) : (
                       <span className="tabular-nums">
