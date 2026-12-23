@@ -40,6 +40,14 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 
    The app runs at [localhost:3000](http://localhost:3000). Sign-in is email + one-time code, not a password — codes are sent through Supabase's local email inbox (printed in the `supabase start` output as `Inbucket URL`).
 
+   Invitation emails go to ZeptoMail, which emails a real person. To send them to the local inbox (Mailpit) instead, add this line to `.env.local` and restart the dev server:
+
+   ```bash
+   LOCAL_MAIL_URL=http://127.0.0.1:55324
+   ```
+
+   Open that address to read the email and follow its Invitation link. `ZEPTOMAIL_TOKEN` isn't needed then, and a production build ignores the setting. `npm run db:start` leaves the inbox out, so start Supabase with `npx supabase start` (after `npx supabase stop` if it's already running).
+
    To skip the email, `npm run sign-in <role>` opens a phone-sized browser signed in as the seeded `admin`, `timekeeper`, `placer` or `caller`. Control it with `npx playwright-cli -s=<role> <command>`, for example `screenshot`. It needs a browser once: `npx playwright-cli install-browser chromium`.
 
 ## Scripts

@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { ROLE_LABEL, LEAGUE_ROLES, type LeagueRole } from "@/lib/access/roles";
 import { invitationEmail } from "@/lib/invitations/email";
 import { createInvitationSecret } from "@/lib/invitations/secret";
-import { sendEmail } from "@/lib/invitations/zeptomail";
+import { sendEmail } from "@/lib/invitations/send-email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

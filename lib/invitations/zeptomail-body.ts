@@ -1,15 +1,7 @@
-export const INVITES_FROM = {
-  address: "invites@crossland.co.za",
-  name: "Crossland Biathlon",
-};
-
-export interface OutgoingEmail {
-  to: string;
-  replyTo: string;
-  subject: string;
-  html: string;
-  text: string;
-}
+import {
+  INVITES_FROM,
+  type OutgoingEmail,
+} from "@/lib/invitations/outgoing-email";
 
 /** The ZeptoMail "send email" request body for an email. */
 export function zeptoMailBody(email: OutgoingEmail) {
