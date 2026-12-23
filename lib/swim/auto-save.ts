@@ -2,6 +2,7 @@
  * What a poll of the Swim results file saves on its own (#77), and how it
  * rebuilds the review the Official is working through.
  */
+import { timeError } from "@/lib/scan/time";
 import { duplicateAthletes, type ResolvedSwimRow } from "@/lib/swim/resolve";
 
 /** A swim result already saved for the League. */
@@ -21,8 +22,9 @@ export interface AutoSavePlan {
  * Splits a poll's rows into those saved without the Official and those
  * held for them. Only a new or changed row that resolved cleanly and that
  * the Official hasn't touched is saved; one that needs review, is
- * unresolved, shares its athlete with another row, or would overwrite a
- * manual result is held. A row whose result is already saved is neither.
+ * unresolved, shares its athlete with another row, has a time that can't be
+ * saved, or would overwrite a manual result is held. A row whose result is
+ * already saved is neither.
  */
 export function autoSavePlan(
   rows: ResolvedSwimRow[],
@@ -44,7 +46,8 @@ export function autoSavePlan(
     }
     const clean =
       !row.edited &&
-      (row.state === "matched" || row.state === "matched-by-lane");
+      (row.state === "matched" || row.state === "matched-by-lane") &&
+      (row.time === null || timeError(row.time) === null);
     if (clean && prior?.source !== "manual") autoSave.push(row);
     else held.push(row);
   }

@@ -128,6 +128,18 @@ describe("autoSavePlan", () => {
     expect(autoSavePlan([row], [])).toEqual({ autoSave: [], held: [] });
   });
 
+  it("holds a row with seconds of 60 or more and saves the others", () => {
+    const bad = resolved({ localId: "swim-3-1-0", time: "00:83.45" });
+    const good = resolved({
+      localId: "swim-3-2-1",
+      athleteNo: 1235,
+      time: "01:00.00",
+    });
+    const plan = autoSavePlan([bad, good], []);
+    expect(plan.autoSave).toEqual([good]);
+    expect(plan.held).toEqual([bad]);
+  });
+
   it("holds both rows of an athlete who appears twice", () => {
     const first = resolved({ localId: "swim-3-1-0" });
     const second = resolved({ localId: "swim-4-2-1", time: "00:36.00" });
