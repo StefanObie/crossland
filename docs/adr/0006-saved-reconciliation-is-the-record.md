@@ -6,8 +6,11 @@ The Captures stay immutable. We considered writing an athlete change back onto `
 
 ## Consequences
 
+- All of this holds for every Race, in both sports. In a big cross-country Race a row takes its time from one of two Time sources or from a typed time. The row keeps which Capture it came from.
+- Time and athlete can be inserted or removed separately. Each keeps its own Capture when it moves to another row.
+
 - A heat's Run results are exactly the athletes in its saved Reconciliation. Saving deletes Run results for athletes no longer on it. Run results are only written by saving a Reconciliation, never directly, so the two can't drift apart.
-- A Closed heat's Reconciliation is read-only. Changing it, even to add a Late entry, means reopening the heat with a reason (ADR 0001).
+- A Closed heat's Reconciliation is read-only. Changing it, even to add a Late entry, means reopening the heat with a reason (ADR 0001). The exception is adding missing times to a Closed cross-country Race.
 - Captures that no saved row came from, such as a late sync or a capture made after a reopen, are listed beside the table, flagged, for the official to place or leave out. The table never changes by itself.
 - A saved row whose Capture was later voided keeps its saved values and is flagged. If a Fill replaced that Capture, the replacement is offered.
 - Each save writes one audit entry holding the Reconciliation before and after. An athlete change gets no separate audited edit.

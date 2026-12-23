@@ -4,7 +4,11 @@ The age bonus depends on an athlete's age at the end of the season year, as the 
 
 The exact birth year can't be known. An athlete whose birthday had not passed when the list was compiled is really file age + 2 at the end of 2027. We checked the three readings against the 158 rows in the sample with an age-limited group. Reading the file age as the age at the end of 2027 puts 80 outside their band, file age + 1 puts 8 outside, and file age + 2 puts 71 outside. All 158 fit once each athlete may be + 1 or + 2. Official results agree: of the 10 Masters athletes in both the entry list and League 1's official results, file age + 1 gives the official bonus for 9, and the other is 5 points too low, which fits a birthday that hadn't passed.
 
-We treat everyone the same way, with file age + 1, because it is consistent and the best fit. We considered asking for full dates of birth and rejected it for now, because no source has them and an age on race day isn't what the Table uses.
+We treat everyone the same way, with file age + 1, because it is consistent and the best fit. We considered asking for full dates of birth and rejected it at the time, because no source had them and an age on race day isn't what the Table uses.
+
+## Narrowed: only without a date of birth
+
+Athletes can now have a date of birth: it is required for new cross-country athletes and optional in biathlon. A real date always wins, and the estimate is used only when there is none. When the old cross-country data is moved, a date of birth of 1 January was often made up from an age, so it becomes an estimated birth year unless a valid SA ID confirms it.
 
 ## Consequences
 

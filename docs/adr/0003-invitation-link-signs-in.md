@@ -6,13 +6,13 @@ The Invitation email is sent through ZeptoMail from `invites@crossland.co.za`, n
 
 On a local machine the email can go to Mailpit, the test inbox of local Supabase, instead: set `LOCAL_MAIL_URL`. A production build ignores it, because an Invitation link that reached an inbox other than the invitee's would sign its reader in as them.
 
-Because the link signs in as the invited email, whoever picks its secret can sign in as the invitee. So only the server may send an Invitation: it makes the secret, emails it and stores only its hash, through `send_invitation`, which the browser cannot call. The server passes in the signed-in user as the inviter, and the database checks that they are an Admin. An earlier version let the browser call `send_invitation` with a hash of its own choosing, which let any Admin of any Organization sign in as anyone they invited.
+Because the link signs in as the invited email, whoever picks its secret can sign in as the invitee. So only the server may send an Invitation: it makes the secret, emails it and stores only its hash, through `send_invitation`, which the browser cannot call. The server passes in the signed-in user as the inviter, and the database checks that they are an Admin. An earlier version let the browser call `send_invitation` with a hash of its own choosing, which let any Admin sign in as anyone they invited.
 
 The link's GET request only loads a landing page, which then posts to accept. Mail scanners that open links ahead of the human therefore cannot use the link up.
 
 ## Narrowed: only an account that has never signed in
 
-We first let the link sign in any account, new or existing. That made a leaked or forwarded link hand over an account with Organizations and data of its own, not just a fresh one. So we partly reversed the decision above: the link now signs in only an account that has never signed in, which is every invitee new to the app. An account that has signed in before is sent to sign in with a Sign-in OTP, then back to the link, which accepts the Invitation for them as the signed-in invitee. We judge by whether the account has ever signed in, not by when it was made, because an account made after the Invitation was sent (by signing up, or by another Invitation's link) may already hold data.
+We first let the link sign in any account, new or existing. That made a leaked or forwarded link hand over an account with Associations and data of its own, not just a fresh one. So we partly reversed the decision above: the link now signs in only an account that has never signed in, which is every invitee new to the app. An account that has signed in before is sent to sign in with a Sign-in OTP, then back to the link, which accepts the Invitation for them as the signed-in invitee. We judge by whether the account has ever signed in, not by when it was made, because an account made after the Invitation was sent (by signing up, or by another Invitation's link) may already hold data.
 
 ## Consequences
 
