@@ -15,6 +15,9 @@ export const env = createEnv({
     INVITE_MEMBERS_EMAIL_SECRET_KEY: z.string().min(1).optional(),
     ZEPTOMAIL_TOKEN: z.string().min(1).optional(),
     ZEPTOMAIL_API_URL: z.url().default("https://api.zeptomail.com/v1.1/email"),
+    // Mailpit's address on a local machine. Emails go there instead of
+    // ZeptoMail, except in a production build.
+    LOCAL_MAIL_URL: z.url().optional(),
     // The Swim folder service account's JSON key, as Google downloads it
     // (ADR 0005).
     GOOGLE_SERVICE_ACCOUNT_KEY: z.string().min(1).optional(),
@@ -28,6 +31,7 @@ export const env = createEnv({
       process.env.INVITE_MEMBERS_EMAIL_SECRET_KEY,
     ZEPTOMAIL_TOKEN: process.env.ZEPTOMAIL_TOKEN,
     ZEPTOMAIL_API_URL: process.env.ZEPTOMAIL_API_URL,
+    LOCAL_MAIL_URL: process.env.LOCAL_MAIL_URL,
     GOOGLE_SERVICE_ACCOUNT_KEY: process.env.GOOGLE_SERVICE_ACCOUNT_KEY,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:

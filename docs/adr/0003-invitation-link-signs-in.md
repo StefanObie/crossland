@@ -4,6 +4,8 @@ Sign-in is otherwise passwordless: the Sign-in OTP emailed as a 6-digit code. Fo
 
 The Invitation email is sent through ZeptoMail from `invites@crossland.co.za`, not through Supabase Auth's own email. That means the server holds a service-role key, used only for Invitations, and the auth email rate limit does not apply. It creates the invitee's session from the link, and it is also the only way to send an Invitation (see below).
 
+On a local machine the email can go to Mailpit, the test inbox of local Supabase, instead: set `LOCAL_MAIL_URL`. A production build ignores it, because an Invitation link that reached an inbox other than the invitee's would sign its reader in as them.
+
 Because the link signs in as the invited email, whoever picks its secret can sign in as the invitee. So only the server may send an Invitation: it makes the secret, emails it and stores only its hash, through `send_invitation`, which the browser cannot call. The server passes in the signed-in user as the inviter, and the database checks that they are an Admin. An earlier version let the browser call `send_invitation` with a hash of its own choosing, which let any Admin of any Organization sign in as anyone they invited.
 
 The link's GET request only loads a landing page, which then posts to accept. Mail scanners that open links ahead of the human therefore cannot use the link up.
