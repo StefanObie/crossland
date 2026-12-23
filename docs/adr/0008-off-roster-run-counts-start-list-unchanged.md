@@ -1,5 +1,7 @@
 # An Off-roster run counts; the Start list stays as entered
 
+This applies to biathlon only. In cross-country an athlete can run several Races of a League, and each counts separately.
+
 On race day athletes regularly run in a heat other than the one their Start list entry gives them. The export used to take a run time only from the athlete's roster heat, while the public results took it from any Closed heat, so the two disagreed and the export sent SA Biathlon no run time for these athletes. We decided an Off-roster run is a real Run result that counts everywhere, and that the athlete's Start list entry keeps the heat they were entered in: the Start list is the plan, and Run results are what happened.
 
 ## Considered options
