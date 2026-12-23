@@ -63,6 +63,9 @@ jobs:
     name: pgTAP
     runs-on: ubuntu-latest
     steps:
+      # A download can otherwise hold a port Supabase needs: see agent.yml.
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -77,6 +80,8 @@ jobs:
     name: Schema matches migrations
     runs-on: ubuntu-latest
     steps:
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -89,6 +94,8 @@ jobs:
     name: Production build
     runs-on: ubuntu-latest
     steps:
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
