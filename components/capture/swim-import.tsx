@@ -13,7 +13,6 @@ import { RotateCcwIcon, UploadIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
@@ -50,6 +49,7 @@ import {
   AthleteCombobox,
   type AthleteOption,
 } from "@/components/capture/athlete-combobox";
+import { TimeInput } from "@/components/capture/time-input";
 import { parseSwimResults } from "@/lib/swim/parse-results";
 import {
   duplicateAthletes,
@@ -141,6 +141,14 @@ function toInput(row: ResolvedSwimRow): SwimResultInput {
     edited: row.edited,
   };
 }
+
+/** A swim row with no time is a DNS. */
+const swimTimePatch = (
+  time: string | null,
+): Pick<ResolvedSwimRow, "time" | "status"> => ({
+  time,
+  status: time === null ? "dns" : "ok",
+});
 
 const lastReadOf = (drive: DriveOrigin): LastRead => ({
   fileId: drive.fileId,
@@ -986,18 +994,12 @@ function ReviewTable({
                         {inert ? (
                           <span className="text-muted-foreground">—</span>
                         ) : (
-                          <Input
-                            value={row.time ?? ""}
-                            placeholder="mm:SS.ss"
-                            inputMode="numeric"
-                            className="h-8 w-24 tabular-nums"
-                            onChange={(e) => {
-                              const value = e.target.value.trim();
-                              onUpdate(row.localId, {
-                                time: value === "" ? null : value,
-                                status: value === "" ? "dns" : "ok",
-                              });
-                            }}
+                          <TimeInput
+                            value={row.time}
+                            className="h-8 w-24"
+                            onChange={(time) =>
+                              onUpdate(row.localId, swimTimePatch(time))
+                            }
                           />
                         )}
                       </TableCell>
@@ -1163,18 +1165,9 @@ function RowCard({
               })
             }
           />
-          <Input
-            value={row.time ?? ""}
-            placeholder="mm:SS.ss"
-            inputMode="numeric"
-            className="h-9 tabular-nums"
-            onChange={(e) => {
-              const value = e.target.value.trim();
-              onUpdate(row.localId, {
-                time: value === "" ? null : value,
-                status: value === "" ? "dns" : "ok",
-              });
-            }}
+          <TimeInput
+            value={row.time}
+            onChange={(time) => onUpdate(row.localId, swimTimePatch(time))}
           />
         </>
       )}

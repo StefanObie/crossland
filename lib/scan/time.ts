@@ -17,6 +17,19 @@ export function formatElapsed(elapsedMs: number): string {
 }
 
 /**
+ * What a time field holds after an edit, as `mm:SS.ss`, or null for no time.
+ * The field fills from the back: only its digits count, leading zeros aside,
+ * and the first six of those. So a backspace shifts the rest back, a seventh
+ * digit is ignored, and a pasted time needs both decimals.
+ */
+export function timeFromDigits(value: string): string | null {
+  const digits = value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
+  if (digits === "") return null;
+  const padded = digits.padStart(6, "0");
+  return `${padded.slice(0, 2)}:${padded.slice(2, 4)}.${padded.slice(4)}`;
+}
+
+/**
  * Next seq for a heat's timer: one past the highest seq captured so far,
  * voided or not — mirrors `nextPosition` (lib/scan/position.ts). A fresh
  * heat starts at 1.
