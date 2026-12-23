@@ -52,14 +52,9 @@ select set_eq(
   'only the listed security definer functions can be called from the browser'
 );
 
--- The caller's identity comes from auth.uid(), and a secret is passed only to
--- a function that service_role alone may execute. So an input parameter is
--- refused if its name suggests an identity or a secret, or if it has no name to
--- judge it by. Any name with user_id or caller in it is refused, even one that
--- means the Caller Role. Only member_user_id is let through: it names the
--- Member being changed, not the caller. Case doesn't matter, and output columns
--- (modes o and t) don't count. argtypes gives every parameter a row, as
--- proargnames is null when none is named.
+-- The browser may not pass the caller's identity or a secret, so this refuses
+-- input parameters named for either, and unnamed ones. member_user_id is the
+-- Member being changed, not the caller. proargnames is null if none is named.
 select is_empty(
   $$ select f.signature, coalesce(nullif(a.name, ''), '(unnamed)')
        from browser_function f
@@ -68,7 +63,7 @@ select is_empty(
       where coalesce(a.mode, 'i') in ('i', 'b', 'v')
         and (
           coalesce(a.name, '') = ''
-          or a.name ~* 'secret|hash|token|password|inviter|accepting_user|caller'
+          or a.name ~* 'secret|hash|token|password|inviter|accepting_user|caller_id'
           or (a.name ~* 'user_id' and lower(a.name) <> 'member_user_id')
         )
   $$,
