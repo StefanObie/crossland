@@ -1,9 +1,7 @@
 import { env, requireServerEnv } from "@/lib/env";
 import { mailpitBody } from "@/lib/invitations/mailpit-body";
-import {
-  zeptoMailBody,
-  type OutgoingEmail,
-} from "@/lib/invitations/zeptomail-body";
+import type { OutgoingEmail } from "@/lib/invitations/outgoing-email";
+import { zeptoMailBody } from "@/lib/invitations/zeptomail-body";
 
 /**
  * Sends an email through ZeptoMail, or to the local Mailpit inbox when

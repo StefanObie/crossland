@@ -64,6 +64,18 @@ describe("sendEmail", () => {
     expect(calledUrls()).toEqual([ZEPTOMAIL]);
   });
 
+  it.each(["", "127.0.0.1:55324"])(
+    "isn't stopped by LOCAL_MAIL_URL=%j in a production build",
+    async (value) => {
+      await sendEmailWith({
+        NODE_ENV: "production",
+        LOCAL_MAIL_URL: value,
+        ZEPTOMAIL_TOKEN: "test-token",
+      });
+      expect(calledUrls()).toEqual([ZEPTOMAIL]);
+    },
+  );
+
   it("throws when Mailpit refuses the email", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 400 }));
     await expect(sendEmailWith({ LOCAL_MAIL_URL: MAILPIT })).rejects.toThrow(

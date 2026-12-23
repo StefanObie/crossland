@@ -1,7 +1,7 @@
 import {
   INVITES_FROM,
   type OutgoingEmail,
-} from "@/lib/invitations/zeptomail-body";
+} from "@/lib/invitations/outgoing-email";
 
 /** The body of a Mailpit `POST /api/v1/send` request for an email. */
 export function mailpitBody(email: OutgoingEmail) {

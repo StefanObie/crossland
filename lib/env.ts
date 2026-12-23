@@ -16,8 +16,9 @@ export const env = createEnv({
     ZEPTOMAIL_TOKEN: z.string().min(1).optional(),
     ZEPTOMAIL_API_URL: z.url().default("https://api.zeptomail.com/v1.1/email"),
     // Mailpit's address on a local machine. Emails go there instead of
-    // ZeptoMail, except in a production build.
-    LOCAL_MAIL_URL: z.url().optional(),
+    // ZeptoMail, except in a production build. Not checked here, so that no
+    // value of it can stop a production build from starting.
+    LOCAL_MAIL_URL: z.string().optional(),
     // The Swim folder service account's JSON key, as Google downloads it
     // (ADR 0005).
     GOOGLE_SERVICE_ACCOUNT_KEY: z.string().min(1).optional(),
