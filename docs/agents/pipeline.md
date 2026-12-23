@@ -21,6 +21,8 @@ One run goes at a time, and others wait.
 
 They are separate machines, so the agent never shares one with the app's key. The last job reads what the agent left, but never runs it.
 
+Commands the agent runs may be able to see the Claude token. So the agent's job hands nothing on if its work holds one, and the agent has no web tools and only reads tickets the maintainer wrote.
+
 ## What the agent leaves
 
 Everything is in `.agent/`, which git ignores:

@@ -26,7 +26,6 @@ import {
   MARKS,
   MAX_LIMIT_STOPS,
   readPrText,
-  readUsage,
 } from "./rules.mjs";
 
 const { OUT, KIND, BRANCH, BASE, MARKS: planMarks, RUN_URL } = process.env;
@@ -50,13 +49,7 @@ const read = (...path) => {
 
 const result = JSON.parse(read("result.json") || "null");
 const session = result?.session;
-const cost = session
-  ? costLine(
-      session,
-      readUsage(process.env.USAGE_BEFORE),
-      readUsage(process.env.USAGE_AFTER),
-    )
-  : "the agent never started";
+const cost = session ? costLine(session) : "the agent never started";
 const footer = `\n\n<sub>[Run](${RUN_URL}): ${cost}</sub>`;
 
 /** Pushes the agent's commits. Returns why it wouldn't, or null. */
@@ -185,7 +178,9 @@ const hasCommits = () =>
   git("rev-list", "--count", `origin/${BASE}..origin/${BRANCH}`) !== "0";
 
 function main() {
-  const refused = pushWork();
+  const refused = result?.leaked
+    ? "its work holds a Claude token, so replace that token"
+    : pushWork();
   const question = read("agent", "question.md");
   const failed = read("agent", "failed.md");
   const branchUrl = `https://github.com/${REPO}/tree/${BRANCH}`;
@@ -228,7 +223,11 @@ function main() {
       );
     }
   } else {
-    fail("the run broke, ran out of time or was cancelled.");
+    fail(
+      session?.ok
+        ? "it stopped without saying how it went. The transcript shows why."
+        : "the run broke, ran out of time or was cancelled.",
+    );
   }
 }
 

@@ -116,6 +116,16 @@ export function readSession(messages) {
         usage.cache_creation_input_tokens,
       ].reduce((sum, n) => sum + (n ?? 0), 0),
     );
+  // `claude -p "/usage"` shows no limits with a token from `claude setup-token`.
+  const windows = messages
+    .filter((m) => m.type === "rate_limit_event")
+    .map((m) => m.rate_limit_info?.unifiedWindows);
+  const used = (name) => {
+    const shares = windows
+      .map((w) => w?.[name]?.utilization)
+      .filter((n) => n != null);
+    return [shares.at(0) ?? null, shares.at(-1) ?? null];
+  };
   // A 429 can also be a short throttle that has nothing to do with the plan.
   const limit =
     result?.is_error && result.api_error_status === 429
@@ -133,27 +143,17 @@ export function readSession(messages) {
     model: init?.model ?? null,
     permissionMode: init?.permissionMode ?? null,
     denied: result?.permission_denials?.length ?? 0,
+    fiveHour: used("five_hour"),
+    week: used("seven_day"),
   };
-}
-
-/** The shares used, from the text `claude -p "/usage"` prints. */
-export function readUsage(text) {
-  const share = (name) => {
-    const found = new RegExp(
-      `^Current ${name}[^:\\n]*: (\\d+)% used`,
-      "m",
-    ).exec(text ?? "");
-    return found ? Number(found[1]) : null;
-  };
-  return { session: share("session"), week: share("week") };
 }
 
 /** One line on what a run cost, for a comment. */
-export function costLine(session, before, after) {
-  const share = (name, key) =>
-    before?.[key] == null || after?.[key] == null
+export function costLine(session) {
+  const share = (name, [before, after]) =>
+    before == null
       ? `${name} use unknown`
-      : `${name} ${before[key]}% → ${after[key]}%`;
+      : `${name} ${Math.round(before * 100)}% → ${Math.round(after * 100)}%`;
   const tokens =
     session.maxContext == null
       ? "context unknown"
@@ -163,11 +163,14 @@ export function costLine(session, before, after) {
     `${session.turns ?? "?"} turns`,
     session.model ?? "model unknown",
     tokens,
-    share("five-hour limit", "session"),
-    share("weekly limit", "week"),
+    share("five-hour limit", session.fiveHour),
+    share("weekly limit", session.week),
     `${session.permissionMode ?? "unknown"} mode, ${session.denied} calls denied`,
   ].join(" · ");
 }
+
+/** Whether a text holds a Claude token, which the agent's commands can see. */
+export const holdsToken = (text) => /sk-ant-[\w-]{8}/.test(text);
 
 /**
  * Splits the agent's pr.md into a title and a body, and points its screenshots
