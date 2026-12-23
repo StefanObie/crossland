@@ -47,7 +47,8 @@ export type FetchProblem = Exclude<
 
 /** A poll (#77) also learns when the file hasn't changed since last read. */
 export type PollSwimResultsState =
-  FetchSwimResultsState | { status: "unchanged" };
+  | FetchSwimResultsState
+  | { status: "unchanged" };
 
 /** The Swim results file as it was last read. */
 export type LastRead = Pick<DriveOrigin, "fileId" | "modifiedTime">;

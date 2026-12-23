@@ -1,7 +1,8 @@
 import { leagueAddress } from "@/lib/leagues/address";
 
 export type ResultsLink =
-  { kind: "results"; href: string } | { kind: "private"; href: string | null };
+  | { kind: "results"; href: string }
+  | { kind: "private"; href: string | null };
 
 /**
  * What the reconcile pages show for a League's public results: the results

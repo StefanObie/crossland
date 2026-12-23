@@ -171,7 +171,8 @@ export async function saveStartList(
 }
 
 export type AthleteAgeLookup =
-  { fullName: string; age: number | null } | { error: string };
+  | { fullName: string; age: number | null }
+  | { error: string };
 
 /**
  * Looks up an Athlete number while the Official types it into the Correct age
@@ -250,7 +251,8 @@ export async function correctAthleteAge(
 }
 
 export type LateEntryLookup =
-  { decision: LateEntryDecision; hasBirthYear: boolean } | { error: string };
+  | { decision: LateEntryDecision; hasBirthYear: boolean }
+  | { error: string };
 
 /**
  * What adding this Athlete number as a Late entry means, read fresh from the

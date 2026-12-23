@@ -7,7 +7,11 @@ export interface LeagueRef {
 /** The screens that run once per heat, and so can address a single heat.
  * "call-room-swim" addresses a swim heat; the others a run heat. */
 export type HeatScreenAddress =
-  "position" | "call-room" | "call-room-swim" | "timer" | "reconcile";
+  | "position"
+  | "call-room"
+  | "call-room-swim"
+  | "timer"
+  | "reconcile";
 
 export type LeagueScreenAddress =
   | HeatScreenAddress

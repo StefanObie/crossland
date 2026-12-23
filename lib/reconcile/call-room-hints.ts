@@ -17,7 +17,9 @@ export interface HintRow {
 }
 
 export type CallRoomHintKind =
-  "suggest-dns" | "checked-in-no-finish" | "heat-mismatch";
+  | "suggest-dns"
+  | "checked-in-no-finish"
+  | "heat-mismatch";
 
 export interface CallRoomHint {
   athleteNo: number;

@@ -112,7 +112,11 @@ export function homeTiles(access: LeagueAccess): HomeTile[] {
 }
 
 export type SettingsScreen =
-  "start-list" | "team" | "results" | "swim" | "export";
+  | "start-list"
+  | "team"
+  | "results"
+  | "swim"
+  | "export";
 
 export interface SettingsGroup {
   title: string;
