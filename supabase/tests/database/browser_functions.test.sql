@@ -16,6 +16,7 @@ create temporary view browser_function as
     select
       format('%s(%s)', p.proname, oidvectortypes(p.proargtypes)) as signature,
       p.prosecdef,
+      coalesce(p.proallargtypes, p.proargtypes::oid[]) as argtypes,
       p.proargnames,
       p.proargmodes,
       has_function_privilege('anon', p.oid, 'execute') as anon,
@@ -52,17 +53,26 @@ select set_eq(
 );
 
 -- The caller's identity comes from auth.uid(), and a secret is passed only to
--- a function that service_role alone may execute. A member_user_id names the
--- Member being changed, not the caller, so only an exact user_id is refused.
--- Output columns (modes o and t) don't count.
+-- a function that service_role alone may execute. So an input parameter is
+-- refused if its name suggests an identity or a secret, which any name with
+-- user_id or caller in it does, or if it has no name to judge it by. Only
+-- member_user_id is let through: it names the Member being changed, not the
+-- caller. Case doesn't matter, and output columns (modes o and t) don't count.
+-- argtypes gives every parameter a row, as proargnames is null when none is
+-- named.
 select is_empty(
-  $$ select f.signature, a.name
+  $$ select f.signature, coalesce(nullif(a.name, ''), '(unnamed)')
        from browser_function f
-       cross join unnest(f.proargnames, f.proargmodes) as a(name, mode)
+       cross join unnest(f.argtypes, f.proargnames, f.proargmodes)
+         as a(type, name, mode)
       where coalesce(a.mode, 'i') in ('i', 'b', 'v')
-        and a.name ~* 'secret|hash|token|password|inviter|accepting_user|^user_id$'
+        and (
+          coalesce(a.name, '') = ''
+          or a.name ~* 'secret|hash|token|password|inviter|accepting_user|caller'
+          or (a.name ~* 'user_id' and lower(a.name) <> 'member_user_id')
+        )
   $$,
-  'no function the browser can call has a parameter named for an identity or a secret'
+  'no function the browser can call has an unnamed parameter, or one named for an identity or a secret'
 );
 
 select * from finish();
