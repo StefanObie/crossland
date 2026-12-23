@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatElapsed, nextSeq, timeFromDigits } from "./time";
+import { formatElapsed, nextSeq, timeError, timeFromDigits } from "./time";
 
 describe("formatElapsed", () => {
   it("formats sub-minute elapsed time", () => {
@@ -77,5 +77,25 @@ describe("timeFromDigits", () => {
 
   it("accepts seconds of 60 or more", () => {
     expect(timeFromDigits("8345")).toBe("00:83.45");
+  });
+});
+
+describe("timeError", () => {
+  it("accepts seconds up to 59", () => {
+    expect(timeError("00:59.99")).toBeNull();
+    expect(timeError("01:00.00")).toBeNull();
+    expect(timeError("01:59.99")).toBeNull();
+  });
+
+  it("refuses seconds of 60 or more", () => {
+    expect(timeError("00:60.00")).toBe("seconds must be below 60");
+    expect(timeError("01:60.00")).toBe("seconds must be below 60");
+    expect(timeError("00:83.45")).toBe("seconds must be below 60");
+  });
+
+  it("refuses text that isn't mm:SS.ss", () => {
+    expect(timeError("1:23.45")).toBe("time must be mm:SS.ss");
+    expect(timeError("83.45")).toBe("time must be mm:SS.ss");
+    expect(timeError("")).toBe("time must be mm:SS.ss");
   });
 });

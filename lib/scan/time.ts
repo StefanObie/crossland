@@ -30,6 +30,16 @@ export function timeFromDigits(value: string): string | null {
 }
 
 /**
+ * Why a time can't be saved, or null if it can. A time is `mm:SS.ss` with
+ * seconds below 60: no clock shows 00:83.45, so it is a typing mistake.
+ */
+export function timeError(time: string): string | null {
+  const match = /^\d{2}:(\d{2})\.\d{2}$/.exec(time);
+  if (!match) return "time must be mm:SS.ss";
+  return Number(match[1]) < 60 ? null : "seconds must be below 60";
+}
+
+/**
  * Next seq for a heat's timer: one past the highest seq captured so far,
  * voided or not — mirrors `nextPosition` (lib/scan/position.ts). A fresh
  * heat starts at 1.
