@@ -10,16 +10,21 @@ import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
-import { readSession } from "./rules.mjs";
+import { holdsToken, readSession } from "./rules.mjs";
 
 const { OUT, BRANCH, EXECUTION_FILE } = process.env;
-const git = (...args) => execFileSync("git", args).toString().trim();
+const git = (...args) =>
+  execFileSync("git", args, { maxBuffer: 1024 ** 3 })
+    .toString()
+    .trim();
 
 mkdirSync(OUT, { recursive: true });
 const session = readSession(
@@ -48,7 +53,20 @@ git("branch", "--force", "agent-result", "HEAD");
 const commits = Number(
   git("rev-list", "--count", "agent-result", "--not", "--remotes=origin"),
 );
-if (commits > 0) {
+// Everything below becomes public with the artifact, so this is the last moment
+// to notice that the agent wrote down the token it runs on.
+const files = existsSync(".agent")
+  ? readdirSync(".agent", { recursive: true })
+      .map((name) => join(".agent", name))
+      .filter((file) => lstatSync(file).isFile())
+  : [];
+const leaked =
+  files.some((file) => holdsToken(readFileSync(file, "latin1"))) ||
+  holdsToken(
+    git("log", "-p", "--text", "agent-result", "--not", "--remotes=origin"),
+  );
+
+if (commits > 0 && !leaked) {
   git(
     "bundle",
     "create",
@@ -58,14 +76,18 @@ if (commits > 0) {
     "--remotes=origin",
   );
 }
-if (existsSync(".agent"))
-  cpSync(".agent", join(OUT, "agent"), { recursive: true });
+if (!leaked) {
+  for (const file of files) {
+    cpSync(file, join(OUT, "agent", relative(".agent", file)));
+  }
+}
 
 writeFileSync(
   join(OUT, "result.json"),
   JSON.stringify({
     session,
     commits,
+    leaked,
     leftUncommitted:
       finished && uncommitted ? uncommitted.split("\n").length : 0,
   }),

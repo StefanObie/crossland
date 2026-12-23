@@ -4,6 +4,7 @@ import {
   ciFixesTried,
   ciState,
   costLine,
+  holdsToken,
   issueOf,
   limitStops,
   linkScreenshots,
@@ -11,7 +12,6 @@ import {
   openReviews,
   readPrText,
   readSession,
-  readUsage,
   ticketProblems,
 } from "./rules.mjs";
 
@@ -178,16 +178,33 @@ describe("readSession", () => {
   it("copes with a session that never started", () => {
     const session = readSession([]);
     expect(session).toMatchObject({ ok: false, limit: false });
-    expect(costLine(session, null, null)).toContain("length unknown");
+    expect(costLine(session)).toContain("length unknown");
   });
 });
 
-it("reads the shares used, and nothing else, from /usage", () => {
-  const usage = readUsage(
-    "Current session: 4% used · 8m of 5h\nCurrent week (all models): 18% used",
+it("reads the shares used from the first and last limit messages", () => {
+  const used = (five_hour: number, seven_day: number) => ({
+    type: "rate_limit_event",
+    rate_limit_info: {
+      unifiedWindows: {
+        five_hour: { utilization: five_hour },
+        seven_day: { utilization: seven_day },
+      },
+    },
+  });
+  const session = readSession([
+    used(0.1, 0.19),
+    used(0.2, 0.2),
+    used(0.31, 0.2),
+  ]);
+  expect(costLine(session)).toContain(
+    "five-hour limit 10% → 31% · weekly limit 19% → 20%",
   );
-  expect(usage).toEqual({ session: 4, week: 18 });
-  expect(readUsage("")).toEqual({ session: null, week: null });
+});
+
+it("spots a Claude token", () => {
+  expect(holdsToken(`x=${"sk-ant"}-oat01-abcdef123`)).toBe(true);
+  expect(holdsToken("a token starts with sk-ant-")).toBe(false);
 });
 
 it("points the PR's screenshots at the published ones", () => {

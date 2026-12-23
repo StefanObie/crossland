@@ -70,8 +70,6 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    outputs:
-      usage: ${{ steps.usage.outputs.usage }}
     env:
       BRANCH: ${{ needs.prepare.outputs.branch }}
       OUT: /tmp/agent-out
@@ -110,27 +108,13 @@ jobs:
           key: playwright-${{ hashFiles('package-lock.json') }}
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
 
-      # Costs none of the plan. Only the two lines with the limits are kept.
-      - id: usage
-        name: Read the plan's use
-        continue-on-error: true
-        working-directory: ${{ runner.temp }}
-        env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: |
-          {
-            echo 'usage<<end-of-usage'
-            npx -y @anthropic-ai/claude-code -p "/usage" | grep '^Current ' || true
-            echo 'end-of-usage'
-          } | tee -a "$GITHUB_OUTPUT"
-
       - id: claude
         name: Run Claude
         continue-on-error: true
         timeout-minutes: 90
         uses: anthropics/claude-code-action@v1
-        env:
-          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+        # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB can't be set: it turns auto mode off,
+        # and then every edit is refused. collect.mjs looks for a leaked token.
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -203,18 +187,6 @@ jobs:
         with:
           name: result
           path: ${{ env.OUT }}
-      - id: usage
-        name: Read the plan's use
-        continue-on-error: true
-        working-directory: ${{ runner.temp }}
-        env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: |
-          {
-            echo 'usage<<end-of-usage'
-            npx -y @anthropic-ai/claude-code -p "/usage" | grep '^Current ' || true
-            echo 'end-of-usage'
-          } | tee -a "$GITHUB_OUTPUT"
       - name: Push, open the PR and report
         run: |
           git config user.name "$AGENT_BOT_NAME"
@@ -229,6 +201,4 @@ jobs:
           BRANCH: ${{ needs.prepare.outputs.branch }}
           BASE: ${{ needs.prepare.outputs.base }}
           MARKS: ${{ needs.prepare.outputs.marks }}
-          USAGE_BEFORE: ${{ needs.build.outputs.usage }}
-          USAGE_AFTER: ${{ steps.usage.outputs.usage }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
