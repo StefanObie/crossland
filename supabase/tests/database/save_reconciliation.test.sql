@@ -18,7 +18,7 @@ insert into athlete (association_id, athlete_no, full_name, gender) values
   (691, 34, 'Actual Athlete', 'M'),
   (691, 56, 'Added Athlete', 'F');
 
-insert into entry (league_id, athlete_no, run_heat, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, age_category_code) values
   (691, 12, 1, 'U13'),
   (691, 34, 1, 'U13'),
   (691, 56, 1, 'U13');

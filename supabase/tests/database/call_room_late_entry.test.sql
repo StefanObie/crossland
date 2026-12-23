@@ -1,6 +1,6 @@
 -- A Caller adds an athlete of the Association to the Start list on
 -- check-in (#68): public.check_in_late_entry adds a Late entry in the heat
--- being called, with no swim slot and the age group of the athlete's latest
+-- being called, with no swim slot and the age category of the athlete's latest
 -- entry, and checks them in. It opens nothing else to Callers: they still
 -- can't write entries or athletes themselves.
 --
@@ -45,7 +45,7 @@ insert into athlete (association_id, athlete_no, full_name, gender) values
   (971, 90105, 'Never Entered', 'F'),
   (972, 5000, 'Other Association Athlete', 'M');
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (971, 7, 1, 1, 1, 'U13'),
   (971, 8, 1, 1, 2, 'U13'),
   (971, 9, 2, 1, 3, 'U13'),
@@ -67,10 +67,10 @@ select lives_ok(
   'a Caller can add an athlete of the Association not on the Start list'
 );
 select results_eq(
-  $$ select run_heat, swim_heat, swim_lane, age_group_code
+  $$ select run_heat, swim_heat, swim_lane, age_category_code
      from entry where league_id = 971 and athlete_no = 90104 $$,
   $$ values (1, null::integer, null::integer, 'U15') $$,
-  'the Late entry is in the heat being called, with no swim slot and the latest age group'
+  'the Late entry is in the heat being called, with no swim slot and the latest age category'
 );
 select results_eq(
   $$ select run_heat, checked_in_by from call_room_check_in
@@ -106,7 +106,7 @@ select throws_ok(
 select throws_ok(
   $$ select public.check_in_late_entry(971, 90105, 1) $$,
   '22023', null,
-  'an athlete with no earlier entry has no age group to take, so is refused'
+  'an athlete with no earlier entry has no age category to take, so is refused'
 );
 select throws_ok(
   $$ select public.check_in_late_entry(971, 90105, 5) $$,
@@ -124,7 +124,7 @@ select throws_ok(
 ---------------------------------------------------------------------------
 
 select throws_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, age_group_code)
+  $$ insert into entry (league_id, athlete_no, run_heat, age_category_code)
      values (971, 90105, 1, 'U13') $$,
   '42501', null,
   'a Caller still can''t insert an entry'
@@ -135,10 +135,10 @@ select results_eq(
   $$ values (2) $$,
   'a Caller still can''t move anyone between heats'
 );
-update entry set age_group_code = 'U15', swim_heat = null, swim_lane = null
+update entry set age_category_code = 'U15', swim_heat = null, swim_lane = null
   where league_id = 971 and athlete_no = 7;
 select results_eq(
-  $$ select age_group_code, swim_heat, swim_lane from entry
+  $$ select age_category_code, swim_heat, swim_lane from entry
      where league_id = 971 and athlete_no = 7 $$,
   $$ values ('U13', 1, 1) $$,
   'a Caller still can''t change an existing entry'

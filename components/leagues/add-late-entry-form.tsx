@@ -9,7 +9,10 @@ import {
   type AddLateEntryState,
   type LateEntryLookup,
 } from "@/lib/leagues/actions";
-import { AGE_GROUP_LABELS, parseAgeGroup } from "@/lib/import/age-group";
+import {
+  AGE_CATEGORY_LABELS,
+  parseAgeCategory,
+} from "@/lib/import/age-category";
 import { alreadyOnStartListMessage } from "@/lib/leagues/late-entry";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -124,11 +127,11 @@ function LateEntryForm({
   const existing = decision?.kind === "existing-athlete" ? decision : null;
   const ageOnRecord =
     result !== null && "decision" in result && result.hasBirthYear;
-  const ageGroupLabels = existing
-    ? AGE_GROUP_LABELS.filter(
-        (label) => parseAgeGroup(label)?.gender === existing.gender,
+  const ageCategoryLabels = existing
+    ? AGE_CATEGORY_LABELS.filter(
+        (label) => parseAgeCategory(label)?.gender === existing.gender,
       )
-    : AGE_GROUP_LABELS;
+    : AGE_CATEGORY_LABELS;
   const refused =
     decision?.kind === "already-on-start-list"
       ? alreadyOnStartListMessage(Number(athleteNo), decision.runHeat)
@@ -186,19 +189,19 @@ function LateEntryForm({
           </Field>
         )}
         <Field>
-          <FieldLabel htmlFor="ageGroupLabel">Age group</FieldLabel>
+          <FieldLabel htmlFor="ageCategoryLabel">Age category</FieldLabel>
           <Select
             // Remount to pick up a new suggestion for a different athlete.
             key={existing ? `existing-${athleteNo}` : "new"}
-            name="ageGroupLabel"
-            defaultValue={existing?.suggestedAgeGroupLabel ?? undefined}
+            name="ageCategoryLabel"
+            defaultValue={existing?.suggestedAgeCategoryLabel ?? undefined}
             required
           >
-            <SelectTrigger id="ageGroupLabel" className="w-full">
-              <SelectValue placeholder="Select an age group" />
+            <SelectTrigger id="ageCategoryLabel" className="w-full">
+              <SelectValue placeholder="Select an age category" />
             </SelectTrigger>
             <SelectContent>
-              {ageGroupLabels.map((label) => (
+              {ageCategoryLabels.map((label) => (
                 <SelectItem key={label} value={label}>
                   {label}
                 </SelectItem>

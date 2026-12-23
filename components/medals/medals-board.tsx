@@ -64,7 +64,7 @@ export function MedalsBoard({
       ) : (
         groups.map((group) => (
           <MedalGroupCard
-            key={`${group.gender}/${group.age_group_code}`}
+            key={`${group.gender}/${group.age_category_code}`}
             league={league}
             group={group}
           />
@@ -95,12 +95,14 @@ function MedalGroupCard({
       markMedalsPresented(
         league,
         group.gender,
-        group.age_group_code,
+        group.age_category_code,
         group.podium,
       ),
     );
   const clear = () =>
-    run(() => clearMedalsPresented(league, group.gender, group.age_group_code));
+    run(() =>
+      clearMedalsPresented(league, group.gender, group.age_category_code),
+    );
 
   return (
     <section className="flex flex-col gap-3 rounded-md border border-input p-4">

@@ -6,8 +6,8 @@ import { medalBoard, type MedalAthleteRow } from "./board";
 
 const boysU15: ResultsPointsRow = {
   gender: "M",
-  age_group_code: "U15",
-  age_group_label: "Under 15",
+  age_category_code: "U15",
+  age_category_label: "Under 15",
   sort_order: 5,
   run_base_time: "02:47.00",
   run_points_per_second: 2,
@@ -34,7 +34,7 @@ function athlete(
     athlete_no,
     full_name: `Athlete ${athlete_no}`,
     gender: "M",
-    age_group_code: "U15",
+    age_category_code: "U15",
     run_time,
     swim_time,
     missing_age: false,
@@ -109,7 +109,7 @@ describe("medalBoard — age bonus", () => {
       [
         {
           gender: "M",
-          age_group_code: "U15",
+          age_category_code: "U15",
           podium: [
             { athlete_no: 1, medal_place: 1 },
             { athlete_no: 2, medal_place: 2 },
@@ -198,7 +198,7 @@ describe("medalBoard — who can't get a medal", () => {
         athlete(1, "02:40.00", null),
         athlete(2, null, "01:00.00"),
         athlete(3, "02:50.00", "01:14.00"),
-        athlete(4, "02:30.00", "01:00.00", { age_group_code: "XYZ" }),
+        athlete(4, "02:30.00", "01:00.00", { age_category_code: "XYZ" }),
       ],
       table,
       50,
@@ -242,7 +242,7 @@ describe("medalBoard — Medals presented", () => {
   const presentedAt = "2027-01-10T10:00:00Z";
   const boys = (podium: { athlete_no: number; medal_place: 1 | 2 | 3 }[]) => ({
     gender: "M" as const,
-    age_group_code: "U15",
+    age_category_code: "U15",
     podium,
     presented_at: presentedAt,
   });
@@ -284,7 +284,7 @@ describe("medalBoard — Medals presented", () => {
     expect(fewer.presentation.state).toBe("changed");
   });
 
-  it("only matches a mark to its own gender and age group", () => {
+  it("only matches a mark to its own gender and age category", () => {
     const [group] = medalBoard(athletes, table, 50, [
       { ...boys([{ athlete_no: 1, medal_place: 1 }]), gender: "F" },
     ]);
@@ -299,7 +299,7 @@ describe("medalBoard — Medals presented", () => {
       {
         title: "Boys/Men · Under 15",
         gender: "M",
-        age_group_code: "U15",
+        age_category_code: "U15",
         podium: [],
         missing: 1,
         athletes_missing_age: [],

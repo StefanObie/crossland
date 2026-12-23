@@ -35,10 +35,13 @@ import { reopenHeat } from "@/lib/reconcile/heat-closure";
 import { publishLeagueResults } from "@/lib/results/actions";
 import {
   addReconcileLateEntries,
-  loadLatestAgeGroups,
+  loadLatestAgeCategories,
 } from "@/lib/leagues/actions";
 import type { StoredAthlete } from "@/lib/leagues/association-athletes";
-import { AGE_GROUP_LABELS, parseAgeGroup } from "@/lib/import/age-group";
+import {
+  AGE_CATEGORY_LABELS,
+  parseAgeCategory,
+} from "@/lib/import/age-category";
 import { OPEN_HEAT, type HeatClosed } from "@/lib/capture/heat-closed";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
 import { TimeInput } from "@/components/capture/time-input";
@@ -303,10 +306,10 @@ export function Reconcile({
 
   const [rows, setRows] = useState<WorkingRow[]>(openedRows);
   const [saving, setSaving] = useState(false);
-  // The Late entries this save creates, with the age group each is given,
+  // The Late entries this save creates, with the age category each is given,
   // while the Official confirms them. Null when not confirming.
   const [lateEntries, setLateEntries] = useState<
-    (LateEntryToConfirm & { ageGroupLabel: string | null })[] | null
+    (LateEntryToConfirm & { ageCategoryLabel: string | null })[] | null
   >(null);
   const { closed, setClosed } = useHeatClosed(
     leagueId,
@@ -642,7 +645,7 @@ export function Reconcile({
         return;
       }
 
-      const latest = await loadLatestAgeGroups(
+      const latest = await loadLatestAgeCategories(
         { associationId, leagueId },
         offStartList,
       );
@@ -659,11 +662,11 @@ export function Reconcile({
             .filter((a) => offStartList.includes(a.athleteNo))
             .map((a) => ({
               ...a,
-              latestAgeGroupCode: latest.ageGroups[a.athleteNo] ?? null,
+              latestAgeCategoryCode: latest.ageCategories[a.athleteNo] ?? null,
             })),
         }).map((e) => ({
           ...e,
-          ageGroupLabel: e.suggestedAgeGroupLabel,
+          ageCategoryLabel: e.suggestedAgeCategoryLabel,
         })),
       );
     } finally {
@@ -681,7 +684,7 @@ export function Reconcile({
         runHeat,
         lateEntries.map((e) => ({
           athleteNo: e.athleteNo,
-          ageGroupLabel: e.ageGroupLabel ?? "",
+          ageCategoryLabel: e.ageCategoryLabel ?? "",
         })),
       );
       if (error) {
@@ -1073,13 +1076,13 @@ export function Reconcile({
                   #{entry.athleteNo} {entry.fullName}
                 </span>
                 <Select
-                  value={entry.ageGroupLabel ?? ""}
+                  value={entry.ageCategoryLabel ?? ""}
                   onValueChange={(label) =>
                     setLateEntries(
                       (prev) =>
                         prev?.map((e) =>
                           e.athleteNo === entry.athleteNo
-                            ? { ...e, ageGroupLabel: label }
+                            ? { ...e, ageCategoryLabel: label }
                             : e,
                         ) ?? null,
                     )
@@ -1087,13 +1090,14 @@ export function Reconcile({
                 >
                   <SelectTrigger
                     className="w-full sm:w-56"
-                    aria-label={`Age group for #${entry.athleteNo}`}
+                    aria-label={`Age category for #${entry.athleteNo}`}
                   >
-                    <SelectValue placeholder="Select an age group" />
+                    <SelectValue placeholder="Select an age category" />
                   </SelectTrigger>
                   <SelectContent>
-                    {AGE_GROUP_LABELS.filter(
-                      (label) => parseAgeGroup(label)?.gender === entry.gender,
+                    {AGE_CATEGORY_LABELS.filter(
+                      (label) =>
+                        parseAgeCategory(label)?.gender === entry.gender,
                     ).map((label) => (
                       <SelectItem key={label} value={label}>
                         {label}
@@ -1116,7 +1120,7 @@ export function Reconcile({
               onClick={() => void handleConfirmLateEntries()}
               disabled={
                 saving ||
-                (lateEntries?.some((e) => e.ageGroupLabel === null) ?? true)
+                (lateEntries?.some((e) => e.ageCategoryLabel === null) ?? true)
               }
             >
               {saving ? "Saving…" : "Add and save"}

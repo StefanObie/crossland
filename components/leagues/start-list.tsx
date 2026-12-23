@@ -39,7 +39,7 @@ export interface StartListEntry {
   athleteNo: number;
   fullName: string;
   gender: string;
-  ageGroupCode: string;
+  ageCategoryCode: string;
   runHeat: number;
   swimHeat: number | null;
   swimLane: number | null;
@@ -88,7 +88,7 @@ export function StartList({
     const columns = resolveColumns(Object.keys(rawRows[0]));
     if (!columns) {
       setParseError(
-        "Couldn't find all required columns (Age Group, Athlete name, Athlete No, Run Heat, Swim Heat, Swim Lane).",
+        "Couldn't find all required columns (Age Category, Athlete name, Athlete No, Run Heat, Swim Heat, Swim Lane).",
       );
       setStage({ name: "committed" });
       return;
@@ -184,8 +184,8 @@ function Dropzone({
         <EmptyTitle>No start list yet</EmptyTitle>
         <EmptyDescription>
           Drag and drop the entry file (.csv or .xlsx) here, or browse to select
-          one. Columns needed (any order): Age Group, Athlete name, Athlete No,
-          Run Heat, Swim Heat, Swim Lane.
+          one. Columns needed (any order): Age Category, Athlete name, Athlete
+          No, Run Heat, Swim Heat, Swim Lane.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
@@ -273,7 +273,7 @@ function CommittedTable({
         rows={entries.map((e) => ({
           athleteNo: e.athleteNo,
           fullName: e.fullName,
-          ageGroupCode: e.ageGroupCode,
+          ageCategoryCode: e.ageCategoryCode,
           gender: e.gender,
           runHeat: e.runHeat,
           swimHeat: e.swimHeat,
@@ -346,7 +346,7 @@ function PreviewTable({
           rows={parsed.map((p) => ({
             athleteNo: p.row.athleteNo,
             fullName: p.row.fullName,
-            ageGroupCode: p.ageGroupCode,
+            ageCategoryCode: p.ageCategoryCode,
             gender: p.gender,
             runHeat: p.row.runHeat,
             swimHeat: p.row.swimHeat,
@@ -364,7 +364,7 @@ function EntryTable({
   rows: {
     athleteNo: number;
     fullName: string;
-    ageGroupCode: string;
+    ageCategoryCode: string;
     gender: string;
     runHeat: number;
     swimHeat: number | null;
@@ -377,7 +377,7 @@ function EntryTable({
         <TableRow>
           <TableHead>No.</TableHead>
           <TableHead>Name</TableHead>
-          <TableHead>Age group</TableHead>
+          <TableHead>Age category</TableHead>
           <TableHead>Run heat</TableHead>
           <TableHead>Swim heat</TableHead>
           <TableHead>Swim lane</TableHead>
@@ -392,7 +392,7 @@ function EntryTable({
             <TableCell>{row.fullName}</TableCell>
             <TableCell>
               <Badge variant="outline">
-                {row.ageGroupCode} {row.gender}
+                {row.ageCategoryCode} {row.gender}
               </Badge>
             </TableCell>
             <TableCell className="font-mono tabular-nums">

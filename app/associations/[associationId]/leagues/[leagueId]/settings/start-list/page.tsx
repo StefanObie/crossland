@@ -43,7 +43,7 @@ async function StartListSection({
   const { data: entries, error } = await supabase
     .from("entry")
     .select(
-      "athlete_no, run_heat, swim_heat, swim_lane, age_group_code, athlete(full_name, gender)",
+      "athlete_no, run_heat, swim_heat, swim_lane, age_category_code, athlete(full_name, gender)",
     )
     .eq("league_id", leagueIdNum)
     .order("run_heat")
@@ -57,7 +57,7 @@ async function StartListSection({
     athleteNo: entry.athlete_no,
     fullName: entry.athlete?.full_name ?? "",
     gender: entry.athlete?.gender ?? "",
-    ageGroupCode: entry.age_group_code,
+    ageCategoryCode: entry.age_category_code,
     runHeat: entry.run_heat,
     swimHeat: entry.swim_heat,
     swimLane: entry.swim_lane,

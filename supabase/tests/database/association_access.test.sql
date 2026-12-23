@@ -41,13 +41,13 @@ insert into athlete (association_id, athlete_no, full_name, gender) values
   (902, 9001, 'Test Athlete', 'M');
 
 insert into points_table (
-  effective_from, gender, age_group_code, age_group_label, sort_order, age_from, age_to,
+  effective_from, gender, age_category_code, age_category_label, sort_order, age_from, age_to,
   run_distance_m, run_base_time, run_points_per_second,
   swim_distance_m, swim_base_time, swim_points_per_second, bonus_points_per_year,
   short_course_seconds_per_turn, season_year
 ) values ('1900-01-01', 'M', 'TST', 'Test', 1, 0, 99, 1000, '05:00.00', 1, 100, '01:00.00', 1, 0, 0.8, 1900);
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (901, 9001, 1, 1, 1, 'U13'),
   (902, 9001, 1, 1, 1, 'U13');
 
@@ -127,7 +127,7 @@ select throws_ok(
   '42501', null, 'B can''t create a league in A'
 );
 select throws_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values (901, 9001, 2, 1, 2, 'U13') $$,
+  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values (901, 9001, 2, 1, 2, 'U13') $$,
   '42501', null, 'B can''t add an entry to A'
 );
 select throws_ok(

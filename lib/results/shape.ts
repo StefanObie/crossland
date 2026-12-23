@@ -8,7 +8,7 @@ export interface ResultsAthleteRow {
   athlete_no?: number;
   full_name: string;
   gender: Gender;
-  age_group_code: string;
+  age_category_code: string;
   run_time: string | null;
   swim_time: string | null;
   /** The age bonus the database calculated. Absent counts as 0. */
@@ -18,8 +18,8 @@ export interface ResultsAthleteRow {
 /** A row of the points table that applies to the League. */
 export interface ResultsPointsRow extends PointsRow {
   gender: Gender;
-  age_group_code: string;
-  age_group_label: string;
+  age_category_code: string;
+  age_category_label: string;
   sort_order: number;
 }
 
@@ -49,8 +49,8 @@ export interface ResultsGroup {
   title: string;
   gender: Gender;
   /** Null for an Unclassified group. */
-  age_group_code: string | null;
-  age_group_label: string | null;
+  age_category_code: string | null;
+  age_category_label: string | null;
   /** Athletes with both times, best first. */
   ranked: ShapedAthlete[];
   /**
@@ -66,8 +66,8 @@ const GENDER_TITLE: Record<Gender, string> = {
 };
 
 /** A classified group's title, e.g. "Boys/Men · Under 15". */
-export const groupTitle = (gender: Gender, ageGroupLabel: string) =>
-  `${GENDER_TITLE[gender]} · ${ageGroupLabel}`;
+export const groupTitle = (gender: Gender, ageCategoryLabel: string) =>
+  `${GENDER_TITLE[gender]} · ${ageCategoryLabel}`;
 
 // Points are multiples of 0.02, so this only hides floating-point noise.
 const tieKey = (points: number) => Math.round(points * 1e6);
@@ -95,7 +95,7 @@ function sharedRanks(athletes: ShapedAthlete[]): number[] {
 }
 
 /**
- * Groups published results by age group and gender and ranks each group by
+ * Groups published results by age category and gender and ranks each group by
  * points. An athlete with neither time did not show up and is left out. An
  * athlete with one time is shown but not ranked, since one component is not
  * comparable with a full total. An athlete the points table has no row for is
@@ -109,7 +109,7 @@ export function shapeResults(
   poolLength: PoolLength,
 ): ResultsGroup[] {
   const rows = new Map(
-    pointsTable.map((row) => [`${row.gender}/${row.age_group_code}`, row]),
+    pointsTable.map((row) => [`${row.gender}/${row.age_category_code}`, row]),
   );
 
   const grouped = new Map<
@@ -117,8 +117,8 @@ export function shapeResults(
     {
       title: string;
       gender: Gender;
-      age_group_code: string | null;
-      age_group_label: string | null;
+      age_category_code: string | null;
+      age_category_label: string | null;
       order: [number, number];
       all: ShapedAthlete[];
     }
@@ -127,7 +127,7 @@ export function shapeResults(
     // Someone with neither time did not show up.
     if (a.run_time === null && a.swim_time === null) continue;
 
-    const row = rows.get(`${a.gender}/${a.age_group_code}`);
+    const row = rows.get(`${a.gender}/${a.age_category_code}`);
     const points = row
       ? computePoints(a.run_time, a.swim_time, row, poolLength)
       : { run: null, swim: null, total: null };
@@ -136,14 +136,16 @@ export function shapeResults(
         ? (a.bonus_points ?? 0)
         : null;
     const key = row
-      ? `${row.gender}/${row.age_group_code}`
+      ? `${row.gender}/${row.age_category_code}`
       : `unclassified/${a.gender}`;
     const group = grouped.get(key) ?? {
-      title: row ? groupTitle(row.gender, row.age_group_label) : "Unclassified",
+      title: row
+        ? groupTitle(row.gender, row.age_category_label)
+        : "Unclassified",
       gender: a.gender,
-      age_group_code: row ? row.age_group_code : null,
-      age_group_label: row ? row.age_group_label : null,
-      // Girls first, then the PDF's age group order; each gender ends with
+      age_category_code: row ? row.age_category_code : null,
+      age_category_label: row ? row.age_category_label : null,
+      // Girls first, then the PDF's age category order; each gender ends with
       // its own Unclassified group.
       order: [a.gender === "F" ? 0 : 1, row ? row.sort_order : Infinity],
       all: [],
@@ -165,7 +167,7 @@ export function shapeResults(
 
   return [...grouped.values()]
     .sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1])
-    .map(({ all, title, gender, age_group_code, age_group_label }) => {
+    .map(({ all, title, gender, age_category_code, age_category_label }) => {
       const ranked = all
         .filter(
           (a) =>
@@ -190,8 +192,8 @@ export function shapeResults(
       return {
         title,
         gender,
-        age_group_code,
-        age_group_label,
+        age_category_code,
+        age_category_label,
         ranked,
         unranked: [...provisional, ...unscored],
       };
@@ -199,17 +201,17 @@ export function shapeResults(
 }
 
 /**
- * Selects the groups for one gender, and optionally one age group. Ranks are
- * computed per group, so filtering never changes them. An age group filter
- * leaves out Unclassified, which has no age group.
+ * Selects the groups for one gender, and optionally one age category. Ranks are
+ * computed per group, so filtering never changes them. An age category filter
+ * leaves out Unclassified, which has no age category.
  */
 export function filterGroups(
   groups: ResultsGroup[],
-  filter: { gender: Gender; ageGroup?: string | null },
+  filter: { gender: Gender; ageCategory?: string | null },
 ): ResultsGroup[] {
   return groups.filter(
     (g) =>
       g.gender === filter.gender &&
-      (!filter.ageGroup || g.age_group_code === filter.ageGroup),
+      (!filter.ageCategory || g.age_category_code === filter.ageCategory),
   );
 }

@@ -3,7 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { AGE_GROUP_LABELS, parseAgeGroup } from "@/lib/import/age-group";
+import {
+  AGE_CATEGORY_LABELS,
+  parseAgeCategory,
+} from "@/lib/import/age-category";
 
 // The 2027 points table is data in a migration, so read it from there.
 const migration = readFileSync(
@@ -38,10 +41,10 @@ const find = (gender: string, code: string) =>
   rows.find((r) => r.gender === gender && r.code === code);
 
 describe("the 2027 points table", () => {
-  it("has a row for every age group in the start list import", () => {
+  it("has a row for every age category in the start list import", () => {
     expect(rows).toHaveLength(30);
-    for (const label of AGE_GROUP_LABELS) {
-      const parsed = parseAgeGroup(label);
+    for (const label of AGE_CATEGORY_LABELS) {
+      const parsed = parseAgeCategory(label);
       expect(parsed, label).not.toBeNull();
       expect(find(parsed!.gender, parsed!.code), label).toBeDefined();
     }

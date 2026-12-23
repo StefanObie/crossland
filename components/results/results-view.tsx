@@ -63,7 +63,7 @@ const chip = "shrink-0 rounded-full border px-3 py-1 text-sm whitespace-nowrap";
 const chipActive = "border-primary bg-primary text-primary-foreground";
 
 /**
- * The gender and age group switches and the results under them. All the
+ * The gender and age category switches and the results under them. All the
  * shaped groups arrive once, so switching is a local state change with no
  * server round trip, and the page itself stays the same for every viewer.
  */
@@ -78,14 +78,14 @@ export function ResultsView({ groups: all }: { groups: ResultsGroup[] }) {
     () => true,
   );
 
-  const ageGroups = filterGroups(all, { gender }).filter(
-    (g) => g.age_group_code !== null,
+  const ageCategories = filterGroups(all, { gender }).filter(
+    (g) => g.age_category_code !== null,
   );
-  // An age group this gender has no results for falls back to All.
-  const ageGroup = ageGroups.some((g) => g.age_group_code === age)
+  // An age category this gender has no results for falls back to All.
+  const ageCategory = ageCategories.some((g) => g.age_category_code === age)
     ? age
     : undefined;
-  const groups = filterGroups(all, { gender, ageGroup });
+  const groups = filterGroups(all, { gender, ageCategory });
 
   return (
     <>
@@ -110,29 +110,32 @@ export function ResultsView({ groups: all }: { groups: ResultsGroup[] }) {
         ))}
       </div>
 
-      {ageGroups.length > 0 && (
+      {ageCategories.length > 0 && (
         <div
           role="group"
-          aria-label="Age group"
+          aria-label="Age category"
           className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
         >
           <button
             type="button"
             onClick={() => setAge(undefined)}
-            aria-pressed={!ageGroup}
-            className={cn(chip, !ageGroup && chipActive)}
+            aria-pressed={!ageCategory}
+            className={cn(chip, !ageCategory && chipActive)}
           >
             All
           </button>
-          {ageGroups.map((g) => (
+          {ageCategories.map((g) => (
             <button
-              key={g.age_group_code}
+              key={g.age_category_code}
               type="button"
-              onClick={() => setAge(g.age_group_code ?? undefined)}
-              aria-pressed={g.age_group_code === ageGroup}
-              className={cn(chip, g.age_group_code === ageGroup && chipActive)}
+              onClick={() => setAge(g.age_category_code ?? undefined)}
+              aria-pressed={g.age_category_code === ageCategory}
+              className={cn(
+                chip,
+                g.age_category_code === ageCategory && chipActive,
+              )}
             >
-              {g.age_group_label}
+              {g.age_category_label}
             </button>
           ))}
         </div>
@@ -158,7 +161,7 @@ export function ResultsView({ groups: all }: { groups: ResultsGroup[] }) {
             <GroupSection
               key={group.title}
               group={group}
-              showHeader={!ageGroup}
+              showHeader={!ageCategory}
               breakdown={breakdown}
             />
           ))}
@@ -182,7 +185,7 @@ function GroupSection({
     <section>
       {showHeader && (
         <h2 className="sticky top-0 z-10 flex items-baseline justify-between bg-background px-1 py-1.5 text-sm font-semibold">
-          <span>{group.age_group_label ?? "Unclassified"}</span>
+          <span>{group.age_category_label ?? "Unclassified"}</span>
           <span className="font-normal text-muted-foreground">
             {athletes.length}
           </span>

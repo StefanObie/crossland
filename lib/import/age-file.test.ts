@@ -20,14 +20,14 @@ describe("parseAgeFile", () => {
           athleteNo: 1001,
           birthYear: 2012,
           sex: "F",
-          ageGroupCode: "U17",
+          ageCategoryCode: "U17",
         },
         {
           line: 3,
           athleteNo: 1002,
           birthYear: 1960,
           sex: "M",
-          ageGroupCode: "M60",
+          ageCategoryCode: "M60",
         },
       ],
       skipped: [],
@@ -48,21 +48,21 @@ describe("parseAgeFile", () => {
         athleteNo: 1001,
         birthYear: 2012,
         sex: "F",
-        ageGroupCode: "U17",
+        ageCategoryCode: "U17",
       },
       {
         line: 2,
         athleteNo: 1002,
         birthYear: 1991,
         sex: "M",
-        ageGroupCode: "SEN",
+        ageCategoryCode: "SEN",
       },
       {
         line: 3,
         athleteNo: 1003,
         birthYear: 2017,
         sex: "M",
-        ageGroupCode: "U11",
+        ageCategoryCode: "U11",
       },
     ]);
   });
@@ -76,7 +76,7 @@ describe("parseAgeFile", () => {
         athleteNo: 1001,
         birthYear: 2012,
         sex: "F",
-        ageGroupCode: "U17",
+        ageCategoryCode: "U17",
       },
     ]);
   });
@@ -143,7 +143,7 @@ describe("parseAgeFile", () => {
         athleteNo: 1001,
         birthYear: 2012,
         sex: "F",
-        ageGroupCode: "U17",
+        ageCategoryCode: "U17",
       },
     ]);
     expect(skipped).toEqual([
@@ -163,7 +163,7 @@ describe("parseAgeFile", () => {
         athleteNo: 1001,
         birthYear: 2012,
         sex: "F",
-        ageGroupCode: null,
+        ageCategoryCode: null,
       },
     ]);
     expect(warnings).toEqual([
@@ -193,7 +193,7 @@ describe("reconcileAges", () => {
   ) => ({
     athleteNo,
     gender,
-    latestAgeGroupCode: code,
+    latestAgeCategoryCode: code,
   });
 
   it("updates rows matching a stored athlete number, with no warnings", () => {

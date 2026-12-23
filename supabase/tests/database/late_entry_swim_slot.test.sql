@@ -1,5 +1,5 @@
 -- Late entries (#65): the swim slot is optional, but swim heat and swim lane
--- are both set or both empty; and an athlete's latest age group in the
+-- are both set or both empty; and an athlete's latest age category in the
 -- Association is readable by anyone on one of its League teams, even
 -- without access to the League it came from.
 
@@ -20,7 +20,7 @@ insert into athlete (association_id, athlete_no, full_name, gender) values
   (961, 3, 'Only Swim Lane', 'F');
 
 insert into points_table (
-  effective_from, gender, age_group_code, age_group_label, sort_order, age_from, age_to,
+  effective_from, gender, age_category_code, age_category_label, sort_order, age_from, age_to,
   run_distance_m, run_base_time, run_points_per_second,
   swim_distance_m, swim_base_time, swim_points_per_second, bonus_points_per_year,
   short_course_seconds_per_turn, season_year
@@ -28,18 +28,18 @@ insert into points_table (
 on conflict do nothing;
 
 select lives_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code)
+  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code)
      values (961, 1, 1, null, null, 'U13') $$,
   'an entry with no swim slot is accepted'
 );
 select throws_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code)
+  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code)
      values (961, 2, 1, 3, null, 'U13') $$,
   '23514', null,
   'an entry with a swim heat but no swim lane is rejected'
 );
 select throws_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code)
+  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code)
      values (961, 3, 1, null, 4, 'U13') $$,
   '23514', null,
   'an entry with a swim lane but no swim heat is rejected'
@@ -67,7 +67,7 @@ select is(
 );
 
 ---------------------------------------------------------------------------
--- The latest age group lookup.
+-- The latest age category lookup.
 ---------------------------------------------------------------------------
 
 reset role;
@@ -91,7 +91,7 @@ insert into league_team_member (league_id, user_id, role) values
 insert into athlete (association_id, athlete_no, full_name, gender) values
   (961, 90104, 'Raced Before', 'F'),
   (961, 90102, 'Raced On A Tie', 'M');
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (963, 90104, 1, 1, 1, 'U13'),
   (962, 90104, 1, 1, 1, 'U11'),
   (963, 90102, 1, 1, 2, 'U15'),
@@ -105,16 +105,16 @@ select is_empty(
   'the Official cannot read entries of a League they are not on'
 );
 select results_eq(
-  $$ select athlete_no, age_group_code from public.latest_age_groups(961, array[90104, 90102, 1, 77])
+  $$ select athlete_no, age_category_code from public.latest_age_categories(961, array[90104, 90102, 1, 77])
      order by athlete_no $$,
   $$ values (1, 'U13'), (90102, 'U17'), (90104, 'U13') $$,
-  'an Official reads each athlete''s age group from the latest League, the newest winning a tie, and nothing for an athlete never entered'
+  'an Official reads each athlete''s age category from the latest League, the newest winning a tie, and nothing for an athlete never entered'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000c2", "role": "authenticated"}';
 
 select is_empty(
-  $$ select * from public.latest_age_groups(961, array[90104]) $$,
+  $$ select * from public.latest_age_categories(961, array[90104]) $$,
   'a Member with no League role reads nothing'
 );
 
@@ -122,7 +122,7 @@ set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 
 select throws_ok(
-  $$ select * from public.latest_age_groups(961, array[90104]) $$,
+  $$ select * from public.latest_age_categories(961, array[90104]) $$,
   '42501', null,
   'anonymous readers cannot call the lookup'
 );

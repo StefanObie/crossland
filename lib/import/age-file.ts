@@ -1,4 +1,4 @@
-import { parseAgeGroup, type Gender } from "./age-group";
+import { parseAgeCategory, type Gender } from "./age-category";
 
 /**
  * One usable row. Only what checks and stores the age: never a name. `line`
@@ -10,7 +10,7 @@ export interface AgeFileRow {
   birthYear: number;
   sex: Gender;
   /** Null when the file's group isn't one the start list import knows. */
-  ageGroupCode: string | null;
+  ageCategoryCode: string | null;
 }
 
 /** A row that saves nothing. */
@@ -85,8 +85,8 @@ export function parseAgeFile(text: string, yearTaken: number): ParsedAgeFile {
     }
     firstLine.set(athleteNo, lineNumber);
 
-    const ageGroup = parseAgeGroup(group);
-    if (!ageGroup) {
+    const ageCategory = parseAgeCategory(group);
+    if (!ageCategory) {
       warnings.push({ athleteNo, message: `unrecognised group "${group}"` });
     }
     rows.push({
@@ -94,7 +94,7 @@ export function parseAgeFile(text: string, yearTaken: number): ParsedAgeFile {
       athleteNo,
       birthYear: yearTaken - age,
       sex: sex as Gender,
-      ageGroupCode: ageGroup?.code ?? null,
+      ageCategoryCode: ageCategory?.code ?? null,
     });
   });
 
@@ -106,7 +106,7 @@ export interface StoredAthlete {
   athleteNo: number;
   gender: Gender;
   /** The group on their latest League entry, null with no entry. */
-  latestAgeGroupCode: string | null;
+  latestAgeCategoryCode: string | null;
 }
 
 export interface AgeUpdate {
@@ -135,7 +135,7 @@ export function reconcileAges(
   const warnings: AgeFileWarning[] = [];
 
   for (const row of parsed.rows) {
-    const { line, athleteNo, birthYear, sex, ageGroupCode } = row;
+    const { line, athleteNo, birthYear, sex, ageCategoryCode } = row;
     const athlete = athletes.get(athleteNo);
     if (!athlete) {
       skipped.push({ line, athleteNo, reason: "unknown athlete number" });
@@ -150,11 +150,11 @@ export function reconcileAges(
         message: `file says sex ${sex}, stored as ${athlete.gender}`,
       });
     }
-    const latest = athlete.latestAgeGroupCode;
-    if (ageGroupCode && latest && ageGroupCode !== latest) {
+    const latest = athlete.latestAgeCategoryCode;
+    if (ageCategoryCode && latest && ageCategoryCode !== latest) {
       warnings.push({
         athleteNo,
-        message: `file says group ${ageGroupCode}, latest entry is ${latest}`,
+        message: `file says group ${ageCategoryCode}, latest entry is ${latest}`,
       });
     }
   }

@@ -156,7 +156,7 @@ from association, (values
 ) as v (user_id, role)
 where name = 'Gauteng North Biathlon';
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (1, 90001, 1, 1, 1, 'U13'),
   (1, 90002, 1, 1, 2, 'U13'),
   (1, 90003, 1, 1, 3, 'U13'),
@@ -251,7 +251,7 @@ from association where name = 'Gauteng North Biathlon';
 
 select setval(pg_get_serial_sequence('league', 'id'), (select max(id) from league));
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (2, 90001, 1, 1, 1, 'U13'),
   (2, 90002, 1, 1, 2, 'U13'),
   (2, 90003, 1, 1, 3, 'U13'),

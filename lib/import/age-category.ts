@@ -1,18 +1,18 @@
 export type Gender = "M" | "F";
 
-export interface ParsedAgeGroup {
+export interface ParsedAgeCategory {
   code: string;
   gender: Gender;
 }
 
 /**
- * The finite set of age-group labels the club's import files use (§6.1) —
- * every one of these must parse via parseAgeGroup below (enforced in
- * age-group.test.ts). Exported so UI that needs a closed list to pick from
+ * The finite set of age-category labels the club's import files use (§6.1) —
+ * every one of these must parse via parseAgeCategory below (enforced in
+ * age-category.test.ts). Exported so UI that needs a closed list to pick from
  * (rather than free-text entry, e.g. the Late entry form) can reuse the
  * same vocabulary instead of guessing at it separately.
  */
-export const AGE_GROUP_LABELS = [
+export const AGE_CATEGORY_LABELS = [
   "U/08 GIRLS",
   "U/08 BOYS",
   "U/09 GIRLS",
@@ -46,7 +46,7 @@ export const AGE_GROUP_LABELS = [
 ] as const;
 
 /**
- * Normalizes an SA Biathlon age-group label into a stable code + gender.
+ * Normalizes an SA Biathlon age-category label into a stable code + gender.
  *
  * Confirmed label shapes (full set as supplied by the club, see
  * biathlon-technical-spec.md §6.1):
@@ -66,7 +66,7 @@ export const AGE_GROUP_LABELS = [
  * must route unrecognised labels to the import exception queue (§6.1's
  * "validated at import time" trade-off) rather than guessing.
  */
-export function parseAgeGroup(label: string): ParsedAgeGroup | null {
+export function parseAgeCategory(label: string): ParsedAgeCategory | null {
   const normalized = label.trim().toUpperCase();
 
   const genderWord = normalized.match(/\b(GIRLS|BOYS|WOMEN|MEN|FEMALE|MALE)\b/);
@@ -108,13 +108,13 @@ export function parseAgeGroup(label: string): ParsedAgeGroup | null {
 }
 
 /**
- * The label for a stored age-group code and gender, so a form can pre-select
- * it from AGE_GROUP_LABELS. Null when no label parses to that pair.
+ * The label for a stored age-category code and gender, so a form can pre-select
+ * it from AGE_CATEGORY_LABELS. Null when no label parses to that pair.
  */
-export function ageGroupLabel(code: string, gender: Gender): string | null {
+export function ageCategoryLabel(code: string, gender: Gender): string | null {
   return (
-    AGE_GROUP_LABELS.find((label) => {
-      const parsed = parseAgeGroup(label);
+    AGE_CATEGORY_LABELS.find((label) => {
+      const parsed = parseAgeCategory(label);
       return parsed?.code === code && parsed.gender === gender;
     }) ?? null
   );

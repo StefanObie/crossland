@@ -22,7 +22,7 @@ insert into athlete (association_id, athlete_no, full_name, gender, birth_year) 
   (981, 4, 'Not Entered', 'M', null),
   (981, 5, 'Bad Age', 'M', null);
 
-insert into entry (league_id, athlete_no, run_heat, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, age_category_code) values
   (981, 1, 1, 'M40'),
   (982, 1, 1, 'M40'),
   (981, 2, 1, 'M40'),
@@ -113,7 +113,7 @@ select is(
 set local role authenticated;
 
 select lives_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, age_group_code)
+  $$ insert into entry (league_id, athlete_no, run_heat, age_category_code)
      values (981, 3, 1, 'M40') $$,
   'a Late entry saves with no age'
 );

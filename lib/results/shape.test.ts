@@ -9,8 +9,8 @@ import {
 
 const boysU15: ResultsPointsRow = {
   gender: "M",
-  age_group_code: "U15",
-  age_group_label: "Under 15",
+  age_category_code: "U15",
+  age_category_label: "Under 15",
   sort_order: 5,
   run_base_time: "02:47.00",
   run_points_per_second: 2,
@@ -27,8 +27,8 @@ const girlsU15: ResultsPointsRow = {
 };
 const boysU11: ResultsPointsRow = {
   ...boysU15,
-  age_group_code: "U11",
-  age_group_label: "Under 11",
+  age_category_code: "U11",
+  age_category_label: "Under 11",
   sort_order: 3,
 };
 const table = [boysU15, girlsU15, boysU11];
@@ -42,7 +42,7 @@ function athlete(
   return {
     full_name,
     gender: "M",
-    age_group_code: "U15",
+    age_category_code: "U15",
     run_time,
     swim_time,
     ...over,
@@ -50,7 +50,7 @@ function athlete(
 }
 
 describe("shapeResults — grouping and ranking", () => {
-  it("ranks athletes by total points within their age group and gender", () => {
+  it("ranks athletes by total points within their age category and gender", () => {
     const groups = shapeResults(
       [
         athlete("Slow", "02:48.00", "01:14.00"),
@@ -85,11 +85,11 @@ describe("shapeResults — grouping and ranking", () => {
     });
   });
 
-  it("orders groups girls first, then by the PDF's age group order", () => {
+  it("orders groups girls first, then by the PDF's age category order", () => {
     const groups = shapeResults(
       [
         athlete("B15", "02:45.00", "01:13.00"),
-        athlete("B11", "02:45.00", "01:13.00", { age_group_code: "U11" }),
+        athlete("B11", "02:45.00", "01:13.00", { age_category_code: "U11" }),
         athlete("G15", "02:45.00", "01:13.00", { gender: "F" }),
       ],
       table,
@@ -200,7 +200,7 @@ describe("shapeResults — Unclassified", () => {
   it("shows an athlete the points table has no row for, with no points", () => {
     const groups = shapeResults(
       [
-        athlete("Stray", "02:45.00", "01:13.00", { age_group_code: "M80" }),
+        athlete("Stray", "02:45.00", "01:13.00", { age_category_code: "M80" }),
         athlete("Normal", "02:45.00", "01:13.00"),
       ],
       table,
@@ -213,8 +213,8 @@ describe("shapeResults — Unclassified", () => {
     const unclassified = groups[1];
     expect(unclassified).toMatchObject({
       gender: "M",
-      age_group_code: null,
-      age_group_label: null,
+      age_category_code: null,
+      age_category_label: null,
     });
     expect(unclassified.ranked).toEqual([]);
     expect(unclassified.unranked).toEqual([
@@ -234,7 +234,7 @@ describe("shapeResults — Unclassified", () => {
 
   it("leaves out an unclassified athlete with no times", () => {
     const groups = shapeResults(
-      [athlete("Ghost", null, null, { age_group_code: "M80" })],
+      [athlete("Ghost", null, null, { age_category_code: "M80" })],
       table,
       50,
     );
@@ -313,7 +313,7 @@ describe("shapeResults — age bonus", () => {
     const groups = shapeResults(
       [
         athlete("Stray", "02:45.00", "01:13.00", {
-          age_group_code: "M80",
+          age_category_code: "M80",
           bonus_points: 30,
         }),
       ],
@@ -344,8 +344,8 @@ describe("shapeResults — age bonus", () => {
   });
 });
 
-describe("shapeResults — gender and age group on groups", () => {
-  it("carries the gender and age group code and label", () => {
+describe("shapeResults — gender and age category on groups", () => {
+  it("carries the gender and age category code and label", () => {
     const [group] = shapeResults(
       [athlete("A", "02:45.00", "01:13.00")],
       table,
@@ -353,17 +353,19 @@ describe("shapeResults — gender and age group on groups", () => {
     );
     expect(group).toMatchObject({
       gender: "M",
-      age_group_code: "U15",
-      age_group_label: "Under 15",
+      age_category_code: "U15",
+      age_category_label: "Under 15",
     });
   });
 
   it("splits Unclassified by the athlete's gender, each ending its side", () => {
     const groups = shapeResults(
       [
-        athlete("BoyStray", "02:45.00", "01:13.00", { age_group_code: "M80" }),
+        athlete("BoyStray", "02:45.00", "01:13.00", {
+          age_category_code: "M80",
+        }),
         athlete("GirlStray", "02:45.00", "01:13.00", {
-          age_group_code: "M80",
+          age_category_code: "M80",
           gender: "F",
         }),
         athlete("Boy", "02:45.00", "01:13.00"),
@@ -385,8 +387,8 @@ describe("filterGroups", () => {
   const groups = shapeResults(
     [
       athlete("B15", "02:45.00", "01:13.00"),
-      athlete("B11", "02:45.00", "01:13.00", { age_group_code: "U11" }),
-      athlete("BStray", "02:45.00", "01:13.00", { age_group_code: "M80" }),
+      athlete("B11", "02:45.00", "01:13.00", { age_category_code: "U11" }),
+      athlete("BStray", "02:45.00", "01:13.00", { age_category_code: "M80" }),
       athlete("G15", "02:45.00", "01:13.00", { gender: "F" }),
     ],
     table,
@@ -404,9 +406,9 @@ describe("filterGroups", () => {
     ]);
   });
 
-  it("keeps one age group", () => {
-    const only = filterGroups(groups, { gender: "M", ageGroup: "U11" });
-    expect(only.map((g) => g.age_group_code)).toEqual(["U11"]);
+  it("keeps one age category", () => {
+    const only = filterGroups(groups, { gender: "M", ageCategory: "U11" });
+    expect(only.map((g) => g.age_category_code)).toEqual(["U11"]);
   });
 
   it("leaves ranks unchanged", () => {
@@ -418,7 +420,7 @@ describe("filterGroups", () => {
       table,
       50,
     );
-    const [filtered] = filterGroups(all, { gender: "M", ageGroup: "U15" });
+    const [filtered] = filterGroups(all, { gender: "M", ageCategory: "U15" });
     expect(filtered.ranked).toEqual(all[0].ranked);
   });
 });
