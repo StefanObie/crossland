@@ -110,25 +110,33 @@ export interface AutomaticCheck {
   message: string;
 }
 
+/** An athlete's Run result in a heat other than the one being reconciled. */
+export interface OtherHeatResult {
+  athleteNo: number;
+  runHeat: number;
+  runTime: string | null;
+  status: RunStatus;
+}
+
 /**
  * §4.5's automatic checks: captured count vs roster count, an athlete
  * captured here who isn't on the League's Start list (a Late entry to
- * confirm on save) or isn't on this heat's roster, and an athlete who
- * already has a run_result in a different heat (double-run). Flags only —
- * never blocks saving.
+ * confirm on save) or isn't on this heat's roster, and an athlete on the
+ * roster or in the table who already has a Run result in a different heat.
+ * Flags only — never blocks saving.
  */
 export function computeAutomaticChecks({
   rosterCount,
   rows,
   rosterAthleteNos,
   startListAthleteNos,
-  duplicateAthletes,
+  otherHeatResults,
 }: {
   rosterCount: number;
   rows: WorkingRow[];
   rosterAthleteNos: Set<number>;
   startListAthleteNos: Set<number>;
-  duplicateAthletes: { athleteNo: number; otherHeat: number }[];
+  otherHeatResults: OtherHeatResult[];
 }): AutomaticCheck[] {
   const checks: AutomaticCheck[] = [];
   const captured = rows.filter((r) => r.athleteNo !== null);
@@ -140,25 +148,35 @@ export function computeAutomaticChecks({
     });
   }
 
-  for (const row of captured) {
-    if (row.athleteNo === null) continue;
-    if (!startListAthleteNos.has(row.athleteNo)) {
+  // An athlete on two rows is warned about once.
+  const tabled = new Set(
+    captured.flatMap((r) => (r.athleteNo === null ? [] : [r.athleteNo])),
+  );
+
+  for (const athleteNo of tabled) {
+    if (!startListAthleteNos.has(athleteNo)) {
       checks.push({
         kind: "not-on-start-list",
-        message: `#${row.athleteNo} is not on the Start list.`,
+        message: `#${athleteNo} is not on the Start list.`,
       });
-    } else if (!rosterAthleteNos.has(row.athleteNo)) {
+    } else if (!rosterAthleteNos.has(athleteNo)) {
       checks.push({
         kind: "not-on-roster",
-        message: `Athlete ${row.athleteNo} is not on this heat's roster.`,
+        message: `Athlete ${athleteNo} is not on this heat's roster.`,
       });
     }
   }
 
-  for (const dup of duplicateAthletes) {
+  const concerned = new Set([...rosterAthleteNos, ...tabled]);
+  for (const result of otherHeatResults
+    .filter((r) => concerned.has(r.athleteNo))
+    .sort((a, b) => a.athleteNo - b.athleteNo || a.runHeat - b.runHeat)) {
+    const outcome =
+      result.runTime ??
+      (result.status === "ok" ? "no time" : result.status.toUpperCase());
     checks.push({
       kind: "duplicate-heat",
-      message: `Athlete ${dup.athleteNo} already has a time in heat ${dup.otherHeat}.`,
+      message: `Athlete ${result.athleteNo} already has a result in heat ${result.runHeat} (${outcome}).`,
     });
   }
 

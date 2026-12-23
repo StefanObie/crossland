@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import { toHeatClosed } from "@/lib/capture/heat-closed";
+import type { RunStatus } from "@/lib/reconcile/join";
 import { createClient } from "@/lib/supabase/server";
 import { canUse, heatModes } from "@/lib/access/roles";
 import { getLeagueAccess } from "@/lib/access/league-access";
@@ -96,12 +97,12 @@ async function ReconcileHeatSection({
       )
       .eq("league_id", leagueIdNum)
       .eq("run_heat", runHeatNum),
-    // Whole-league run_result, scoped to just the athletes on this heat's
-    // roster, so the "already has a time in another heat" check (§4.5) can
-    // compare without a second round trip per athlete.
+    // The League's Run results in every other heat: the athletes on the Heat
+    // roster and in the table are checked against them (§4.5), and the table
+    // changes as the Official edits it.
     supabase
       .from("run_result")
-      .select("athlete_no, run_heat")
+      .select("athlete_no, run_heat, run_time, status")
       .eq("league_id", leagueIdNum)
       .neq("run_heat", runHeatNum),
     // Operator notes for this heat, oldest first: a later note correcting
@@ -234,7 +235,12 @@ async function ReconcileHeatSection({
         remoteHeatClosed={
           leagueRaceError ? undefined : toHeatClosed(leagueRace)
         }
-        duplicateRunResults={leagueRunResults ?? []}
+        otherHeatResults={(leagueRunResults ?? []).map((r) => ({
+          athleteNo: r.athlete_no,
+          runHeat: r.run_heat,
+          runTime: r.run_time,
+          status: r.status as RunStatus,
+        }))}
         onTeam={team && admins ? onTeam : undefined}
       />
     </>
