@@ -30,7 +30,10 @@ export function landingPath(landing: {
 }
 
 export type AcceptDecision =
-  "sign-in" | "other-user" | "signed-in-invitee" | "sign-invitee-in";
+  | "sign-in"
+  | "other-user"
+  | "signed-in-invitee"
+  | "sign-invitee-in";
 
 /**
  * What following an Invitation link does, given the email of its open

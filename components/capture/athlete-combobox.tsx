@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { ChevronsUpDownIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,7 @@ export function AthleteCombobox({
   onSelect: (athlete: AthleteOption) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const listId = useId();
 
   const sorted = useMemo(
     () => [...options].sort((a, b) => a.athleteNo - b.athleteNo),
@@ -55,6 +56,7 @@ export function AthleteCombobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-controls={open ? listId : undefined}
           className="h-8 w-full justify-between px-2 font-normal"
         >
           <span className="truncate">
@@ -63,7 +65,7 @@ export function AthleteCombobox({
           <ChevronsUpDownIcon className="ml-1 size-3.5 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-0">
+      <PopoverContent id={listId} className="w-72 p-0">
         <Command
           filter={(itemValue, search) =>
             itemValue.toLowerCase().includes(search.toLowerCase()) ? 1 : 0

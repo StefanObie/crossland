@@ -8,7 +8,8 @@
 const CAMERA_IDLE_MS = 45_000;
 
 export type CameraState =
-  { awake: true; lastUsedAt: number } | { awake: false };
+  | { awake: true; lastUsedAt: number }
+  | { awake: false };
 
 export type CameraEvent =
   /** The Placer tapped the sleeping scanner area. */
