@@ -43,6 +43,7 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 | `npm run dev`                     | Start the Next.js dev server                                          |
 | `npm run build` / `npm run start` | Production build and start                                            |
 | `npm run lint`                    | ESLint                                                                |
+| `npm run typecheck`               | Type check with TypeScript 7; also runs before each commit            |
 | `npm run test`                    | Vitest                                                                |
 | `npm run check:personal-data`     | Look for real personal data; also runs before each push and in CI     |
 | `npm run db:diff <name>`          | Diff `supabase/schemas/` against the local DB and write a migration   |

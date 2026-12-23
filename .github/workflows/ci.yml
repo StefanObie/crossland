@@ -44,7 +44,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx tsc --noEmit -p .
+      # TypeScript 6, by path: `typescript-7` also installs a `tsc` command.
+      - run: node node_modules/typescript/bin/tsc --noEmit -p .
 
   vitest:
     name: Vitest
