@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: the book against two timers</title>
+<style>
+:root{color-scheme:light;--g:hsl(153 60% 34%);--gb:hsl(153 60% 53%);--gl:hsl(153 55% 94%);--a:#a15c00;--al:#fff6e0;--ab:#f0b429;--r:#b42318;--rl:#fdecea;--m:#6b6b6b;--l:#e3e3e3;--s:#f6f6f6}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,sans-serif;color:#0a0a0a;background:#fff}
+main{max-width:1080px;margin:0 auto;padding:24px 20px 80px}
+h1{font-size:26px;line-height:1.25;margin:0 0 6px}h2{font-size:18px;margin:0 0 8px}h3{font-size:15px;margin:0}
+p{margin:0 0 8px;max-width:75ch}.m{color:var(--m)}.sm{font-size:13px}.n{font-variant-numeric:tabular-nums}
+.proto{display:inline-block;background:var(--al);color:var(--a);font-weight:600;font-size:12px;padding:2px 8px;border-radius:6px;margin-bottom:10px}
+button{font:inherit;border:1px solid var(--l);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{background:var(--s)}button:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--gb);border-color:var(--gb);font-weight:600}.pri:hover{background:hsl(153 60% 47%)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 12px}
+.on{background:#0a0a0a;color:#fff;border-color:#0a0a0a}.on:hover{background:#222}
+.card{border:1px solid var(--l);border-radius:10px;padding:16px;margin-bottom:16px}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.say{margin-top:12px;padding:10px 12px;background:var(--s);border-radius:8px;max-width:80ch}
+.score{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline}
+.score b{font-size:22px;font-variant-numeric:tabular-nums;margin-right:6px}
+.bad{color:var(--r)}.ok{color:var(--g)}.warn{color:var(--a)}
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px}
+.phone{border:1px solid var(--l);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.big{font-size:44px;font-weight:700;text-align:center;line-height:1.1;font-variant-numeric:tabular-nums}
+.phone .pri{padding:18px;font-size:20px}.new{border:1px dashed var(--g);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.new:before{content:"New";font-size:11px;font-weight:700;color:var(--g)}
+.phone ul{list-style:none;margin:0;padding:0;font-size:13px}.phone li{padding:4px 0;border-top:1px solid var(--l)}
+.map{display:flex;gap:2px;height:30px;margin:10px 0 4px}
+.map a{display:block;min-width:4px;border-radius:4px;background:var(--gb);text-decoration:none;color:#0a0a0a;font-size:11px;line-height:30px;text-align:center;overflow:hidden;white-space:nowrap}
+.map .b{background:#e5695e;color:#fff}.map .u{background:#c9c9c9}
+table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;font-size:12px;color:var(--m);font-weight:500}
+td,th{padding:5px 8px;border-top:1px solid var(--l);vertical-align:top}
+td button{padding:1px 7px;font-size:12px;border-radius:6px}
+.wrap{overflow-x:auto}tr.unsure td{background:var(--al)}tr.imp td{background:var(--rl)}tr.cp td{background:var(--gl);font-size:12px;color:var(--g);font-weight:600}
+.stretch{border:1px solid var(--l);border-radius:10px;margin-bottom:8px}
+.stretch>header{display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 14px;align-items:baseline;justify-content:space-between}
+.stretch.b{border:2px solid #e5695e}.stretch .in{padding:0 14px 14px}
+.ev{margin:0 0 10px;padding-left:18px}.ev li{margin:3px 0}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tl{position:relative;border:1px solid var(--l);border-radius:10px;height:640px;overflow:auto}
+.tl svg{display:block}.tl text{font:12px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.tl .hit{cursor:pointer}.tl .hit:hover{font-weight:700}
+.banner{border:1px solid var(--ab);background:var(--al);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+details summary{cursor:pointer}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* PURE MODEL, no DOM.
+ * The book is trusted: it gives the order and the number of finishers.
+ * Two timers (camera and backup) are lined up finish by finish. A finish both saw
+ * is certain. A finish only one saw is a disagreement: it is real or it isn't.
+ * The book's total says how many of the disagreements must be real. */
+const Model=(()=>{
+  function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  const FIRST="Ada Ben Cleo Dov Esi Finn Gia Hugo Ines Juno Kai Lena Milo Nia Otto Pia Quin Remy Suki Tariq".split(" ");
+  const LAST="Fictional Example Invented Placeholder Sample Pretend Madeup Imaginary Testcase Makebelieve Unreal Notreal Dummy Mockup Storybook".split(" ");
+  const PAGE=10;
+  function field(n,seed){
+    const r=rng(seed),g=()=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());
+    const t=Array.from({length:n},()=>Math.min(1620,Math.max(748,1050+g()*135))).sort((a,b)=>a-b);
+    for(let i=1;i<n;i++)t[i]=Math.max(t[i],t[i-1]+.45);
+    const nos=Array.from({length:n},(_,i)=>90001+i).sort(()=>r()-.5);
+    return t.map((cross,i)=>({no:nos[i],name:FIRST[(nos[i]*7)%20]+" "+LAST[(nos[i]*11+Math.floor(nos[i]/20))%15],cross}));
+  }
+
+  const empty=(n=150,seed=7)=>({finishers:field(n,seed),camera:true,main:[],backup:[],book:[],typed:[],choice:{},next:0,clock:0,finished:false,id:1});
+  const jit=(s,k)=>rng(s.id*31+k)()-.5;
+  function cross(s,o={}){
+    if(s.next>=s.finishers.length)return;const i=s.next++,f=s.finishers[i];s.clock=f.cross;
+    const press=l=>{if(!o.backMissed)l.push({id:"b"+s.id++,at:f.cross+.1+jit(s,2)*.2,who:i});if(o.backDouble)l.push({id:"b"+s.id++,at:f.cross+.38,who:null})};
+    if(s.camera){if(!o.camMissed)s.main.push({id:"c"+s.id++,at:f.cross+jit(s,1)*.06,who:i});if(o.camExtra)s.main.push({id:"c"+s.id++,at:f.cross+.8,who:null});press(s.backup)}
+    else press(s.main);
+    s.book.push({id:"p"+s.id++,no:f.no,who:i,written:!!o.written});
+  }
+  const KEYS=["camMissed","camExtra","backMissed","backDouble","written"];
+  function simulate(o){const s=empty(o.n||150,o.seed||7);s.camera=o.camera!==false;
+    s.finishers.forEach((f,i)=>cross(s,Object.fromEntries(KEYS.map(k=>[k,(o[k]||[]).includes(i+1)]))));
+    s.main.sort((a,b)=>a.at-b.at);s.backup.sort((a,b)=>a.at-b.at);s.finished=true;return s}
+  /** Lines up camera and backup, finish by finish. */
+  function pair(times,backup){
+    const A=times.filter(t=>t.at!==null),n=A.length,m=backup.length,P=.15,c=Array.from({length:n+1},()=>new Float64Array(m+1));
+    const d=(i,j)=>Math.abs(A[i-1].at-backup[j-1].at);
+    for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){if(!i&&!j)continue;let v=Infinity;if(i)v=c[i-1][j]+P;if(j)v=Math.min(v,c[i][j-1]+P);if(i&&j)v=Math.min(v,c[i-1][j-1]+d(i,j));c[i][j]=v}
+    let i=n,j=m;const match=new Map(),onlyMain=new Set(),onlyBackup=[];
+    while(i||j){if(i&&j&&Math.abs(c[i][j]-c[i-1][j-1]-d(i,j))<1e-9){match.set(backup[j-1].id,A[i-1].id);i--;j--}
+      else if(j&&Math.abs(c[i][j]-c[i][j-1]-P)<1e-9){onlyBackup.push(backup[--j])}else onlyMain.add(A[--i].id)}
+    return{match,onlyMain,onlyBackup};
+  }
+
+  function analyse(s){
+    const N=s.book.length,p=pair(s.main,s.backup),bk=new Map([...p.match].map(([b,m])=>[m,b]));
+    const F=[...s.main.map(t=>({...t,by:s.camera?(p.onlyMain.has(t.id)?"camera":"both"):"timer"})),...p.onlyBackup.map(t=>({...t,by:"backup"})),...s.typed.map(t=>({...t,by:"typed"}))].sort((a,b)=>a.at-b.at);
+    F.forEach((f,i)=>{f.open=f.by==="camera"||f.by==="backup";f.choice=f.open?s.choice[f.id]:f.by==="timer"&&s.choice[f.id]===false?false:true;
+      f.twice=f.by==="backup"&&i>0&&f.at-F[i-1].at<.42&&F[i-1].by!=="backup"});
+    const sure=F.filter(f=>f.choice===true).length,U=F.filter(f=>f.open&&f.choice===undefined),need=N-sure;
+    let how="unsure";
+    const assume=U.filter(f=>!f.twice).length;
+    if(need===assume){U.forEach(f=>f.count=!f.twice);how=U.length?"assumed":"settled"}
+    else if(need===U.length&&need>=0){U.forEach(f=>f.count=true);how="settled"}
+    else if(need===0){U.forEach(f=>f.count=false);how="settled"}
+    F.forEach(f=>{if(f.choice!==undefined)f.count=f.choice});
+    const slot=Array(N).fill(null);
+    if(how!=="unsure"){F.filter(f=>f.count).forEach((f,k)=>slot[k]=f)}
+    else if(need>0&&need<U.length){let base=0,a=0;for(const f of F){ // place is certain only if every way of choosing gives the same one
+      if(f.choice===true){const lo=base+Math.max(0,need-(U.length-a)),hi=base+Math.min(a,need);if(lo===hi&&lo<N)slot[lo]=f;base++}else if(f.open&&f.choice===undefined)a++}}
+    const rows=s.book.map((b,i)=>({place:i+1,scan:b,time:slot[i]}));
+    return{N,F,rows,how,need,left:U.length,both:F.filter(f=>f.by==="both").length,disagree:F.filter(f=>f.open),unsure:rows.filter(r=>!r.time).length};
+  }
+  const today=s=>Array.from({length:Math.max(s.book.length,s.main.length)},(_,i)=>({place:i+1,scan:s.book[i]||null,time:s.main[i]||null}));
+  function score(s,rows){const o={right:0,wrong:0,untimed:0,out:0},e=[];
+    for(const r of rows){if(!r.scan)continue;if(!r.time)o.untimed++;else if(r.time.who===r.scan.who)o.right++;else{o.wrong++;e.push(Math.abs(r.time.at-s.finishers[r.scan.who].cross))}}
+    e.sort((a,b)=>a-b);o.out=e[Math.floor(e.length/2)]||0;return o}
+  function reduce(state,a){const s=structuredClone(state);
+    switch(a.type){
+      case"cross":cross(s,a.o);break;
+      case"many":for(let k=0;k<a.n;k++)cross(s);break;
+      case"end":s.finished=true;break;
+      case"choose":if(s.choice[a.id]===a.v)delete s.choice[a.id];else s.choice[a.id]=a.v;break;
+      case"video":{ // the Official watches the video for the moments the timers disagree on
+        const all=analyse(s),seen=new Set(all.F.filter(f=>!f.open).map(f=>f.who));all.disagree.forEach(f=>{s.choice[f.id]=f.who!==null&&!seen.has(f.who);seen.add(f.who)});break}
+      case"type":{ // and types a finish that both timers missed
+        const seen=new Set(analyse(s).F.filter(f=>f.who!==null).map(f=>f.who)),i=s.finishers.findIndex((f,i)=>i<s.next&&!seen.has(i));if(i>=0)s.typed.push({id:"t"+s.id++,at:s.finishers[i].cross,who:i});break}
+      case"reset":s.choice={};s.typed=[];break;
+    }return s}
+  const label=(s,o)=>`${o.no} ${s.finishers.find(f=>f.no===o.no).name}`;
+  function clock(x){if(x==null)return"no time";const c=Math.round(x*100);return`${String(Math.floor(c/6000)).padStart(2,"0")}:${String(Math.floor(c/100)%60).padStart(2,"0")}.${String(c%100).padStart(2,"0")}`}
+
+  return{empty,simulate,analyse,today,score,reduce,clock,label,PAGE};
+})();
+</script>
+<script>
+/* Page: a thin shell over Model. Throwaway. */
+const{clock,label,PAGE}=Model,$=x=>document.getElementById(x),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SCEN=[
+ {id:"each",tab:"1. Each timer misses one",make:()=>Model.simulate({seed:7,camMissed:[63],backMissed:[110]}),
+  about:"150 finishers. The camera misses finisher 63, who was hidden behind someone, and the backup Timekeeper misses finisher 110. The book has all 150 tags.",
+  steps:[{t:"See it on today's screen",v:"A",say:"Using only the camera's times, everyone from place 63 on has the time of the finisher behind them. Only the last row looks wrong."},
+   {t:"Put the two timers together",v:"B",say:"Both saw 148 finishes, and each saw one the other missed. 148 plus those two is 150, which is what the book says. Nothing is left to fix, and the Official can save."}]},
+ {id:"extra",tab:"2. A parent runs across the line",make:()=>Model.simulate({seed:7,camExtra:[58],backMissed:[84]}),
+  about:"The camera counts a parent who crossed the line just after finisher 58. The backup ignores the parent, but misses finisher 84.",
+  steps:[{t:"See it on today's screen",v:"A",say:"The camera has 151 times for 150 athletes, and everyone after place 58 has a time that is too fast."},
+   {t:"Put the two timers together",v:"B",say:"Two moments are in doubt, and the book says only one of them is a real finish. Everyone before the first moment and after the second already has the right time, whichever one it is."},
+   {t:"Look at those moments on the video",v:"B",m:[{type:"video"}],say:"The Official checks two moments instead of 150 rows. Answering one settles the other."}]},
+ {id:"both",tab:"3. Both miss the same finisher",make:()=>Model.simulate({seed:7,camMissed:[63],backMissed:[63]}),
+  about:"Finisher 63 is hidden in a bunch, and neither timer sees them. This is the hardest case.",
+  steps:[{t:"Put the two timers together",v:"B",say:"The timers agree with each other, but the book has one finisher more. Nothing says where, so no time can be trusted."},
+   {t:"Find the missing finish on the video",v:"B",m:[{type:"type"}],say:"The Official types the time of the finish that both missed, and the whole race adds up. If they can't find it, the race is published with places only."}]},
+ {id:"messy",tab:"4. A messy race",make:()=>Model.simulate({seed:7,camMissed:[31,110],camExtra:[58],backMissed:[12,84,140],backDouble:[97]}),
+  about:"Seven mistakes: the camera misses two finishers and counts a parent, and the backup misses three and presses twice for another.",
+  steps:[{t:"See it on today's screen",v:"A",say:"The camera's total is only one short."},
+   {t:"Put the two timers together",v:"B",say:"Seven moments are in doubt, and the book says five of them are real finishes. The double press is marked, because two people can't finish that close together."},
+   {t:"Look at those moments on the video",v:"B",m:[{type:"video"}],say:"Seven moments checked, and all 150 times are right."}]},
+ {id:"one",tab:"5. Only one timer",make:()=>Model.simulate({seed:7,camera:false,backMissed:[63]}),
+  about:"No camera and no second Timekeeper, as today. The only timer misses finisher 63.",
+  steps:[{t:"Compare it with the book",v:"B",say:"One time too few and nothing to compare with. The app can say that something is wrong but not where, so the race is published with places only."}]},
+ {id:"book",tab:"6. Scanning the book",make:()=>Model.simulate({seed:7,written:[47]}),
+  about:"Ten tags to a page. Finisher 47 had no tag, so their place was kept open and their name was written in the gap.",
+  steps:[{t:"Look at the Position screen",v:"F",say:"The screen shows the same ten places as the page, so a tag that gets skipped stands out before the page is turned. For the gap, the Placer looks the athlete up by name. Today's Position screen only takes a number."}]},
+ {id:"free",tab:"Free play",make:()=>Model.empty(60,11),about:"Run your own finish line. Let things go wrong, end the race, and see whether Reconcile finds it.",steps:[]}];
+const VIEWS={F:"Finish line and book",A:"Reconcile: today",B:"Reconcile: two timers"};
+let ui={sc:0,view:"F",step:-1,saved:false,page:5},st;
+const h=new URLSearchParams(location.hash.slice(1));ui.sc=Math.max(0,SCEN.findIndex(s=>s.id===h.get("race")));st=SCEN[ui.sc].make();if(VIEWS[h.get("view")])ui.view=h.get("view");
+const b=(t,a,c="",dis=false)=>`<button class="${c}" data-a="${esc(JSON.stringify(a))}" ${dis?"disabled":""}>${t}</button>`,m=a=>({m:a});
+function render(){
+  const S=SCEN[ui.sc],an=Model.analyse(st);history.replaceState(null,"",`#race=${S.id}&view=${ui.view}`);
+  $("app").innerHTML=`<span class="proto">Prototype 3, not the real app. All athletes are invented.</span>
+  <h1>The book against two timers</h1>
+  <p class="m">The question: when 150 athletes finish close together and the tags are scanned from a book afterwards, how does the Official see where the times stopped matching the order?</p>
+  <nav class="tabs">${SCEN.map((s,i)=>b(s.tab,{sc:i},i===ui.sc?"on":"")).join("")}</nav>
+  <section class="card"><p>${S.about}</p>${S.steps.length?`<div class="steps">${S.steps.map((x,i)=>b(`${i+1}. ${x.t}`,{step:i},i===ui.step+1?"pri":i===ui.step?"on":"")).join("")}</div>`:""}
+  ${S.steps[ui.step]?`<div class="say" role="status">${S.steps[ui.step].say}</div>`:""}</section>
+  <nav class="tabs">${Object.entries(VIEWS).map(([k,t])=>b(t,{view:k},k===ui.view?"on":"")).join("")}</nav>
+  ${ui.view==="F"?finish():!st.finished?"<p>End the race first, on the Finish line view.</p>":score(ui.view==="A"?Model.today(st):an.rows)+(ui.view==="A"?viewA():viewB(an))}`}
+function score(rows){const s=Model.score(st,rows);return`<section class="card"><p class="m sm">What really happened, compared with this screen. The app can't know this on race day.</p><div class="score"><span><b class="ok">${s.right}</b>right time</span><span><b class="${s.wrong?"bad":""}">${s.wrong}</b>someone else's time${s.wrong?`, usually ${s.out.toFixed(1)} s out`:""}</span><span><b class="${s.untimed?"warn":""}">${s.untimed}</b>no time</span></div></section>`}
+function finish(){
+  const free=SCEN[ui.sc].id==="free",d=!free||st.finished||st.next>=st.finishers.length,T=st.camera?st.backup:st.main,x=(t,o,c="")=>b(t,m({type:"cross",o}),c,d);
+  const n=Math.ceil(st.book.length/PAGE),pg=Math.min(ui.page,Math.max(n,1)),on=st.book.slice((pg-1)*PAGE,pg*PAGE);
+  return`${free?`<section class="card"><h2>What happens next?</h2><p class="sm m">${st.next} of ${st.finishers.length} have finished. These buttons are the real world, mistakes included.</p>
+  <div class="steps">${x("A finisher crosses",{},"pri")}${b("Ten more finish",m({type:"many",n:10}),"",d)}${x("A finisher has no tag, so their name is written in",{written:true})}</div>
+  <div class="steps">${x("The camera misses one",{camMissed:true})}${x("The backup misses one",{backMissed:true})}${x("Both miss the same one",{camMissed:true,backMissed:true})}${x("Someone who isn't racing crosses",{camExtra:true})}${x("The backup presses twice",{backDouble:true})}</div>
+  <div class="steps">${b("End the race",m({type:"end"}),"",st.finished||!st.next)}${b("Start again",{sc:ui.sc})}</div></section>`:'<p class="m">The race is over. These are the screens as they were left. Use Free play to run your own.</p>'}
+  <div class="phones">${st.camera?`<div class="phone"><h3>Camera</h3><div class="big">${st.main.length}</div><p class="m sm" style="text-align:center;margin:0">finishes seen</p><span class="sm">A separate project. Crossland only takes in its list of times. Until it exists, this can be a second Timekeeper.</span><ul>${st.main.slice(-4).reverse().map(t=>`<li class="n">${clock(t.at)}</li>`).join("")}</ul></div>`:""}
+   <div class="phone"><h3>Timer screen${st.camera?" (backup)":""}</h3><div class="big">${clock(st.clock)}</div><p class="m sm" style="text-align:center;margin:0">${T.length} pressed</p>${b("Record finish",m({type:"cross",o:{}}),"pri",d)}<span class="sm m">The same as today. Nothing extra to do on a busy finish line.</span><ul>${T.slice(-4).reverse().map(t=>`<li class="n">${clock(t.at)}</li>`).join("")}</ul></div>
+   <div class="phone"><h3>Position screen, scanning the book</h3><div class="new"><strong>Page ${pg} of ${n||1}</strong><table>${Array.from({length:PAGE},(_,i)=>{const r=on[i];return`<tr><td class="n">${(pg-1)*PAGE+i+1}</td><td>${r?esc(label(st,r)):'<span class="m">empty</span>'}${r?.written?' <span class="warn sm">name written in, looked up by name</span>':""}</td></tr>`}).join("")}</table><div class="steps" style="margin:0">${b("Previous page",{page:pg-1},"",pg<=1)}${b("Next page",{page:pg+1},"",pg>=n)}</div></div></div></div>`}
+function viewA(){const rows=Model.today(st),bad=Model.score(st,rows).wrong;return`<section class="card"><h2>One long list</h2><p class="sm">Place 1 gets time 1, place 2 gets time 2, and so on.${bad?` To put this right, the Official would retype about <strong>${bad} times</strong>.`:""}</p><div class="wrap"><table><tr><th>Pos</th><th>Time</th><th>Athlete</th><th>Status</th></tr>${rows.map(r=>`<tr><td class="n">${r.place}</td><td class="n">${r.time?clock(r.time.at):"–"}</td><td>${r.scan?esc(label(st,r.scan)):"–"}</td><td>${!r.time?'<span class="bad">No time captured</span>':!r.scan?'<span class="bad">No position captured</span>':'<span class="m">OK</span>'}</td></tr>`).join("")}</table></div></section>`}
+function viewB(an){
+  const D=an.disagree,bad=an.how==="unsure",runs=[];an.rows.forEach(r=>{const k=!r.time,l=runs[runs.length-1];if(l&&l.k===k)l.n++;else runs.push({k,n:1,from:r.place})});
+  const short=an.need>an.left,over=an.need<0,who={camera:"Only the camera",backup:"Only the backup"};
+  const head=!bad?(D.length||st.typed.length||st.camera?"Everything adds up":"The totals match"):short?`${an.need-an.left} finish${an.need-an.left>1?"es are":" is"} missing from ${st.camera?"both timers":"the timer"}`:over?`${-an.need} time${an.need<-1?"s":""} too many`:`${an.need} of these ${an.left} moments ${an.need===1?"is a real finish":"are real finishes"}`;
+  return`<section><h2>${head}</h2>
+  <p><span class="n">Book <strong>${an.N}</strong> · ${st.camera?`Camera <strong>${st.main.length}</strong> · Backup <strong>${st.backup.length}</strong> · Seen by both <strong>${an.both}</strong>`:`Timer <strong>${st.main.length}</strong>`}${st.typed.length?` · Typed in <strong>${st.typed.length}</strong>`:""}</span></p>
+  <div class="map">${runs.map(r=>`<span style="flex:${r.n};border-radius:4px;background:${r.k?"#e5695e":"var(--gb)"};color:${r.k?"#fff":"#0a0a0a"};font-size:11px;line-height:30px;text-align:center;overflow:hidden;white-space:nowrap;min-width:3px">${r.n>7?r.from+"–"+(r.from+r.n-1):""}</span>`).join("")}</div>
+  <p class="sm m">Places in finishing order. Green has a certain time, red doesn't yet.</p>
+  ${short?`<div class="banner"><p>${st.camera?"The timers agree with each other, but the book has more finishers, so nothing says where the gap is.":"There is no second timer to compare with, so nothing says where the gap is."}</p>${b("Type in a time from the video",m({type:"type"}),"",!st.camera)}</div>`:""}
+  ${D.length?`<h3 style="margin-top:14px">Where the timers disagree</h3><div class="wrap"><table><tr><th>Moment</th><th>Seen by</th><th>What it means</th><th>Is it a real finish?</th></tr>${D.map(f=>`<tr class="${f.count===undefined?"unsure":""}"><td class="n">${clock(f.at)}</td><td>${who[f.by]}</td><td class="sm">${f.twice?"Probably a double press: it comes right after another finish.":f.by==="camera"?"The backup missed someone, or this wasn't an athlete.":"The camera missed someone, or this was a stray press."}</td><td>${b("Yes",m({type:"choose",id:f.id,v:true}),f.count===true?"on":"")} ${b("No",m({type:"choose",id:f.id,v:false}),f.count===false?"on":"")} <span class="sm m">${f.count===undefined?"check the video":f.choice===undefined?(an.how==="assumed"?"assumed, because it matches the book":"follows from the others"):"you decided"}</span></td></tr>`).join("")}</table></div>`:st.camera?"<p>The two timers agree on every finish.</p>":""}
+  <div class="sugg">${b(an.unsure?`Save and close, with ${an.unsure} athlete${an.unsure>1?"s":""} left without a time`:"Save and close the race",{save:1},bad?"":"pri",ui.saved)}${b("Undo my answers",m({type:"reset"}),"",!st.typed.length&&!Object.keys(st.choice).length)}</div>
+  ${ui.saved?`<div class="banner">Saved. All ${an.N} places are published.${an.unsure?" Times can be added later without reopening the race.":""}</div>`:""}
+  <details><summary>All ${an.N} athletes</summary><div class="wrap"><table><tr><th>Pos</th><th>Athlete</th><th>Time</th></tr>${an.rows.map(r=>`<tr class="${r.time?"":"unsure"}"><td class="n">${r.place}</td><td>${esc(label(st,r.scan))}</td><td class="n">${r.time?clock(r.time.at)+({backup:' <span class="m sm">from the backup</span>',typed:' <span class="m sm">typed in</span>'}[r.time.by]||""):"no time yet"}</td></tr>`).join("")}</table></div></details></section>`}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(!el||el.disabled)return;e.preventDefault();const a=JSON.parse(el.dataset.a);
+  if("sc"in a){ui={sc:a.sc,step:-1,saved:false,view:"F",page:SCEN[a.sc].id==="free"?1:5};st=SCEN[a.sc].make()}
+  if("view"in a){ui.view=a.view;ui.saved=false}
+  if("page"in a)ui.page=a.page;
+  if("save"in a)ui.saved=true;
+  if("m"in a){st=Model.reduce(st,a.m);ui.saved=false}
+  if("step"in a){const x=SCEN[ui.sc].steps[a.step];st=(x.m||[]).reduce(Model.reduce,SCEN[ui.sc].make());ui={...ui,step:a.step,saved:false,view:x.v}}
+  render()});
+render();
+</script>
+
+</body>
+</html>
