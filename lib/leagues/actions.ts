@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import type { ParsedEntryRow } from "@/lib/import/entry-row";
-import { parseAgeGroup } from "@/lib/import/age-group";
+import { parseAgeCategory } from "@/lib/import/age-category";
 import {
   alreadyOnStartListMessage,
   decideLateEntry,
@@ -157,7 +157,7 @@ export async function saveStartList(
     run_heat: p.row.runHeat,
     swim_heat: p.row.swimHeat,
     swim_lane: p.row.swimLane,
-    age_group_code: p.ageGroupCode,
+    age_category_code: p.ageCategoryCode,
   }));
   const { error: entryError } = await supabase
     .from("entry")
@@ -256,7 +256,7 @@ export type LateEntryLookup =
 
 /**
  * What adding this Athlete number as a Late entry means, read fresh from the
- * database: the athlete, their latest age group in the Association, whether
+ * database: the athlete, their latest age category in the Association, whether
  * they already have a birth year, and whether they are already on this
  * League's Start list.
  */
@@ -268,7 +268,7 @@ async function loadLateEntryDecision(
 ): Promise<LateEntryLookup> {
   const [
     { data: athletes, error: athleteError },
-    { data: ageGroups, error: ageGroupError },
+    { data: ageCategories, error: ageCategoryError },
     { data: places, error: placeError },
   ] = await Promise.all([
     supabase
@@ -276,7 +276,7 @@ async function loadLateEntryDecision(
       .select("athlete_no, full_name, gender, birth_year")
       .eq("association_id", associationId)
       .eq("athlete_no", athleteNo),
-    supabase.rpc("latest_age_groups", {
+    supabase.rpc("latest_age_categories", {
       target_association_id: associationId,
       athlete_nos: [athleteNo],
     }),
@@ -286,13 +286,13 @@ async function loadLateEntryDecision(
       .eq("league_id", leagueId)
       .eq("athlete_no", athleteNo),
   ]);
-  const error = athleteError ?? ageGroupError ?? placeError;
+  const error = athleteError ?? ageCategoryError ?? placeError;
   if (error) {
     return { error: `Failed to check athlete number: ${error.message}` };
   }
 
   const latest = new Map(
-    (ageGroups ?? []).map((g) => [g.athlete_no, g.age_group_code]),
+    (ageCategories ?? []).map((g) => [g.athlete_no, g.age_category_code]),
   );
   return {
     decision: decideLateEntry(
@@ -301,7 +301,7 @@ async function loadLateEntryDecision(
         athleteNo: a.athlete_no,
         fullName: a.full_name,
         gender: a.gender,
-        latestAgeGroupCode: latest.get(a.athlete_no) ?? null,
+        latestAgeCategoryCode: latest.get(a.athlete_no) ?? null,
       })),
       (places ?? []).map((p) => ({
         athleteNo: p.athlete_no,
@@ -314,7 +314,7 @@ async function loadLateEntryDecision(
 
 /**
  * Looks up an Athlete number while the Official types it into the Late entry
- * dialog, so a known athlete's name, gender and age group can be filled in.
+ * dialog, so a known athlete's name, gender and age category can be filled in.
  */
 export async function lookUpLateEntry(
   league: LeagueRef,
@@ -364,7 +364,9 @@ export async function addLateEntry(
   const { leagueId } = league;
   const athleteNo = Number(formData.get("athleteNo"));
   const fullName = String(formData.get("fullName") ?? "").trim();
-  const ageGroupLabel = String(formData.get("ageGroupLabel") ?? "").trim();
+  const ageCategoryLabel = String(
+    formData.get("ageCategoryLabel") ?? "",
+  ).trim();
   const runHeat = Number(formData.get("runHeat"));
   const swimHeat = optionalPositiveInt(formData.get("swimHeat"));
   const swimLane = optionalPositiveInt(formData.get("swimLane"));
@@ -373,9 +375,9 @@ export async function addLateEntry(
   if (!Number.isInteger(athleteNo) || athleteNo <= 0) {
     return { error: "Athlete number must be a positive whole number." };
   }
-  const ageGroup = parseAgeGroup(ageGroupLabel);
-  if (!ageGroup) {
-    return { error: "Choose an age group." };
+  const ageCategory = parseAgeCategory(ageCategoryLabel);
+  if (!ageCategory) {
+    return { error: "Choose an age category." };
   }
   if ("error" in parsedAge) return parsedAge;
   if (!Number.isInteger(runHeat) || runHeat <= 0) {
@@ -407,9 +409,9 @@ export async function addLateEntry(
     return { error: alreadyOnStartListMessage(athleteNo, decision.runHeat) };
   }
   if (decision.kind === "existing-athlete") {
-    if (decision.gender !== ageGroup.gender) {
+    if (decision.gender !== ageCategory.gender) {
       return {
-        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age group.`,
+        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age category.`,
       };
     }
   } else {
@@ -420,7 +422,7 @@ export async function addLateEntry(
       association_id: associationId,
       athlete_no: athleteNo,
       full_name: fullName,
-      gender: ageGroup.gender,
+      gender: ageCategory.gender,
     });
     if (athleteError) {
       return { error: `Failed to save athlete: ${athleteError.message}` };
@@ -433,7 +435,7 @@ export async function addLateEntry(
     run_heat: runHeat,
     swim_heat: swimHeat,
     swim_lane: swimLane,
-    age_group_code: ageGroup.code,
+    age_category_code: ageCategory.code,
   });
   if (entryError?.code === "23505") {
     // Someone else added them in the meantime.
@@ -474,32 +476,33 @@ export async function addLateEntry(
 }
 
 /**
- * Each athlete's age group from their latest entry in the League's
+ * Each athlete's age category from their latest entry in the League's
  * Association, by Athlete number, so Reconcile can suggest one for the Late
  * entries its save creates.
  */
-export async function loadLatestAgeGroups(
+export async function loadLatestAgeCategories(
   league: LeagueRef,
   athleteNos: number[],
-): Promise<{ ageGroups: Record<number, string> } | { error: string }> {
+): Promise<{ ageCategories: Record<number, string> } | { error: string }> {
   const supabase = await createClient();
   const associationId = await leagueAssociationId(supabase, league.leagueId);
   if (associationId === null) return { error: "League not found." };
-  const { data, error } = await supabase.rpc("latest_age_groups", {
+  const { data, error } = await supabase.rpc("latest_age_categories", {
     target_association_id: associationId,
     athlete_nos: athleteNos,
   });
-  if (error) return { error: `Failed to read age groups: ${error.message}` };
+  if (error)
+    return { error: `Failed to read age categories: ${error.message}` };
   return {
-    ageGroups: Object.fromEntries(
-      data.map((g) => [g.athlete_no, g.age_group_code]),
+    ageCategories: Object.fromEntries(
+      data.map((g) => [g.athlete_no, g.age_category_code]),
     ),
   };
 }
 
 export interface ConfirmedLateEntry {
   athleteNo: number;
-  ageGroupLabel: string;
+  ageCategoryLabel: string;
 }
 
 /**
@@ -547,7 +550,7 @@ export async function addReconcileLateEntries(
     athleteNo: a.athlete_no,
     fullName: a.full_name,
     gender: a.gender,
-    latestAgeGroupCode: null,
+    latestAgeCategoryCode: null,
   }));
   const startList = (places ?? []).map((p) => ({
     athleteNo: p.athlete_no,
@@ -555,7 +558,7 @@ export async function addReconcileLateEntries(
   }));
 
   const entries = [];
-  for (const { athleteNo, ageGroupLabel } of confirmed) {
+  for (const { athleteNo, ageCategoryLabel } of confirmed) {
     const decision = decideLateEntry(athleteNo, associationAthletes, startList);
     if (decision.kind === "already-on-start-list") {
       if (decision.runHeat === runHeat) continue;
@@ -564,11 +567,12 @@ export async function addReconcileLateEntries(
     if (decision.kind === "new-athlete") {
       return { error: `#${athleteNo} is not an athlete of the Association.` };
     }
-    const ageGroup = parseAgeGroup(ageGroupLabel);
-    if (!ageGroup) return { error: `Choose an age group for #${athleteNo}.` };
-    if (ageGroup.gender !== decision.gender) {
+    const ageCategory = parseAgeCategory(ageCategoryLabel);
+    if (!ageCategory)
+      return { error: `Choose an age category for #${athleteNo}.` };
+    if (ageCategory.gender !== decision.gender) {
       return {
-        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age group.`,
+        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age category.`,
       };
     }
     entries.push({
@@ -577,7 +581,7 @@ export async function addReconcileLateEntries(
       run_heat: runHeat,
       swim_heat: null,
       swim_lane: null,
-      age_group_code: ageGroup.code,
+      age_category_code: ageCategory.code,
     });
   }
 

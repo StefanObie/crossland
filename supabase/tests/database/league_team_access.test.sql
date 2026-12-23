@@ -56,7 +56,7 @@ where user_id = '00000000-0000-0000-0000-0000000000c1';
 insert into athlete (association_id, athlete_no, full_name, gender) values
   (901, 7, 'Test Athlete', 'M');
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (901, 7, 1, 1, 1, 'U13'),
   (902, 7, 1, 1, 1, 'U13');
 
@@ -149,7 +149,7 @@ select throws_ok(
   '42501', null, 'a Timekeeper can''t write run results'
 );
 select throws_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values (901, 8, 1, 1, 2, 'U13') $$,
+  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values (901, 8, 1, 1, 2, 'U13') $$,
   '42501', null, 'a Timekeeper can''t import entries'
 );
 select throws_ok(
@@ -266,7 +266,7 @@ select lives_ok(
   'an Official adds an athlete'
 );
 select lives_ok(
-  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values (901, 8, 1, 1, 2, 'U13') $$,
+  $$ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values (901, 8, 1, 1, 2, 'U13') $$,
   'an Official imports an entry'
 );
 select results_eq(

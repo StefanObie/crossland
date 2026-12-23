@@ -12,7 +12,7 @@ Athletes can now have a date of birth: it is required for new cross-country athl
 
 ## Consequences
 
-- Some athletes are credited one year less than they should be: between 3 and 12 points by age group, which could change a close Medal place. League 1's sample had one such case and no change in medal order.
+- Some athletes are credited one year less than they should be: between 3 and 12 points by age category, which could change a close Medal place. League 1's sample had one such case and no change in medal order.
 - Points stay unofficial, and the results page says so.
 - `athlete.birth_year` is described as estimated in the schema, so nothing reads it as a real date of birth.
 - `points_table.season_year` gives the year the age is counted up to. `league.season` isn't used, because it is typed by hand and may not match the Table's season.

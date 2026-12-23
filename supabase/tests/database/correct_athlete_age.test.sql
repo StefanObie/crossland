@@ -21,7 +21,7 @@ insert into athlete (association_id, athlete_no, full_name, gender, birth_year) 
   (971, 2, 'No Birth Year', 'M', null),
   (972, 1, 'Other Athlete', 'F', 1990);
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (971, 1, 1, 1, 1, 'M40'),
   (972, 1, 1, 1, 1, 'M40'),
   (973, 1, 1, 1, 1, 'M40');

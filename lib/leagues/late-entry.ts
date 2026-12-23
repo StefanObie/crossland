@@ -1,16 +1,16 @@
-import { ageGroupLabel, type Gender } from "@/lib/import/age-group";
+import { ageCategoryLabel, type Gender } from "@/lib/import/age-category";
 import { MAX_AGE, MIN_AGE } from "@/lib/import/age-file";
 
 /**
- * An athlete of the Association, with the age group of their latest entry
- * (public.latest_age_groups).
+ * An athlete of the Association, with the age category of their latest entry
+ * (public.latest_age_categories).
  */
 export interface AssociationAthlete {
   athleteNo: number;
   fullName: string;
   gender: Gender;
   /** Null when the athlete has never been entered in a League. */
-  latestAgeGroupCode: string | null;
+  latestAgeCategoryCode: string | null;
 }
 
 /** Where an athlete already on this League's Start list runs. */
@@ -25,8 +25,8 @@ export type LateEntryDecision =
       kind: "existing-athlete";
       fullName: string;
       gender: Gender;
-      /** A label from AGE_GROUP_LABELS, or null when there is none to suggest. */
-      suggestedAgeGroupLabel: string | null;
+      /** A label from AGE_CATEGORY_LABELS, or null when there is none to suggest. */
+      suggestedAgeCategoryLabel: string | null;
     }
   | { kind: "already-on-start-list"; runHeat: number };
 
@@ -50,10 +50,10 @@ export function decideLateEntry(
     kind: "existing-athlete",
     fullName: athlete.fullName,
     gender: athlete.gender,
-    suggestedAgeGroupLabel:
-      athlete.latestAgeGroupCode === null
+    suggestedAgeCategoryLabel:
+      athlete.latestAgeCategoryCode === null
         ? null
-        : ageGroupLabel(athlete.latestAgeGroupCode, athlete.gender),
+        : ageCategoryLabel(athlete.latestAgeCategoryCode, athlete.gender),
   };
 }
 

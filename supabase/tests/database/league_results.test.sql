@@ -67,7 +67,7 @@ insert into athlete (association_id, athlete_no, full_name, gender, birth_year) 
   (951, 17, 'Unclassified Age', 'M', 1950);
 
 insert into points_table (
-  effective_from, gender, age_group_code, age_group_label, sort_order, age_from, age_to,
+  effective_from, gender, age_category_code, age_category_label, sort_order, age_from, age_to,
   run_distance_m, run_base_time, run_points_per_second,
   swim_distance_m, swim_base_time, swim_points_per_second, bonus_points_per_year,
   short_course_seconds_per_turn, season_year
@@ -76,13 +76,13 @@ on conflict do nothing;
 
 -- A later season's table must not rescore a League that came before it.
 insert into points_table (
-  effective_from, gender, age_group_code, age_group_label, sort_order, age_from, age_to,
+  effective_from, gender, age_category_code, age_category_label, sort_order, age_from, age_to,
   run_distance_m, run_base_time, run_points_per_second,
   swim_distance_m, swim_base_time, swim_points_per_second, bonus_points_per_year,
   short_course_seconds_per_turn, season_year
 ) values ('2028-01-01', 'M', 'TST', 'Test 2028', 1, 0, 99, 1000, '05:00.00', 1, 100, '01:00.00', 1, 0, 0.8, 2028);
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (951, 1, 1, 1, 1, 'U13'),
   (951, 2, 2, 1, 2, 'U13'),
   (953, 1, 1, 1, 1, 'U13'),
@@ -221,7 +221,7 @@ select results_eq(
 select is(
   (select p ->> 'swim_points_per_second'
    from jsonb_array_elements(public.league_results('crossland-gnb-league-1') -> 'points_table') p
-   where p ->> 'gender' = 'F' and p ->> 'age_group_code' = 'U13'),
+   where p ->> 'gender' = 'F' and p ->> 'age_category_code' = 'U13'),
   '10',
   'Public: U/13 swims score 10 points a second'
 );
@@ -243,14 +243,14 @@ select is(
 select is(
   (select p ->> 'swim_distance_m'
    from jsonb_array_elements(public.league_results('crossland-gnb-league-1') -> 'points_table') p
-   where p ->> 'gender' = 'F' and p ->> 'age_group_code' = 'U13'),
+   where p ->> 'gender' = 'F' and p ->> 'age_category_code' = 'U13'),
   '50',
   'Public: returns the swim distance, which decides the turns'
 );
 select is(
   (select p ->> 'short_course_seconds_per_turn'
    from jsonb_array_elements(public.league_results('crossland-gnb-league-1') -> 'points_table') p
-   where p ->> 'gender' = 'F' and p ->> 'age_group_code' = 'U13'),
+   where p ->> 'gender' = 'F' and p ->> 'age_category_code' = 'U13'),
   '0.8',
   'Public: the 2027 season adds 0.8 s per extra turn in a 25 m pool'
 );
@@ -296,13 +296,13 @@ select is(
   (select a ->> 'bonus_points' from jsonb_array_elements(public.league_results('bonus-league') -> 'athletes') a
    where a ->> 'full_name' = 'Senior Example'),
   '30',
-  'Bonus: uses the age_from and rate of the age group on the entry, (2027 - 1989 - 28) * 3'
+  'Bonus: uses the age_from and rate of the age category on the entry, (2027 - 1989 - 28) * 3'
 );
 select is(
   (select a ->> 'bonus_points' from jsonb_array_elements(public.league_results('bonus-league') -> 'athletes') a
    where a ->> 'full_name' = 'Junior With Age'),
   '0',
-  'Bonus: the entry''s age group decides the rate, however old the athlete is'
+  'Bonus: the entry''s age category decides the rate, however old the athlete is'
 );
 select is(
   (select a ->> 'bonus_points' from jsonb_array_elements(public.league_results('bonus-league') -> 'athletes') a

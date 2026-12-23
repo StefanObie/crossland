@@ -1,8 +1,8 @@
 import type { createClient } from "@/lib/supabase/server";
 import type { AssociationAthlete } from "@/lib/leagues/late-entry";
 
-/** An athlete of the Association as stored, without their latest age group. */
-export type StoredAthlete = Omit<AssociationAthlete, "latestAgeGroupCode">;
+/** An athlete of the Association as stored, without their latest age category. */
+export type StoredAthlete = Omit<AssociationAthlete, "latestAgeCategoryCode">;
 
 // The API returns at most max_rows (1000) rows a request, and an
 // Association's athletes outgrow that over the seasons, so read them a page

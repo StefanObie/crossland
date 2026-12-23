@@ -388,7 +388,7 @@ $$;
 revoke execute on function public.create_association(text) from public, anon;
 grant execute on function public.create_association(text) to authenticated;
 
--- age_group_code is intentionally not an FK to points_table: that table's key
+-- age_category_code is intentionally not an FK to points_table: that table's key
 -- includes effective_from/gender, which entry doesn't carry. Validated at
 -- import time instead (see spec §6.1's trade-off note).
 create table entry (
@@ -399,7 +399,7 @@ create table entry (
   -- A Late entry's swim slot can stay unknown, but never half known.
   swim_heat integer,
   swim_lane integer,
-  age_group_code text not null,
+  age_category_code text not null,
   primary key (league_id, athlete_no),
   constraint entry_swim_slot_check check ((swim_heat is null) = (swim_lane is null)),
   foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
@@ -418,8 +418,8 @@ create index entry_swim_heat_lane_idx on entry (league_id, swim_heat, swim_lane)
 create table points_table (
   effective_from date not null,
   gender gender not null,
-  age_group_code text not null,
-  age_group_label text not null,
+  age_category_code text not null,
+  age_category_label text not null,
   sort_order integer not null,
   age_from integer not null,
   age_to integer not null,
@@ -437,7 +437,7 @@ create table points_table (
   -- The season the row applies to, which the age bonus counts age up to. Not
   -- league.season, which is typed by hand and may not match the table.
   season_year integer not null,
-  primary key (effective_from, gender, age_group_code)
+  primary key (effective_from, gender, age_category_code)
 );
 
 alter table points_table enable row level security;
@@ -539,19 +539,19 @@ create policy "Officials can delete entries"
   to authenticated
   using (private.has_league_role(league_id, 'official'));
 
--- Each of these athletes' age group from their latest entry in the
+-- Each of these athletes' age category from their latest entry in the
 -- Association: the League with the latest date, the newest League winning a
--- tie. A Late entry pre-fills its age group from it (#65). An Official may not
+-- tie. A Late entry pre-fills its age category from it (#65). An Official may not
 -- be on the team of the League that entry is in, so this is security definer
 -- and, like reading the athletes themselves, needs a Role in the Association.
-create function public.latest_age_groups(target_association_id integer, athlete_nos integer[])
-returns table (athlete_no integer, age_group_code text)
+create function public.latest_age_categories(target_association_id integer, athlete_nos integer[])
+returns table (athlete_no integer, age_category_code text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select distinct on (e.athlete_no) e.athlete_no, e.age_group_code
+  select distinct on (e.athlete_no) e.athlete_no, e.age_category_code
   from public.entry e
   join public.league l on l.id = e.league_id
   where e.association_id = target_association_id
@@ -560,8 +560,8 @@ as $$
   order by e.athlete_no, l.league_date desc, l.id desc;
 $$;
 
-revoke execute on function public.latest_age_groups(integer, integer[]) from public, anon;
-grant execute on function public.latest_age_groups(integer, integer[]) to authenticated;
+revoke execute on function public.latest_age_categories(integer, integer[]) from public, anon;
+grant execute on function public.latest_age_categories(integer, integer[]) to authenticated;
 
 -- Admins manage every League team in their Association. There's no
 -- delete: removing a Role ends its entry (see league_team_member above).
@@ -1308,7 +1308,7 @@ create policy "Callers can undo check-ins on open heats"
 -- The Call room is often where a missing athlete is found (#68). A Caller
 -- can't write entries, so this is the one way they add one: an athlete of
 -- the Association who isn't on the League's Start list becomes a Late entry
--- in the open heat being called, with no swim slot and the age group of
+-- in the open heat being called, with no swim slot and the age category of
 -- their latest entry, and is checked in there. It never creates an athlete
 -- or changes or moves an existing entry.
 create function public.check_in_late_entry(
@@ -1323,7 +1323,7 @@ set search_path = ''
 as $$
 declare
   target_association_id integer;
-  age_group text;
+  age_category text;
   entered_heat integer;
 begin
   if not private.has_league_role(target_league_id, 'caller') then
@@ -1359,15 +1359,15 @@ begin
       using errcode = '23505';
   end if;
 
-  select g.age_group_code into age_group
-  from public.latest_age_groups(target_association_id, array[target_athlete_no]) g;
-  if age_group is null then
-    raise exception '#% has no earlier entry to take an age group from. Ask an Official to add them.', target_athlete_no
+  select g.age_category_code into age_category
+  from public.latest_age_categories(target_association_id, array[target_athlete_no]) g;
+  if age_category is null then
+    raise exception '#% has no earlier entry to take an age category from. Ask an Official to add them.', target_athlete_no
       using errcode = '22023';
   end if;
 
-  insert into public.entry (league_id, athlete_no, run_heat, age_group_code)
-  values (target_league_id, target_athlete_no, target_run_heat, age_group);
+  insert into public.entry (league_id, athlete_no, run_heat, age_category_code)
+  values (target_league_id, target_athlete_no, target_run_heat, age_category);
 
   insert into public.call_room_check_in (league_id, athlete_no, run_heat)
   values (target_league_id, target_athlete_no, target_run_heat);
@@ -2023,7 +2023,7 @@ $$;
 -- results and the Medals screen, so the two can't disagree. Athletes with no
 -- time at all are included; callers decide. The age
 -- bonus comes from the points table row that applies on the League's date, for
--- the age group on the entry, so an Unclassified athlete has a null bonus.
+-- the age category on the entry, so an Unclassified athlete has a null bonus.
 -- missing_age says the row has a bonus rate above 0 but no birth year to use it
 -- with. birth_year is never returned.
 create function private.published_times(target_league_id integer)
@@ -2031,7 +2031,7 @@ returns table (
   athlete_no integer,
   full_name text,
   gender public.gender,
-  age_group_code text,
+  age_category_code text,
   run_time text,
   swim_time text,
   bonus_points numeric,
@@ -2041,7 +2041,7 @@ language sql
 stable
 set search_path = ''
 as $$
-  select e.athlete_no, a.full_name, a.gender, e.age_group_code,
+  select e.athlete_no, a.full_name, a.gender, e.age_category_code,
     run.run_time, swim.swim_time, bonus.bonus_points,
     coalesce(bonus.missing_age, false)
   from public.entry e
@@ -2076,7 +2076,7 @@ as $$
     from public.points_table p
     join public.league l on l.id = e.league_id
     where p.gender = a.gender
-      and p.age_group_code = e.age_group_code
+      and p.age_category_code = e.age_category_code
       and p.effective_from = (
         select max(p2.effective_from) from public.points_table p2
         where p2.effective_from <= l.league_date
@@ -2096,8 +2096,8 @@ as $$
     select jsonb_agg(
       jsonb_build_object(
         'gender', p.gender,
-        'age_group_code', p.age_group_code,
-        'age_group_label', p.age_group_label,
+        'age_category_code', p.age_category_code,
+        'age_category_label', p.age_category_label,
         'sort_order', p.sort_order,
         'run_base_time', p.run_base_time,
         'run_points_per_second', p.run_points_per_second,
@@ -2156,7 +2156,7 @@ as $$
         jsonb_build_object(
           'full_name', t.full_name,
           'gender', t.gender,
-          'age_group_code', t.age_group_code,
+          'age_category_code', t.age_category_code,
           'run_time', t.run_time,
           'swim_time', t.swim_time,
           'bonus_points', t.bonus_points
@@ -2447,19 +2447,19 @@ $$;
 revoke execute on function public.save_reconciliation(integer, integer, jsonb) from public, anon;
 grant execute on function public.save_reconciliation(integer, integer, jsonb) to authenticated;
 
--- Medals presented (#76): an Official's mark that a gender and age group's
+-- Medals presented (#76): an Official's mark that a gender and age category's
 -- medals have been handed out, with the podium as it was then, so the Medals
 -- screen can say when it has changed since. Never shown on the public results.
--- Unclassified athletes get no medals, so a group always has an age group.
+-- Unclassified athletes get no medals, so a group always has an age category.
 create table medal_presentation (
   league_id integer not null references league (id),
   gender gender not null,
-  age_group_code text not null,
+  age_category_code text not null,
   -- [{ "athlete_no": 12, "medal_place": 1 }, ...]
   podium jsonb not null check (jsonb_typeof(podium) = 'array'),
   presented_at timestamptz not null default now(),
   presented_by uuid,
-  primary key (league_id, gender, age_group_code)
+  primary key (league_id, gender, age_category_code)
 );
 
 alter table medal_presentation enable row level security;
@@ -2534,7 +2534,7 @@ begin
             'athlete_no', t.athlete_no,
             'full_name', t.full_name,
             'gender', t.gender,
-            'age_group_code', t.age_group_code,
+            'age_category_code', t.age_category_code,
             'run_time', t.run_time,
             'swim_time', t.swim_time,
             'bonus_points', t.bonus_points,

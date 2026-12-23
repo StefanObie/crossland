@@ -47,7 +47,7 @@ insert into athlete (association_id, athlete_no, full_name, gender, birth_year) 
   (961, 6, 'Senior No Age', 'M', null),
   (961, 7, 'Unclassified No Age', 'M', null);
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (961, 1, 1, 1, 1, 'U13'),
   (961, 2, 2, 1, 2, 'U13'),
   (961, 3, 1, 1, 3, 'U13'),
@@ -78,13 +78,13 @@ select is(
   (select jsonb_agg(a order by a ->> 'athlete_no')
    from jsonb_array_elements(public.league_medals(961) -> 'athletes') a),
   '[
-    {"athlete_no": 1, "full_name": "Both Times", "gender": "M", "age_group_code": "U13", "run_time": "03:00.00", "swim_time": "00:40.00", "bonus_points": 0, "missing_age": false},
-    {"athlete_no": 2, "full_name": "Open Heat", "gender": "M", "age_group_code": "U13", "run_time": null, "swim_time": "00:41.00", "bonus_points": 0, "missing_age": false},
-    {"athlete_no": 3, "full_name": "No Show", "gender": "M", "age_group_code": "U13", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": false},
-    {"athlete_no": 4, "full_name": "Master Example", "gender": "M", "age_group_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 30, "missing_age": false},
-    {"athlete_no": 5, "full_name": "Master No Age", "gender": "M", "age_group_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true},
-    {"athlete_no": 6, "full_name": "Senior No Age", "gender": "M", "age_group_code": "SEN", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true},
-    {"athlete_no": 7, "full_name": "Unclassified No Age", "gender": "M", "age_group_code": "NOPE", "run_time": null, "swim_time": null, "bonus_points": null, "missing_age": false}
+    {"athlete_no": 1, "full_name": "Both Times", "gender": "M", "age_category_code": "U13", "run_time": "03:00.00", "swim_time": "00:40.00", "bonus_points": 0, "missing_age": false},
+    {"athlete_no": 2, "full_name": "Open Heat", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": "00:41.00", "bonus_points": 0, "missing_age": false},
+    {"athlete_no": 3, "full_name": "No Show", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": false},
+    {"athlete_no": 4, "full_name": "Master Example", "gender": "M", "age_category_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 30, "missing_age": false},
+    {"athlete_no": 5, "full_name": "Master No Age", "gender": "M", "age_category_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true},
+    {"athlete_no": 6, "full_name": "Senior No Age", "gender": "M", "age_category_code": "SEN", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true},
+    {"athlete_no": 7, "full_name": "Unclassified No Age", "gender": "M", "age_category_code": "NOPE", "run_time": null, "swim_time": null, "bonus_points": null, "missing_age": false}
   ]'::jsonb,
   'an Official sees every entered athlete with their published times, age bonus and missing age flag, even in a Private League'
 );
@@ -122,7 +122,7 @@ select ok(
 );
 
 select lives_ok(
-  $$ insert into medal_presentation (league_id, gender, age_group_code, podium, presented_by, presented_at)
+  $$ insert into medal_presentation (league_id, gender, age_category_code, podium, presented_by, presented_at)
      values (961, 'M', 'U13', '[{"athlete_no": 1, "medal_place": 1}]',
        '00000000-0000-0000-0000-0000000000d1', '2000-01-01') $$,
   'an Official marks a group''s medals presented'
@@ -138,7 +138,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", 
 select lives_ok(
   $$ update medal_presentation
      set podium = '[{"athlete_no": 2, "medal_place": 1}]'
-     where league_id = 961 and gender = 'M' and age_group_code = 'U13' $$,
+     where league_id = 961 and gender = 'M' and age_category_code = 'U13' $$,
   'an Admin marks a group again'
 );
 select is(
@@ -148,7 +148,7 @@ select is(
 );
 
 select throws_ok(
-  $$ insert into medal_presentation (league_id, gender, age_group_code, podium)
+  $$ insert into medal_presentation (league_id, gender, age_category_code, podium)
      values (961, 'M', 'U15', '{"athlete_no": 1}') $$,
   '23514', null,
   'a podium that is not a list is rejected'
@@ -170,7 +170,7 @@ select is_empty(
   'a Placer cannot see Medals presented marks'
 );
 select throws_ok(
-  $$ insert into medal_presentation (league_id, gender, age_group_code, podium)
+  $$ insert into medal_presentation (league_id, gender, age_category_code, podium)
      values (961, 'F', 'U13', '[]') $$,
   '42501', null,
   'a Placer cannot mark medals presented'

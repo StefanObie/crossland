@@ -11,19 +11,19 @@ const athletes: AssociationAthlete[] = [
     athleteNo: 90104,
     fullName: "Raced Last Week",
     gender: "F",
-    latestAgeGroupCode: "U13",
+    latestAgeCategoryCode: "U13",
   },
   {
     athleteNo: 90102,
     fullName: "Also Raced Last Week",
     gender: "M",
-    latestAgeGroupCode: "M40",
+    latestAgeCategoryCode: "M40",
   },
   {
     athleteNo: 1234,
     fullName: "Never Entered",
     gender: "M",
-    latestAgeGroupCode: null,
+    latestAgeCategoryCode: null,
   },
 ];
 
@@ -34,27 +34,27 @@ describe("decideLateEntry", () => {
     });
   });
 
-  it("is an existing athlete with their stored name and gender and latest age group", () => {
+  it("is an existing athlete with their stored name and gender and latest age category", () => {
     expect(decideLateEntry(90104, athletes, [])).toEqual({
       kind: "existing-athlete",
       fullName: "Raced Last Week",
       gender: "F",
-      suggestedAgeGroupLabel: "U/13 GIRLS",
+      suggestedAgeCategoryLabel: "U/13 GIRLS",
     });
   });
 
-  it("suggests the latest age group for each athlete who has raced before", () => {
+  it("suggests the latest age category for each athlete who has raced before", () => {
     expect(decideLateEntry(90102, athletes, [])).toMatchObject({
-      suggestedAgeGroupLabel: "MASTERS 40+ MEN",
+      suggestedAgeCategoryLabel: "MASTERS 40+ MEN",
     });
   });
 
-  it("suggests no age group for an athlete of the Association who was never entered", () => {
+  it("suggests no age category for an athlete of the Association who was never entered", () => {
     expect(decideLateEntry(1234, athletes, [])).toEqual({
       kind: "existing-athlete",
       fullName: "Never Entered",
       gender: "M",
-      suggestedAgeGroupLabel: null,
+      suggestedAgeCategoryLabel: null,
     });
   });
 

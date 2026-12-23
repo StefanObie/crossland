@@ -216,7 +216,7 @@ export type Database = {
       };
       entry: {
         Row: {
-          age_group_code: string;
+          age_category_code: string;
           association_id: number;
           athlete_no: number;
           league_id: number;
@@ -226,7 +226,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          age_group_code: string;
+          age_category_code: string;
           association_id?: number;
           athlete_no: number;
           league_id: number;
@@ -235,7 +235,7 @@ export type Database = {
           swim_lane?: number | null;
         };
         Update: {
-          age_group_code?: string;
+          age_category_code?: string;
           association_id?: number;
           athlete_no?: number;
           league_id?: number;
@@ -457,7 +457,7 @@ export type Database = {
       };
       medal_presentation: {
         Row: {
-          age_group_code: string;
+          age_category_code: string;
           gender: Database["public"]["Enums"]["gender"];
           league_id: number;
           podium: NonNullable<Json>;
@@ -466,7 +466,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          age_group_code: string;
+          age_category_code: string;
           gender: Database["public"]["Enums"]["gender"];
           league_id: number;
           podium: NonNullable<Json>;
@@ -474,7 +474,7 @@ export type Database = {
           presented_by?: string | null;
         };
         Update: {
-          age_group_code?: string;
+          age_category_code?: string;
           gender?: Database["public"]["Enums"]["gender"];
           league_id?: number;
           podium?: NonNullable<Json>;
@@ -538,9 +538,9 @@ export type Database = {
       };
       points_table: {
         Row: {
+          age_category_code: string;
+          age_category_label: string;
           age_from: number;
-          age_group_code: string;
-          age_group_label: string;
           age_to: number;
           bonus_points_per_year: number;
           effective_from: string;
@@ -557,9 +557,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          age_category_code: string;
+          age_category_label: string;
           age_from: number;
-          age_group_code: string;
-          age_group_label: string;
           age_to: number;
           bonus_points_per_year: number;
           effective_from: string;
@@ -575,9 +575,9 @@ export type Database = {
           swim_points_per_second: number;
         };
         Update: {
+          age_category_code?: string;
+          age_category_label?: string;
           age_from?: number;
-          age_group_code?: string;
-          age_group_label?: string;
           age_to?: number;
           bonus_points_per_year?: number;
           effective_from?: string;
@@ -984,10 +984,10 @@ export type Database = {
           results_slug: string;
         }[];
       };
-      latest_age_groups: {
+      latest_age_categories: {
         Args: { athlete_nos: number[]; target_association_id: number };
         Returns: {
-          age_group_code: string;
+          age_category_code: string;
           athlete_no: number;
         }[];
       };

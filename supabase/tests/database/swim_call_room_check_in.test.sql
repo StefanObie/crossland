@@ -51,7 +51,7 @@ insert into athlete (association_id, athlete_no, full_name, gender) values
   (921, 10, 'Athlete Ten', 'M'),
   (921, 12, 'Not Entered', 'M');
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (921, 7, 1, 1, 1, 'U13'),
   (921, 8, 1, 1, 2, 'U13'),
   (921, 9, 2, 2, 1, 'U13'),

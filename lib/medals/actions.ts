@@ -24,7 +24,7 @@ const NOT_OFFICIAL = "Only an Official of the League can do this.";
 export async function markMedalsPresented(
   ref: LeagueRef,
   gender: Gender,
-  ageGroupCode: string,
+  ageCategoryCode: string,
   podium: SavedMedal[],
 ): Promise<MedalsResult> {
   const supabase = await createClient();
@@ -33,7 +33,7 @@ export async function markMedalsPresented(
     .upsert({
       league_id: ref.leagueId,
       gender,
-      age_group_code: ageGroupCode,
+      age_category_code: ageCategoryCode,
       podium: podium.map(({ athlete_no, medal_place }) => ({
         athlete_no,
         medal_place,
@@ -52,7 +52,7 @@ export async function markMedalsPresented(
 export async function clearMedalsPresented(
   ref: LeagueRef,
   gender: Gender,
-  ageGroupCode: string,
+  ageCategoryCode: string,
 ): Promise<MedalsResult> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -60,7 +60,7 @@ export async function clearMedalsPresented(
     .delete()
     .eq("league_id", ref.leagueId)
     .eq("gender", gender)
-    .eq("age_group_code", ageGroupCode)
+    .eq("age_category_code", ageCategoryCode)
     .select("league_id");
   if (error) return { error: error.message };
   // RLS hides the row from anyone but an Official, so nothing is deleted.

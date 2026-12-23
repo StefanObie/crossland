@@ -1,9 +1,9 @@
-import { parseAgeGroup } from "./age-group";
+import { parseAgeCategory } from "./age-category";
 
 export interface EntryRow {
   athleteNo: number;
   fullName: string;
-  ageGroupLabel: string;
+  ageCategoryLabel: string;
   runHeat: number;
   swimHeat: number;
   swimLane: number;
@@ -11,7 +11,7 @@ export interface EntryRow {
 
 export interface ParsedEntryRow {
   row: EntryRow;
-  ageGroupCode: string;
+  ageCategoryCode: string;
   gender: "M" | "F";
 }
 
@@ -29,7 +29,8 @@ export interface ParseEntriesResult {
 const COLUMN_ALIASES: Record<keyof EntryRow, string[]> = {
   athleteNo: ["athlete no", "athlete number", "athleteno", "athlete hash"],
   fullName: ["athlete name", "name"],
-  ageGroupLabel: ["age group", "agegroup"],
+  // Older files head this column "Age Group".
+  ageCategoryLabel: ["age category", "agecategory", "age group", "agegroup"],
   runHeat: ["run heat", "runheat"],
   swimHeat: ["swim heat", "swimheat"],
   swimLane: ["swim lane", "swimlane"],
@@ -84,12 +85,12 @@ export function parseEntryRows(
     const rowNumber = index + 2; // +1 for header, +1 for 1-indexing
     const athleteNoRaw = raw[columns.athleteNo]?.trim() ?? "";
     const fullName = raw[columns.fullName]?.trim() ?? "";
-    const ageGroupLabel = raw[columns.ageGroupLabel]?.trim() ?? "";
+    const ageCategoryLabel = raw[columns.ageCategoryLabel]?.trim() ?? "";
     const runHeatRaw = raw[columns.runHeat]?.trim() ?? "";
     const swimHeatRaw = raw[columns.swimHeat]?.trim() ?? "";
     const swimLaneRaw = raw[columns.swimLane]?.trim() ?? "";
 
-    if (!athleteNoRaw && !fullName && !ageGroupLabel) {
+    if (!athleteNoRaw && !fullName && !ageCategoryLabel) {
       return; // blank row, silently skip
     }
 
@@ -108,12 +109,12 @@ export function parseEntryRows(
       return;
     }
 
-    const ageGroup = parseAgeGroup(ageGroupLabel);
-    if (!ageGroup) {
+    const ageCategory = parseAgeCategory(ageCategoryLabel);
+    if (!ageCategory) {
       errors.push({
         rowNumber,
         raw,
-        reason: `unrecognised age group "${ageGroupLabel}"`,
+        reason: `unrecognised age category "${ageCategoryLabel}"`,
       });
       return;
     }
@@ -131,9 +132,16 @@ export function parseEntryRows(
     }
 
     parsed.push({
-      row: { athleteNo, fullName, ageGroupLabel, runHeat, swimHeat, swimLane },
-      ageGroupCode: ageGroup.code,
-      gender: ageGroup.gender,
+      row: {
+        athleteNo,
+        fullName,
+        ageCategoryLabel,
+        runHeat,
+        swimHeat,
+        swimLane,
+      },
+      ageCategoryCode: ageCategory.code,
+      gender: ageCategory.gender,
     });
   });
 

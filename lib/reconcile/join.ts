@@ -1,4 +1,4 @@
-import { ageGroupLabel, type Gender } from "@/lib/import/age-group";
+import { ageCategoryLabel, type Gender } from "@/lib/import/age-category";
 import type { AssociationAthlete } from "@/lib/leagues/late-entry";
 
 /**
@@ -171,14 +171,14 @@ export interface LateEntryToConfirm {
   fullName: string;
   gender: Gender;
   runHeat: number;
-  /** A label from AGE_GROUP_LABELS, or null when there is none to suggest. */
-  suggestedAgeGroupLabel: string | null;
+  /** A label from AGE_CATEGORY_LABELS, or null when there is none to suggest. */
+  suggestedAgeCategoryLabel: string | null;
 }
 
 /**
  * The Late entries saving this heat would create: each athlete of the
  * Association on a row who isn't on the League's Start list, once, entered
- * in this heat with the age group of their latest entry suggested. Every
+ * in this heat with the age category of their latest entry suggested. Every
  * result has a Start list entry, so these are confirmed before the save. A
  * number that is no athlete of the Association can't be entered, and isn't
  * listed.
@@ -207,10 +207,10 @@ export function lateEntriesToConfirm({
       fullName: athlete.fullName,
       gender: athlete.gender,
       runHeat,
-      suggestedAgeGroupLabel:
-        athlete.latestAgeGroupCode === null
+      suggestedAgeCategoryLabel:
+        athlete.latestAgeCategoryCode === null
           ? null
-          : ageGroupLabel(athlete.latestAgeGroupCode, athlete.gender),
+          : ageCategoryLabel(athlete.latestAgeCategoryCode, athlete.gender),
     });
   }
   return lateEntries;

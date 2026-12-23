@@ -29,28 +29,28 @@ export async function previewAgeUpload(
   const stored = [];
   for (let start = 0; start < numbers.length; start += LOOKUP_SIZE) {
     const athleteNos = numbers.slice(start, start + LOOKUP_SIZE);
-    const [athletes, ageGroups] = await Promise.all([
+    const [athletes, ageCategories] = await Promise.all([
       supabase
         .from("athlete")
         .select("athlete_no, gender")
         .eq("association_id", associationId)
         .in("athlete_no", athleteNos),
-      supabase.rpc("latest_age_groups", {
+      supabase.rpc("latest_age_categories", {
         target_association_id: associationId,
         athlete_nos: athleteNos,
       }),
     ]);
-    const error = athletes.error ?? ageGroups.error;
+    const error = athletes.error ?? ageCategories.error;
     if (error) return { error: `Failed to check athletes: ${error.message}` };
 
     const latest = new Map(
-      ageGroups.data?.map((g) => [g.athlete_no, g.age_group_code]),
+      ageCategories.data?.map((g) => [g.athlete_no, g.age_category_code]),
     );
     for (const athlete of athletes.data ?? []) {
       stored.push({
         athleteNo: athlete.athlete_no,
         gender: athlete.gender,
-        latestAgeGroupCode: latest.get(athlete.athlete_no) ?? null,
+        latestAgeCategoryCode: latest.get(athlete.athlete_no) ?? null,
       });
     }
   }

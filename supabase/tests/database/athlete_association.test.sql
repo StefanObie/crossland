@@ -40,7 +40,7 @@ select lives_ok(
 insert into athlete (association_id, athlete_no, full_name, gender) values
   (902, 8, 'Only in B', 'M');
 
-insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
+insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (901, 7, 1, 1, 1, 'U13'),
   (902, 7, 1, 1, 1, 'U13');
 
@@ -55,7 +55,7 @@ select results_eq(
 );
 
 select throws_ok(
-  $$ insert into entry (league_id, association_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values (901, 902, 8, 1, 1, 2, 'U13') $$,
+  $$ insert into entry (league_id, association_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values (901, 902, 8, 1, 1, 2, 'U13') $$,
   '23503', null,
   'an entry can''t reference another association''s athlete, even by naming that association'
 );

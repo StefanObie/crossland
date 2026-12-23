@@ -141,7 +141,7 @@ One large button per finisher. Implementation requirements:
 
 **Operations:** insert/remove a gap in either stream; soft-delete with reason; reassign athlete by number or name search; manually add an athlete who ran outside their assigned heat; edit time as `mm:SS.ss`; mark DNS/DNF/DQ.
 
-**Automatic checks:** captured count vs roster count for heat; athlete not on this heat's roster; athlete already has a time in another heat; time outside ~60–250% of the age group's 1,000-point base (implausibility flag, not a block).
+**Automatic checks:** captured count vs roster count for heat; athlete not on this heat's roster; athlete already has a time in another heat; time outside ~60–250% of the age category's 1,000-point base (implausibility flag, not a block).
 
 **Publish gate:** a heat is not visible for export or public display until an official confirms it. Reopening a published heat requires a reason, logged to `audit_log`.
 
@@ -370,7 +370,7 @@ npx husky init
 
 ### 6.1 Core tables
 
-No date of birth in the source data — age group is taken directly from SA Biathlon's classification per athlete, not derived. No separate `age_group` reference table — the age band is columns on `points_table` directly, and `entry` just carries the code. Verified (§2, Finding 8) that year-born bands are identical across gender, so this duplication is small and static.
+No date of birth in the source data — age category is taken directly from SA Biathlon's classification per athlete, not derived. No separate `age_category` reference table — the age band is columns on `points_table` directly, and `entry` just carries the code. Verified (§2, Finding 8) that year-born bands are identical across gender, so this duplication is small and static.
 
 **Name storage:** `athlete.full_name` is one column, not `first_name`/`last_name`. The real entry export has a single "Athlete name" column with no reliable split rule (e.g. "Van Der Merwe"), and no import or export path ever keys off name content — resolution is always athlete number or (swim heat, lane) (§4.6), and XML export passes `full_name` through as-is (§4.7). Splitting into two columns would mean inventing a split rule the source data doesn't support.
 
@@ -383,21 +383,21 @@ league       (id pk, name, league_date, season)
 
 entry        (league_id fk, athlete_no fk,
               run_heat, swim_heat, swim_lane,
-              age_group_code,                 -- from SA Biathlon classification, imported directly
+              age_category_code,                 -- from SA Biathlon classification, imported directly
               primary key (league_id, athlete_no))
 
-points_table (effective_from, gender, age_group_code,
-              age_group_label, sort_order, age_from, age_to,
+points_table (effective_from, gender, age_category_code,
+              age_category_label, sort_order, age_from, age_to,
               run_distance_m, run_base_time, run_points_per_second,
               swim_distance_m, swim_base_time, swim_points_per_second,
               bonus_points_per_year,           -- see 6.3
               season_year,                     -- the season the row applies to
-              primary key (effective_from, gender, age_group_code))
+              primary key (effective_from, gender, age_category_code))
 ```
 
-**Resolution:** `entry.age_group_code` set on import (`U/09 GIRLS` → `U09`). Points lookup joins `athlete.gender` + `entry.age_group_code` + the season's `points_table` row → label, age bounds, both distances, both base times, bonus rate, in one row.
+**Resolution:** `entry.age_category_code` set on import (`U/09 GIRLS` → `U09`). Points lookup joins `athlete.gender` + `entry.age_category_code` + the season's `points_table` row → label, age bounds, both distances, both base times, bonus rate, in one row.
 
-**Trade-off accepted:** `entry.age_group_code` cannot be a real FK — `points_table`'s key includes `effective_from`/`gender`, which `entry` doesn't have. Validated at **import time** instead: check against distinct codes present in the season's `points_table`, flag anything unrecognised (same pattern as the swim exception queue, §4.6).
+**Trade-off accepted:** `entry.age_category_code` cannot be a real FK — `points_table`'s key includes `effective_from`/`gender`, which `entry` doesn't have. Validated at **import time** instead: check against distinct codes present in the season's `points_table`, flag anything unrecognised (same pattern as the swim exception queue, §4.6).
 
 ### 6.2 Scale and heat identity
 
@@ -405,11 +405,11 @@ Confirmed limits: ≤1,000 athletes/league, one session/league, ≤20/heat (vali
 
 ### 6.3 Age bonus points
 
-The PDF's "bonus points per year over base" means years above the bottom of the age band, at the end of the season year. Affects Seniors (28+) upward only: every younger age group's rate is 0.
+The PDF's "bonus points per year over base" means years above the bottom of the age band, at the end of the season year. Affects Seniors (28+) upward only: every younger age category's rate is 0.
 
-`bonus = max(0, (season_year − birth_year − age_from) × bonus_points_per_year)`, calculated in one database function (`private.age_bonus_points`). `age_from` comes from the age group on the athlete's League entry. `season_year` comes from the `points_table` row that applies on the League's date, not `league.season`, which is typed by hand. A missing birth year gives 0, and an Unclassified athlete has no bonus.
+`bonus = max(0, (season_year − birth_year − age_from) × bonus_points_per_year)`, calculated in one database function (`private.age_bonus_points`). `age_from` comes from the age category on the athlete's League entry. `season_year` comes from the `points_table` row that applies on the League's date, not `league.season`, which is typed by hand. A missing birth year gives 0, and an Unclassified athlete has no bonus.
 
-`athlete.birth_year` is estimated (ADR 0007), and `league_results` and `league_medals` return `bonus_points` but never `birth_year`. `league_medals` also flags an athlete with no birth year in an age group with a bonus rate above 0, so the Medals screen can warn. A missing age blocks nothing: the athlete is still ranked and can still get a Medal place. `shapeResults` adds the bonus once to the total, only for an athlete with both a run and a swim time, and shows it as its own value. Run and swim Points never include it, so Provisional ranks don't change. The results screen carries: _"Points include age bonus points based on recorded ages and are not official SA Biathlon points."_
+`athlete.birth_year` is estimated (ADR 0007), and `league_results` and `league_medals` return `bonus_points` but never `birth_year`. `league_medals` also flags an athlete with no birth year in an age category with a bonus rate above 0, so the Medals screen can warn. A missing age blocks nothing: the athlete is still ranked and can still get a Medal place. `shapeResults` adds the bonus once to the total, only for an athlete with both a run and a swim time, and shows it as its own value. Run and swim Points never include it, so Provisional ranks don't change. The results screen carries: _"Points include age bonus points based on recorded ages and are not official SA Biathlon points."_
 
 An Official corrects one athlete's age from the Start list screen through `correct_athlete_age`, which stores `birth_year = current year − age`, rejects an age outside 5 to 100, writes an Association audit row, and returns the ids of the Leagues the athlete is entered in. Column privileges stop anyone signed in from writing `birth_year` except through this function, `save_athlete_ages` and `set_late_entry_age`. The results cache is tagged by League id as well as slug, so those Leagues refresh without an Official learning the slug of a Protected League they aren't on.
 

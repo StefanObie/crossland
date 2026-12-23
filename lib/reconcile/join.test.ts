@@ -525,23 +525,23 @@ describe("lateEntriesToConfirm", () => {
       athleteNo: 90104,
       fullName: "Athlete A",
       gender: "F" as const,
-      latestAgeGroupCode: "U13",
+      latestAgeCategoryCode: "U13",
     },
     {
       athleteNo: 90102,
       fullName: "Athlete B",
       gender: "M" as const,
-      latestAgeGroupCode: null,
+      latestAgeCategoryCode: null,
     },
     {
       athleteNo: 90106,
       fullName: "Athlete R",
       gender: "M" as const,
-      latestAgeGroupCode: "SEN",
+      latestAgeCategoryCode: "SEN",
     },
   ];
 
-  it("lists each athlete not on the Start list, in this heat, with their latest age group", () => {
+  it("lists each athlete not on the Start list, in this heat, with their latest age category", () => {
     expect(
       lateEntriesToConfirm({
         rows: [row(90106), row(90104), row(null), row(90102)],
@@ -555,14 +555,14 @@ describe("lateEntriesToConfirm", () => {
         fullName: "Athlete A",
         gender: "F",
         runHeat: 4,
-        suggestedAgeGroupLabel: "U/13 GIRLS",
+        suggestedAgeCategoryLabel: "U/13 GIRLS",
       },
       {
         athleteNo: 90102,
         fullName: "Athlete B",
         gender: "M",
         runHeat: 4,
-        suggestedAgeGroupLabel: null,
+        suggestedAgeCategoryLabel: null,
       },
     ]);
   });

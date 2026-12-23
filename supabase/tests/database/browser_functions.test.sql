@@ -38,7 +38,7 @@ select set_eq(
     ('correct_athlete_age(integer, integer, integer)', false, true),
     ('create_association(text)', false, true),
     ('featured_league()', true, true),
-    ('latest_age_groups(integer, integer[])', false, true),
+    ('latest_age_categories(integer, integer[])', false, true),
     ('league_medals(integer)', false, true),
     ('league_results(text)', true, true),
     ('my_pending_invitations()', false, true),

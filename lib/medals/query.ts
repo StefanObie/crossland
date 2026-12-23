@@ -32,7 +32,7 @@ export async function getMedalBoard(
     supabase.rpc("league_medals", { target_league_id: leagueId }),
     supabase
       .from("medal_presentation")
-      .select("gender, age_group_code, podium, presented_at")
+      .select("gender, age_category_code, podium, presented_at")
       .eq("league_id", leagueId),
   ]);
   if (medals.error) throw new Error(medals.error.message);

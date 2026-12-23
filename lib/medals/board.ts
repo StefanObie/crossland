@@ -14,7 +14,7 @@ export type MedalPlace = 1 | 2 | 3;
 /** An athlete's published times, with the athlete number Officials see. */
 export interface MedalAthleteRow extends ResultsAthleteRow {
   athlete_no: number;
-  /** In an age group with a bonus, and no birth year to calculate it from. */
+  /** In an age category with a bonus, and no birth year to calculate it from. */
   missing_age: boolean;
 }
 
@@ -37,7 +37,7 @@ export interface SavedMedal {
 /** A group's Medals presented mark. */
 export interface MedalPresentation {
   gender: Gender;
-  age_group_code: string;
+  age_category_code: string;
   podium: SavedMedal[];
   presented_at: string;
 }
@@ -49,7 +49,7 @@ export type PresentationState =
 export interface MedalGroup {
   title: string;
   gender: Gender;
-  age_group_code: string;
+  age_category_code: string;
   podium: PodiumAthlete[];
   /** Athletes entered in the group without both times, no-shows included. */
   missing: number;
@@ -61,8 +61,8 @@ export interface MedalGroup {
 
 const medalKey = (m: SavedMedal) => `${m.athlete_no}:${m.medal_place}`;
 
-const groupKey = (g: { gender: Gender; age_group_code: string }) =>
-  `${g.gender}/${g.age_group_code}`;
+const groupKey = (g: { gender: Gender; age_category_code: string }) =>
+  `${g.gender}/${g.age_category_code}`;
 
 /** The same athletes in the same Medal places, in any order. */
 function samePodium(a: SavedMedal[], b: SavedMedal[]): boolean {
@@ -136,15 +136,15 @@ export function medalBoard(
 
   const board = shapeResults(athletes, pointsTable, poolLength).flatMap(
     (group): MedalGroup[] => {
-      const { age_group_code } = group;
-      if (age_group_code === null) return [];
-      const key = groupKey({ gender: group.gender, age_group_code });
+      const { age_category_code } = group;
+      if (age_category_code === null) return [];
+      const key = groupKey({ gender: group.gender, age_category_code });
       const podium = medalPlaces(group.ranked);
       return [
         {
           title: group.title,
           gender: group.gender,
-          age_group_code,
+          age_category_code,
           podium,
           missing: missing.get(key) ?? 0,
           athletes_missing_age: missingAges.get(key) ?? [],
@@ -160,9 +160,12 @@ export function medalBoard(
     .map((p): MedalGroup => {
       const row = pointsTable.find((r) => groupKey(r) === groupKey(p));
       return {
-        title: groupTitle(p.gender, row?.age_group_label ?? p.age_group_code),
+        title: groupTitle(
+          p.gender,
+          row?.age_category_label ?? p.age_category_code,
+        ),
         gender: p.gender,
-        age_group_code: p.age_group_code,
+        age_category_code: p.age_category_code,
         podium: [],
         missing: missing.get(groupKey(p)) ?? 0,
         athletes_missing_age: missingAges.get(groupKey(p)) ?? [],

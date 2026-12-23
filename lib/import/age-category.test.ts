@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { AGE_GROUP_LABELS, ageGroupLabel, parseAgeGroup } from "./age-group";
+import {
+  AGE_CATEGORY_LABELS,
+  ageCategoryLabel,
+  parseAgeCategory,
+} from "./age-category";
 
-describe("parseAgeGroup", () => {
+describe("parseAgeCategory", () => {
   it.each([
     ["U/09 GIRLS", { code: "U09", gender: "F" }],
     ["U/08 BOYS", { code: "U08", gender: "M" }],
@@ -26,7 +30,7 @@ describe("parseAgeGroup", () => {
     ["MASTERS 70+ WOMEN", { code: "M70", gender: "F" }],
     ["MASTERS 70+ MEN", { code: "M70", gender: "M" }],
   ] as const)("parses %s", (label, expected) => {
-    expect(parseAgeGroup(label)).toEqual(expected);
+    expect(parseAgeCategory(label)).toEqual(expected);
   });
 
   it.each([
@@ -36,49 +40,49 @@ describe("parseAgeGroup", () => {
     ["MASTER 70+ MEN", { code: "M70", gender: "M" }],
     ["MASTER 80+ MEN", { code: "M80", gender: "M" }],
   ] as const)("parses the singular spelling %s", (label, expected) => {
-    expect(parseAgeGroup(label)).toEqual(expected);
+    expect(parseAgeCategory(label)).toEqual(expected);
   });
 
   it("is case-insensitive and trims whitespace", () => {
-    expect(parseAgeGroup("  u/09 girls  ")).toEqual({
+    expect(parseAgeCategory("  u/09 girls  ")).toEqual({
       code: "U09",
       gender: "F",
     });
   });
 
   it("returns null for an unrecognised label", () => {
-    expect(parseAgeGroup("OPEN")).toBeNull();
-    expect(parseAgeGroup("SENIORS")).toBeNull();
-    expect(parseAgeGroup("")).toBeNull();
+    expect(parseAgeCategory("OPEN")).toBeNull();
+    expect(parseAgeCategory("SENIORS")).toBeNull();
+    expect(parseAgeCategory("")).toBeNull();
   });
 
   it("returns null for a Masters band without the MASTER or MASTERS word", () => {
-    expect(parseAgeGroup("80+ MEN")).toBeNull();
-    expect(parseAgeGroup("MSTRS 80+ MEN")).toBeNull();
+    expect(parseAgeCategory("80+ MEN")).toBeNull();
+    expect(parseAgeCategory("MSTRS 80+ MEN")).toBeNull();
   });
 
-  it.each(AGE_GROUP_LABELS)(
-    "AGE_GROUP_LABELS entry %s parses successfully",
+  it.each(AGE_CATEGORY_LABELS)(
+    "AGE_CATEGORY_LABELS entry %s parses successfully",
     (label) => {
-      expect(parseAgeGroup(label)).not.toBeNull();
+      expect(parseAgeCategory(label)).not.toBeNull();
     },
   );
 });
 
-describe("ageGroupLabel", () => {
+describe("ageCategoryLabel", () => {
   it("finds the label for every code and gender a label parses to", () => {
-    for (const label of AGE_GROUP_LABELS) {
-      const parsed = parseAgeGroup(label)!;
-      expect(ageGroupLabel(parsed.code, parsed.gender)).toBe(label);
+    for (const label of AGE_CATEGORY_LABELS) {
+      const parsed = parseAgeCategory(label)!;
+      expect(ageCategoryLabel(parsed.code, parsed.gender)).toBe(label);
     }
   });
 
   it("has a Masters 80+ label for each gender", () => {
-    expect(ageGroupLabel("M80", "F")).toBe("MASTERS 80+ WOMEN");
-    expect(ageGroupLabel("M80", "M")).toBe("MASTERS 80+ MEN");
+    expect(ageCategoryLabel("M80", "F")).toBe("MASTERS 80+ WOMEN");
+    expect(ageCategoryLabel("M80", "M")).toBe("MASTERS 80+ MEN");
   });
 
   it("is null for a code with no label", () => {
-    expect(ageGroupLabel("TST", "M")).toBeNull();
+    expect(ageCategoryLabel("TST", "M")).toBeNull();
   });
 });
