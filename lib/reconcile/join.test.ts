@@ -262,6 +262,12 @@ describe("computeAutomaticChecks", () => {
     runTime: "02:11.20",
     status: "ok" as const,
   };
+  const otherResult = {
+    athleteNo: 90106,
+    runHeat: 3,
+    runTime: "07:12.40",
+    status: "ok" as const,
+  };
 
   it("flags a captured-vs-roster count mismatch", () => {
     const checks = computeAutomaticChecks({
@@ -269,7 +275,7 @@ describe("computeAutomaticChecks", () => {
       rows: [okRow],
       rosterAthleteNos: new Set([90106, 90107]),
       startListAthleteNos: new Set([90106, 90107]),
-      duplicateAthletes: [],
+      otherHeatResults: [],
     });
     expect(checks.some((c) => c.kind === "count-mismatch")).toBe(true);
   });
@@ -280,20 +286,97 @@ describe("computeAutomaticChecks", () => {
       rows: [okRow],
       rosterAthleteNos: new Set([9999]),
       startListAthleteNos: new Set([90106, 9999]),
-      duplicateAthletes: [],
+      otherHeatResults: [],
     });
     expect(checks.some((c) => c.kind === "not-on-roster")).toBe(true);
   });
 
-  it("flags an athlete who already has a time in another heat", () => {
+  it("flags an athlete who already has a result in another heat", () => {
     const checks = computeAutomaticChecks({
       rosterCount: 1,
       rows: [okRow],
       rosterAthleteNos: new Set([90106]),
       startListAthleteNos: new Set([90106]),
-      duplicateAthletes: [{ athleteNo: 90106, otherHeat: 3 }],
+      otherHeatResults: [otherResult],
     });
-    expect(checks.some((c) => c.kind === "duplicate-heat")).toBe(true);
+    expect(checks).toEqual([
+      {
+        kind: "duplicate-heat",
+        message: "Athlete 90106 already has a result in heat 3 (07:12.40).",
+      },
+    ]);
+  });
+
+  it("flags an Off-roster athlete in the table with a result in another heat", () => {
+    const checks = computeAutomaticChecks({
+      rosterCount: 1,
+      rows: [okRow],
+      rosterAthleteNos: new Set([90107]),
+      startListAthleteNos: new Set([90106, 90107]),
+      otherHeatResults: [otherResult],
+    });
+    expect(checks.filter((c) => c.kind === "duplicate-heat")).toHaveLength(1);
+  });
+
+  it.each([
+    ["dns", "DNS"],
+    ["dnf", "DNF"],
+    ["dq", "DQ"],
+    ["ok", "no time"],
+  ] as const)(
+    "names a result without a time and with status %s as %s",
+    (status, outcome) => {
+      const checks = computeAutomaticChecks({
+        rosterCount: 1,
+        rows: [okRow],
+        rosterAthleteNos: new Set([90106]),
+        startListAthleteNos: new Set([90106]),
+        otherHeatResults: [{ ...otherResult, runTime: null, status }],
+      });
+      expect(checks.map((c) => c.message)).toEqual([
+        `Athlete 90106 already has a result in heat 3 (${outcome}).`,
+      ]);
+    },
+  );
+
+  it("warns once for each other heat, lowest heat first", () => {
+    const checks = computeAutomaticChecks({
+      rosterCount: 1,
+      rows: [okRow],
+      rosterAthleteNos: new Set([90106]),
+      startListAthleteNos: new Set([90106]),
+      otherHeatResults: [{ ...otherResult, runHeat: 7 }, otherResult],
+    });
+    expect(checks.map((c) => c.message)).toEqual([
+      "Athlete 90106 already has a result in heat 3 (07:12.40).",
+      "Athlete 90106 already has a result in heat 7 (07:12.40).",
+    ]);
+  });
+
+  it("flags a roster athlete who isn't in the table", () => {
+    const checks = computeAutomaticChecks({
+      rosterCount: 1,
+      rows: [],
+      rosterAthleteNos: new Set([90106]),
+      startListAthleteNos: new Set([90106]),
+      otherHeatResults: [otherResult],
+    });
+    expect(checks.filter((c) => c.kind === "duplicate-heat")).toHaveLength(1);
+  });
+
+  it("never gives an athlete on two rows the same warning twice", () => {
+    const checks = computeAutomaticChecks({
+      rosterCount: 1,
+      rows: [okRow, { ...okRow, localId: "2" }],
+      rosterAthleteNos: new Set([90107]),
+      startListAthleteNos: new Set([90106, 90107]),
+      otherHeatResults: [otherResult],
+    });
+    expect(checks.map((c) => c.kind)).toEqual([
+      "count-mismatch",
+      "not-on-roster",
+      "duplicate-heat",
+    ]);
   });
 
   it("flags an athlete captured who isn't on the Start list, not as off the roster", () => {
@@ -302,7 +385,7 @@ describe("computeAutomaticChecks", () => {
       rows: [{ ...okRow, athleteNo: 90104 }],
       rosterAthleteNos: new Set([90106]),
       startListAthleteNos: new Set([90106]),
-      duplicateAthletes: [],
+      otherHeatResults: [],
     });
     expect(checks.filter((c) => c.kind !== "count-mismatch")).toEqual([
       {
@@ -318,7 +401,7 @@ describe("computeAutomaticChecks", () => {
       rows: [okRow],
       rosterAthleteNos: new Set([90106]),
       startListAthleteNos: new Set([90106]),
-      duplicateAthletes: [],
+      otherHeatResults: [],
     });
     expect(checks).toHaveLength(0);
   });

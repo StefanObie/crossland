@@ -54,6 +54,7 @@ import {
   mismatchFor,
   type LateEntryToConfirm,
   type Mismatch,
+  type OtherHeatResult,
   type PositionEntry,
   type RunStatus,
   type TimeEntry,
@@ -190,7 +191,7 @@ export function Reconcile({
   remoteReconciliation,
   remoteNotes,
   remoteHeatClosed,
-  duplicateRunResults,
+  otherHeatResults,
   onTeam,
 }: {
   associationId: number;
@@ -213,7 +214,8 @@ export function Reconcile({
   remoteNotes: RemoteOperatorNote[];
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
-  duplicateRunResults: { athlete_no: number; run_heat: number }[];
+  /** The League's Run results in every other heat. */
+  otherHeatResults: OtherHeatResult[];
   /** Members still on the League team, by user id, Admins included. Undefined when
    * the page couldn't read them, and then nothing is flagged. */
   onTeam: string[] | undefined;
@@ -438,14 +440,6 @@ export function Reconcile({
     };
   }, [leagueId, runHeat, remotePositionCaptures, leagueNames]);
 
-  const duplicateAthletes = useMemo(
-    () =>
-      duplicateRunResults
-        .filter((r) => rosterAthleteNos.has(r.athlete_no))
-        .map((r) => ({ athleteNo: r.athlete_no, otherHeat: r.run_heat })),
-    [duplicateRunResults, rosterAthleteNos],
-  );
-
   const checks = useMemo(
     () => [
       ...computeAutomaticChecks({
@@ -453,7 +447,7 @@ export function Reconcile({
         rows,
         rosterAthleteNos,
         startListAthleteNos,
-        duplicateAthletes,
+        otherHeatResults,
       }),
       // A capture from a phone that was offline when the heat closed is
       // kept, and flagged here for the official to decide on (ADR 0001).
@@ -495,7 +489,7 @@ export function Reconcile({
       rows,
       rosterAthleteNos,
       startListAthleteNos,
-      duplicateAthletes,
+      otherHeatResults,
       closed.closedAt,
       remotePositionCaptures,
       remoteTimeCaptures,
