@@ -37,7 +37,7 @@ import {
   addReconcileLateEntries,
   loadLatestAgeGroups,
 } from "@/lib/leagues/actions";
-import type { StoredAthlete } from "@/lib/leagues/organization-athletes";
+import type { StoredAthlete } from "@/lib/leagues/association-athletes";
 import { AGE_GROUP_LABELS, parseAgeGroup } from "@/lib/import/age-group";
 import { OPEN_HEAT, type HeatClosed } from "@/lib/capture/heat-closed";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
@@ -172,7 +172,7 @@ function NoteList({ notes }: { notes: OperatorNote[] }) {
 }
 
 export function Reconcile({
-  organizationId,
+  associationId,
   leagueId,
   runHeat,
   modes,
@@ -190,7 +190,7 @@ export function Reconcile({
   duplicateRunResults,
   onTeam,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   runHeat: number;
   /** The heat screens this Member can switch to. */
@@ -198,7 +198,7 @@ export function Reconcile({
   heats: number[];
   roster: RosterAthlete[];
   leagueRoster: RosterAthlete[];
-  /** Every athlete of the Organization: any of them can be assigned. */
+  /** Every athlete of the Association: any of them can be assigned. */
   athletes: StoredAthlete[];
   /** Who is Checked in, and at which heat, across the League. */
   checkIns: CheckInFacts[];
@@ -230,9 +230,9 @@ export function Reconcile({
     () => new Set(leagueRoster.map((a) => a.athleteNo)),
     [leagueRoster],
   );
-  // Names across the Organization, so a captured athlete who isn't on the
+  // Names across the Association, so a captured athlete who isn't on the
   // Start list is still named on their row.
-  const organizationNames = useMemo(
+  const associationNames = useMemo(
     () => new Map(athletes.map((a) => [a.athleteNo, a.fullName])),
     [athletes],
   );
@@ -290,14 +290,14 @@ export function Reconcile({
           runTime: r.run_time,
           status: r.status as RunStatus,
         })),
-        names: organizationNames,
+        names: associationNames,
       }),
     [
       remoteReconciliation,
       positionFacts,
       timeFacts,
       remoteRunResults,
-      organizationNames,
+      associationNames,
     ],
   );
 
@@ -545,7 +545,7 @@ export function Reconcile({
         athleteName:
           position.athleteNo === null
             ? null
-            : (organizationNames.get(position.athleteNo) ?? null),
+            : (associationNames.get(position.athleteNo) ?? null),
         runTime: null,
         status: "ok",
       },
@@ -630,10 +630,10 @@ export function Reconcile({
           ),
         ),
       ];
-      const unknown = offStartList.find((no) => !organizationNames.has(no));
+      const unknown = offStartList.find((no) => !associationNames.has(no));
       if (unknown !== undefined) {
         toast.error(
-          `#${unknown} is not an athlete of the Organization. Reassign or remove the row.`,
+          `#${unknown} is not an athlete of the Association. Reassign or remove the row.`,
         );
         return;
       }
@@ -643,7 +643,7 @@ export function Reconcile({
       }
 
       const latest = await loadLatestAgeGroups(
-        { organizationId, leagueId },
+        { associationId, leagueId },
         offStartList,
       );
       if ("error" in latest) {
@@ -677,7 +677,7 @@ export function Reconcile({
     setSaving(true);
     try {
       const { error } = await addReconcileLateEntries(
-        { organizationId, leagueId },
+        { associationId, leagueId },
         runHeat,
         lateEntries.map((e) => ({
           athleteNo: e.athleteNo,
@@ -932,7 +932,7 @@ export function Reconcile({
                               athleteName:
                                 fill.athleteNo === null
                                   ? null
-                                  : (organizationNames.get(fill.athleteNo) ??
+                                  : (associationNames.get(fill.athleteNo) ??
                                     null),
                             });
                           }}
@@ -993,7 +993,7 @@ export function Reconcile({
                   Position {p.position}:{" "}
                   {p.athleteNo === null
                     ? "Skip"
-                    : `#${p.athleteNo} ${organizationNames.get(p.athleteNo) ?? ""}`}
+                    : `#${p.athleteNo} ${associationNames.get(p.athleteNo) ?? ""}`}
                 </span>
                 {editable && (
                   <Button
@@ -1162,7 +1162,7 @@ export function Reconcile({
       </Dialog>
 
       <HeatContextBar
-        organizationId={organizationId}
+        associationId={associationId}
         leagueId={leagueId}
         mode="reconcile"
         modes={modes}

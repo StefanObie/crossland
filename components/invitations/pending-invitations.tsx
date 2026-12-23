@@ -14,10 +14,10 @@ export interface PendingInvitationRow {
 }
 
 export function PendingInvitations({
-  organizationId,
+  associationId,
   rows,
 }: {
-  organizationId: number;
+  associationId: number;
   rows: PendingInvitationRow[];
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function PendingInvitations({
               disabled={pending}
               onClick={() =>
                 startTransition(async () => {
-                  const result = await cancelInvitation(organizationId, row.id);
+                  const result = await cancelInvitation(associationId, row.id);
                   setError(result.error ?? null);
                 })
               }

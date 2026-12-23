@@ -6,17 +6,17 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(8);
 
-insert into organization (id, name) overriding system value values
-  (981, 'Pool Length Org');
+insert into association (id, name) overriding system value values
+  (981, 'Pool Length Association');
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (981, 'League 5', '2026-10-25', 2026, 981),
   (982, 'League 6', '2026-11-01', 2026, 981);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000098101', 'official@pool.test'),
   ('00000000-0000-0000-0000-000000098102', 'timekeeper@pool.test');
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (981, '00000000-0000-0000-0000-000000098101', false),
   (981, '00000000-0000-0000-0000-000000098102', false);
 insert into league_team_member (league_id, user_id, role) values

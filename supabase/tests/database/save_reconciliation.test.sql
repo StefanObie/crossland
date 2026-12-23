@@ -7,13 +7,13 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(15);
 
-insert into organization (id, name) overriding system value values
-  (691, 'Reconciliation Org');
+insert into association (id, name) overriding system value values
+  (691, 'Reconciliation Association');
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (691, 'League 1', '2027-02-01', 2027, 691);
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (691, 12, 'Scanned Athlete', 'M'),
   (691, 34, 'Actual Athlete', 'M'),
   (691, 56, 'Added Athlete', 'F');
@@ -36,7 +36,7 @@ insert into run_result (league_id, athlete_no, run_heat, run_time, source) value
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000069101', 'official@reconcile.test'),
   ('00000000-0000-0000-0000-000000069102', 'placer@reconcile.test');
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (691, '00000000-0000-0000-0000-000000069101', false),
   (691, '00000000-0000-0000-0000-000000069102', false);
 insert into league_team_member (league_id, user_id, role) values

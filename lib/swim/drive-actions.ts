@@ -31,7 +31,7 @@ export type FetchSwimResultsState =
       /** ISO time the file was read, for "Fetched at". */
       fetchedAt: string;
     }
-  /** No Admin has set the Organization's Swim folder yet. */
+  /** No Admin has set the Association's Swim folder yet. */
   | { status: "no-swim-folder" }
   /** No League folder has the League's name: an Official picks one. */
   | { status: "pick-folder"; expectedName: string; folders: DriveItem[] }
@@ -58,7 +58,7 @@ export type LastRead = Pick<DriveOrigin, "fileId" | "modifiedTime">;
  * table to resolve exactly as it does an uploaded file. Nothing is saved:
  * only the League folder is remembered once found.
  *
- * The service account can read more than this Organization's Swim folder
+ * The service account can read more than this Association's Swim folder
  * (ADR 0005), so the League folder is always checked to sit in it, whether
  * it was just found or remembered.
  */
@@ -170,12 +170,12 @@ export interface SetSwimFolderState {
 }
 
 /**
- * Sets, or with an empty link removes, an Organization's Swim folder. Only
+ * Sets, or with an empty link removes, an Association's Swim folder. Only
  * an Admin may, and the folder must already be shared with the service
  * account, so a wrong link is caught now rather than on race day.
  */
 export async function setSwimFolder(
-  organizationId: number,
+  associationId: number,
   _prev: SetSwimFolderState,
   formData: FormData,
 ): Promise<SetSwimFolderState> {
@@ -184,9 +184,9 @@ export async function setSwimFolder(
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const { data: membership, error: membershipError } = await supabase
-    .from("organization_member")
+    .from("association_member")
     .select("is_admin")
-    .eq("organization_id", organizationId)
+    .eq("association_id", associationId)
     .eq("user_id", claims?.claims.sub ?? "")
     .maybeSingle();
   if (membershipError) return { error: membershipError.message };
@@ -199,9 +199,9 @@ export async function setSwimFolder(
     const { error } = await supabase
       .from("swim_folder")
       .delete()
-      .eq("organization_id", organizationId);
+      .eq("association_id", associationId);
     if (error) return { error: error.message };
-    revalidatePath(`/organizations/${organizationId}`);
+    revalidatePath(`/associations/${associationId}`);
     return { saved: true };
   }
 
@@ -216,17 +216,17 @@ export async function setSwimFolder(
 
   const { error } = await supabase
     .from("swim_folder")
-    .upsert({ organization_id: organizationId, drive_folder_id: folderId });
+    .upsert({ association_id: associationId, drive_folder_id: folderId });
   if (error) {
     return {
       error:
         error.code === "23505"
-          ? "Another Organization already uses that folder."
+          ? "Another Association already uses that folder."
           : error.message,
     };
   }
 
-  revalidatePath(`/organizations/${organizationId}`);
+  revalidatePath(`/associations/${associationId}`);
   return { saved: true };
 }
 
@@ -245,7 +245,7 @@ async function swimFolderContext(league: LeagueRef): Promise<
       leagueDate: string;
     }
 > {
-  const access = await getLeagueAccess(league.organizationId, league.leagueId);
+  const access = await getLeagueAccess(league.associationId, league.leagueId);
   if (!access || !canUse(access, "swim")) {
     return { status: "error", message: "Only an Official can fetch swims." };
   }
@@ -263,7 +263,7 @@ async function swimFolderContext(league: LeagueRef): Promise<
     supabase
       .from("swim_folder")
       .select("drive_folder_id")
-      .eq("organization_id", league.organizationId)
+      .eq("association_id", league.associationId)
       .maybeSingle(),
   ]);
   if (leagueRowError) throw new Error(leagueRowError.message);

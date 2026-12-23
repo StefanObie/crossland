@@ -1,8 +1,8 @@
 -- The Caller Role (#40). Official covers Caller as it covers Timekeeper and
--- Placer, and Admin covers it through the Organization. Until the Call room
+-- Placer, and Admin covers it through the Association. Until the Call room
 -- screen arrives a Caller can only read what any team Member can read.
 --
--- Organization A runs League 1. On its team are a Caller, an Official, a
+-- Association A runs League 1. On its team are a Caller, an Official, a
 -- Timekeeper and a Placer; its Admin is on no team, and one more Member is
 -- on no team at all.
 
@@ -24,17 +24,17 @@ select ok(not private.role_covers('caller', 'official'), 'Caller doesn''t cover 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'org-admin@caller.test'),
+  ('00000000-0000-0000-0000-00000000000a', 'association-admin@caller.test'),
   ('00000000-0000-0000-0000-0000000000ca', 'caller@caller.test'),
   ('00000000-0000-0000-0000-0000000000f1', 'official@caller.test'),
   ('00000000-0000-0000-0000-0000000000e1', 'timekeeper@caller.test'),
   ('00000000-0000-0000-0000-0000000000d1', 'placer@caller.test'),
   ('00000000-0000-0000-0000-000000000099', 'bystander@caller.test');
 
-insert into organization (id, name) overriding system value values
-  (901, 'Organization A');
+insert into association (id, name) overriding system value values
+  (901, 'Association A');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-00000000000a', true),
   (901, '00000000-0000-0000-0000-0000000000ca', false),
   (901, '00000000-0000-0000-0000-0000000000f1', false),
@@ -42,7 +42,7 @@ insert into organization_member (organization_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-0000000000d1', false),
   (901, '00000000-0000-0000-0000-000000000099', false);
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (901, 'League 1', '2026-01-01', 2026, 901);
 
 insert into league_team_member (league_id, user_id, role) values
@@ -51,7 +51,7 @@ insert into league_team_member (league_id, user_id, role) values
   (901, '00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
   (901, '00000000-0000-0000-0000-0000000000d1', 'placer');
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (901, 7, 'Test Athlete', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
@@ -87,7 +87,7 @@ select ok(not private.has_league_role(901, 'official'), 'a Caller doesn''t hold 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f1", "role": "authenticated", "email": "official@caller.test"}';
 select ok(private.has_league_role(901, 'caller'), 'an Official holds Caller');
 
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "org-admin@caller.test"}';
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@caller.test"}';
 select ok(private.has_league_role(901, 'caller'), 'an Admin holds Caller without being on the team');
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000e1", "role": "authenticated", "email": "timekeeper@caller.test"}';
@@ -104,7 +104,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000ca", 
 
 select results_eq($$ select id from league $$, $$ values (901) $$, 'a Caller sees the league they''re on');
 select isnt_empty($$ select 1 from entry where league_id = 901 $$, 'a Caller reads the heat list');
-select isnt_empty($$ select 1 from athlete $$, 'a Caller reads the organization''s athletes');
+select isnt_empty($$ select 1 from athlete $$, 'a Caller reads the association''s athletes');
 select isnt_empty($$ select 1 from league_race where league_id = 901 $$, 'a Caller reads heat starts');
 select isnt_empty($$ select 1 from league_team_member where league_id = 901 $$, 'a Caller reads the league''s team');
 select is_empty($$ select 1 from run_result $$, 'a Caller can''t read run results');
@@ -142,7 +142,7 @@ select throws_ok(
 -- An Admin gives Caller and takes it away.
 ---------------------------------------------------------------------------
 
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "org-admin@caller.test"}';
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@caller.test"}';
 
 select lives_ok(
   $$ insert into league_team_member (league_id, user_id, role) values (901, '00000000-0000-0000-0000-000000000099', 'caller') $$,
@@ -152,14 +152,14 @@ select lives_ok(
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000099", "role": "authenticated", "email": "bystander@caller.test"}';
 select results_eq($$ select id from league $$, $$ values (901) $$, 'a new Caller sees the league');
 
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "org-admin@caller.test"}';
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@caller.test"}';
 select results_eq(
   $$ update league_team_member set ended_at = now() where league_id = 901 and user_id = '00000000-0000-0000-0000-000000000099' and role = 'caller' and ended_at is null returning role::text $$,
   $$ values ('caller') $$,
   'an Admin removes Caller by ending it'
 );
 select results_eq(
-  $$ select action, coalesce(after, before) ->> 'role' from audit_log where entity = 'league_team' and actor = 'org-admin@caller.test' order by at, action $$,
+  $$ select action, coalesce(after, before) ->> 'role' from audit_log where entity = 'league_team' and actor = 'association-admin@caller.test' order by at, action $$,
   $$ values ('add-role', 'caller'), ('remove-role', 'caller') $$,
   'Caller changes are written to the audit log'
 );

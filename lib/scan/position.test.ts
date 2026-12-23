@@ -7,7 +7,7 @@ import {
   needsConfirm,
   scanOutcomeMessage,
   type LeagueRosterAthlete,
-  type OrganizationAthlete,
+  type AssociationAthlete,
 } from "./position";
 
 describe("nextPosition", () => {
@@ -86,7 +86,7 @@ describe("scanOutcome", () => {
     { athleteNo: 101, fullName: "Jane Doe", runHeat: 1 },
     { athleteNo: 200, fullName: "Ann Poe", runHeat: 2 },
   ];
-  const athletes: OrganizationAthlete[] = [
+  const athletes: AssociationAthlete[] = [
     { athleteNo: 101, fullName: "Jane Doe" },
     { athleteNo: 200, fullName: "Ann Poe" },
     { athleteNo: 90104, fullName: "Sam Late" },
@@ -122,7 +122,7 @@ describe("scanOutcome", () => {
     expect(needsConfirm(outcome)).toBe(true);
   });
 
-  it("asks to confirm an athlete of the Organization not on the Start list", () => {
+  it("asks to confirm an athlete of the Association not on the Start list", () => {
     const outcome = scanOutcome(90104, 1, roster, athletes, []);
     expect(outcome).toEqual({
       kind: "not-on-start-list",
@@ -140,11 +140,11 @@ describe("scanOutcome", () => {
     );
   });
 
-  it("rejects a number that belongs to no athlete of the Organization", () => {
+  it("rejects a number that belongs to no athlete of the Association", () => {
     const outcome = scanOutcome(999, 1, roster, athletes, []);
     expect(outcome).toEqual({ kind: "unknown", athleteNo: 999 });
     expect(scanOutcomeMessage(outcome)).toBe(
-      "Athlete 999 is not an athlete of this organization.",
+      "Athlete 999 is not an athlete of this association.",
     );
   });
 });

@@ -21,12 +21,12 @@ async function Profile() {
   const userId = claims?.claims.sub ?? "";
 
   const { data: memberships, error: membershipsError } = await supabase
-    .from("organization_member")
-    .select("organization(id, name)")
+    .from("association_member")
+    .select("association(id, name)")
     .eq("user_id", userId);
   if (membershipsError) throw new Error(membershipsError.message);
-  const organizations = (memberships ?? [])
-    .map((membership) => membership.organization)
+  const associations = (memberships ?? [])
+    .map((membership) => membership.association)
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -37,26 +37,23 @@ async function Profile() {
       </div>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Organizations</h2>
-        {organizations.length === 0 && (
+        <h2 className="text-lg font-semibold">Associations</h2>
+        {associations.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            You&apos;re not in an organization yet.
+            You&apos;re not in an association yet.
           </p>
         )}
-        {organizations.map((organization) => (
-          <Link
-            key={organization.id}
-            href={`/organizations/${organization.id}`}
-          >
+        {associations.map((association) => (
+          <Link key={association.id} href={`/associations/${association.id}`}>
             <Card className="hover:bg-accent transition-colors">
               <CardHeader>
-                <CardTitle>{organization.name}</CardTitle>
+                <CardTitle>{association.name}</CardTitle>
               </CardHeader>
             </Card>
           </Link>
         ))}
         <Button asChild variant="outline" size="sm" className="self-start">
-          <Link href="/organizations/new">Create organization</Link>
+          <Link href="/associations/new">Create association</Link>
         </Button>
       </section>
 

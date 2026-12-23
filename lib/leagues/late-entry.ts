@@ -2,10 +2,10 @@ import { ageGroupLabel, type Gender } from "@/lib/import/age-group";
 import { MAX_AGE, MIN_AGE } from "@/lib/import/age-file";
 
 /**
- * An athlete of the Organization, with the age group of their latest entry
+ * An athlete of the Association, with the age group of their latest entry
  * (public.latest_age_groups).
  */
-export interface OrganizationAthlete {
+export interface AssociationAthlete {
   athleteNo: number;
   fullName: string;
   gender: Gender;
@@ -32,12 +32,12 @@ export type LateEntryDecision =
 
 /**
  * What adding a Late entry with this Athlete number means: a new athlete to
- * the Organization, one who has raced for it before, or one who is already on
+ * the Association, one who has raced for it before, or one who is already on
  * this League's Start list and must not be added (or moved) again.
  */
 export function decideLateEntry(
   athleteNo: number,
-  athletes: OrganizationAthlete[],
+  athletes: AssociationAthlete[],
   startList: StartListPlace[],
 ): LateEntryDecision {
   const place = startList.find((p) => p.athleteNo === athleteNo);

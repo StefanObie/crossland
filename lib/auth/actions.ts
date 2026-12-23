@@ -12,7 +12,7 @@ export interface RequestOtpState {
 /**
  * Emails a Sign-in OTP to any address, creating the account on first use.
  * There's no invite code: a new user signs in and then creates their own
- * Organization (#30), so an account alone grants no access to anything.
+ * Association (#30), so an account alone grants no access to anything.
  */
 export async function requestOtp(
   _prevState: RequestOtpState,

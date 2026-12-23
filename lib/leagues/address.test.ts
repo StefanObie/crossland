@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { leagueAddress, type LeagueScreenAddress } from "./address";
 
-const league = { organizationId: 2, leagueId: 7 };
-const base = "/organizations/2/leagues/7";
+const league = { associationId: 2, leagueId: 7 };
+const base = "/associations/2/leagues/7";
 
 describe("leagueAddress", () => {
   it("addresses the League home", () => {

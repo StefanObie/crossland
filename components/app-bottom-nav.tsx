@@ -20,10 +20,10 @@ export function AppBottomNav({ model }: { model: NavModel }) {
       className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <BottomLink
-        href={model.organization.href}
-        active={model.organization.active}
+        href={model.association.href}
+        active={model.association.active}
         icon={Building2Icon}
-        label="Organization"
+        label="Association"
       />
       {settings && (
         <BottomLink

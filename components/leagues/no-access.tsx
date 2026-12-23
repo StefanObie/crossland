@@ -20,14 +20,14 @@ export function NoAccess({ children }: { children?: React.ReactNode }) {
           {children ?? (
             <>
               You don&apos;t have a Role that lets you use this. Ask an Admin of
-              the organization to add you to the league&apos;s team.
+              the association to add you to the league&apos;s team.
             </>
           )}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button asChild variant="outline">
-          <Link href="/organizations">Back to leagues</Link>
+          <Link href="/associations">Back to leagues</Link>
         </Button>
       </EmptyContent>
     </Empty>

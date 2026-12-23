@@ -1,8 +1,8 @@
 -- Invitations (#34).
 --
--- Organization A has an Admin, an ordinary Member and a League. Organization
+-- Association A has an Admin, an ordinary Member and a League. Association
 -- B has its own Admin. "invitee" has an account but no Membership; "new
--- hire" is added to Organization A by an accepted Invitation.
+-- hire" is added to Association A by an accepted Invitation.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -20,16 +20,16 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000e00c3', 'gone@invite.test'),
   ('00000000-0000-0000-0000-0000000e00c4', 'late@invite.test');
 
-insert into organization (id, name) overriding system value values
-  (901, 'Organization A'),
-  (902, 'Organization B');
+insert into association (id, name) overriding system value values
+  (901, 'Association A'),
+  (902, 'Association B');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-0000000e000a', true),
   (901, '00000000-0000-0000-0000-0000000e00a1', false),
   (902, '00000000-0000-0000-0000-0000000e000b', true);
 
-insert into league (id, organization_id, name, league_date, season) overriding system value values
+insert into league (id, association_id, name, league_date, season) overriding system value values
   (9901, 901, 'League A', '2026-10-01', 2026),
   (9902, 902, 'League B', '2026-10-01', 2026);
 
@@ -41,18 +41,18 @@ insert into league (id, organization_id, name, league_date, season) overriding s
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e000b", "role": "authenticated", "email": "admin-b@invite.test"}';
 
--- The account takeover: an Admin of their own Organization invites someone
+-- The account takeover: an Admin of their own Association invites someone
 -- else's email with a secret they chose, then follows their own link.
 select throws_ok(
   $$ select public.send_invitation(902, 'admin-a@invite.test', null, null, 'hash-attacker', '00000000-0000-0000-0000-0000000e000b') $$,
   '42501', null,
-  'an Admin cannot send an Invitation from the browser, even for their own Organization'
+  'an Admin cannot send an Invitation from the browser, even for their own Association'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e00a1", "role": "authenticated", "email": "member@invite.test"}';
 
 select throws_ok(
-  $$ insert into invitation (organization_id, email, secret_hash, invited_by, invited_by_email)
+  $$ insert into invitation (association_id, email, secret_hash, invited_by, invited_by_email)
        values (901, 'x@invite.test', 'hash-direct', '00000000-0000-0000-0000-0000000e00a1', 'member@invite.test') $$,
   '42501', null,
   'nobody can insert an Invitation directly'
@@ -71,9 +71,9 @@ select throws_ok(
   'an ordinary Member cannot send an Invitation'
 );
 select throws_ok(
-  $$ select public.send_invitation(901, 'x@invite.test', null, null, 'hash-other-org', '00000000-0000-0000-0000-0000000e000b') $$,
+  $$ select public.send_invitation(901, 'x@invite.test', null, null, 'hash-other-association', '00000000-0000-0000-0000-0000000e000b') $$,
   '42501', 'Only an Admin can invite Members',
-  'another Organization''s Admin cannot send an Invitation for it'
+  'another Association''s Admin cannot send an Invitation for it'
 );
 select throws_ok(
   $$ select public.send_invitation(901, 'x@invite.test', null, null, 'hash-nobody', null) $$,
@@ -92,13 +92,13 @@ select lives_ok(
   'an Admin invites someone with a Role on a League'
 );
 select results_eq(
-  $$ select email, role::text, league_id, invited_by_email from invitation where organization_id = 901 $$,
+  $$ select email, role::text, league_id, invited_by_email from invitation where association_id = 901 $$,
   $$ values ('invitee@invite.test', 'caller', 9901, 'admin-a@invite.test') $$,
   'the email is normalized and the sender recorded'
 );
 select ok(
   (select expires_at between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour'
-     from invitation where organization_id = 901),
+     from invitation where association_id = 901),
   'an Invitation lasts 7 days'
 );
 
@@ -119,7 +119,7 @@ select lives_ok(
   'sending again to the same email replaces the open Invitation'
 );
 select results_eq(
-  $$ select count(*)::int, min(role::text), min(league_id) from invitation where organization_id = 901 $$,
+  $$ select count(*)::int, min(role::text), min(league_id) from invitation where association_id = 901 $$,
   $$ values (1, 'official', null::integer) $$,
   'there is still one open Invitation, now with the new Role'
 );
@@ -132,7 +132,7 @@ select throws_ok(
 select throws_ok(
   $$ select public.send_invitation(901, 'y@invite.test', 'placer', 9902, 'hash-4', '00000000-0000-0000-0000-0000000e000a') $$,
   '22023', 'That league does not exist',
-  'a League from another Organization cannot be named'
+  'a League from another Association cannot be named'
 );
 select throws_ok(
   $$ select public.send_invitation(901, 'y@invite.test', 'placer', 999999, 'hash-5', '00000000-0000-0000-0000-0000000e000a') $$,
@@ -143,7 +143,7 @@ select throws_ok(
 -- In Admin A's browser:
 set local role authenticated;
 select throws_ok(
-  $$ insert into invitation (organization_id, email, secret_hash, invited_by, invited_by_email)
+  $$ insert into invitation (association_id, email, secret_hash, invited_by, invited_by_email)
        values (901, 'invitee@invite.test', 'hash-dup', '00000000-0000-0000-0000-0000000e000a', 'admin-a@invite.test') $$,
   '42501', null,
   'an Admin cannot write Invitations directly either'
@@ -152,17 +152,17 @@ select throws_ok(
 -- As the table owner, so only the unique index can stop it:
 reset role;
 select throws_ok(
-  $$ insert into invitation (organization_id, email, secret_hash, invited_by, invited_by_email)
+  $$ insert into invitation (association_id, email, secret_hash, invited_by, invited_by_email)
        values (901, 'invitee@invite.test', 'hash-dup', '00000000-0000-0000-0000-0000000e000a', 'admin-a@invite.test') $$,
   '23505', null,
-  'an email has at most one open Invitation per Organization'
+  'an email has at most one open Invitation per Association'
 );
 
 -- As the server, on Admin B's behalf:
 set local role service_role;
 select lives_ok(
   $$ select public.send_invitation(902, 'invitee@invite.test', null, null, 'hash-b', '00000000-0000-0000-0000-0000000e000b') $$,
-  'the same email can be invited to a different Organization'
+  'the same email can be invited to a different Association'
 );
 
 ---------------------------------------------------------------------------
@@ -197,7 +197,7 @@ select throws_ok(
 );
 
 select results_eq(
-  $$ select action from audit_log where organization_id = 901 and entity = 'invitation' order by action $$,
+  $$ select action from audit_log where association_id = 901 and entity = 'invitation' order by action $$,
   $$ values ('invitation.cancelled'), ('invitation.replaced'), ('invitation.sent'), ('invitation.sent') $$,
   'sending, replacing and cancelling are audited'
 );
@@ -215,9 +215,9 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e00c1", "role": "authenticated", "email": "Invitee@Invite.Test"}';
 
 select results_eq(
-  $$ select organization_name from public.my_pending_invitations() order by 1 $$,
-  $$ values ('Organization A'), ('Organization B') $$,
-  'an invitee sees which Organizations have a pending Invitation for them'
+  $$ select association_name from public.my_pending_invitations() order by 1 $$,
+  $$ values ('Association A'), ('Association B') $$,
+  'an invitee sees which Associations have a pending Invitation for them'
 );
 select is_empty(
   $$ select 1 from invitation $$,
@@ -254,18 +254,18 @@ select throws_ok(
 );
 
 select results_eq(
-  $$ select landing_organization_id, landing_role::text, landing_league_id from public.accept_invitation('hash-2', '00000000-0000-0000-0000-0000000e00c1') $$,
+  $$ select landing_association_id, landing_role::text, landing_league_id from public.accept_invitation('hash-2', '00000000-0000-0000-0000-0000000e00c1') $$,
   $$ values (901, 'official', null::integer) $$,
   'accepting returns where the invitee lands'
 );
 reset role;
 select results_eq(
-  $$ select organization_id, is_admin from organization_member where user_id = '00000000-0000-0000-0000-0000000e00c1' $$,
+  $$ select association_id, is_admin from association_member where user_id = '00000000-0000-0000-0000-0000000e00c1' $$,
   $$ values (901, false) $$,
   'accepting makes the invitee a Member, not an Admin'
 );
 select results_eq(
-  $$ select role::text from default_team_member where organization_id = 901 and user_id = '00000000-0000-0000-0000-0000000e00c1' $$,
+  $$ select role::text from default_team_member where association_id = 901 and user_id = '00000000-0000-0000-0000-0000000e00c1' $$,
   $$ values ('official') $$,
   'a Default team Role is added'
 );
@@ -276,20 +276,20 @@ select throws_ok(
   'an Invitation works once'
 );
 
--- An existing user keeps their other Organizations.
+-- An existing user keeps their other Associations.
 select lives_ok(
   $$ select public.accept_invitation('hash-b', '00000000-0000-0000-0000-0000000e00c1') $$,
-  'the same user accepts an Invitation from another Organization'
+  'the same user accepts an Invitation from another Association'
 );
 reset role;
 select results_eq(
-  $$ select organization_id from organization_member where user_id = '00000000-0000-0000-0000-0000000e00c1' order by 1 $$,
+  $$ select association_id from association_member where user_id = '00000000-0000-0000-0000-0000000e00c1' order by 1 $$,
   $$ values (901), (902) $$,
-  'they keep their other Organizations'
+  'they keep their other Associations'
 );
 
 -- A Role on a League's team, a League that has since gone, and expiry.
-insert into invitation (organization_id, email, role, league_id, secret_hash, invited_by, invited_by_email, expires_at) values
+insert into invitation (association_id, email, role, league_id, secret_hash, invited_by, invited_by_email, expires_at) values
   (901, 'stranger@invite.test', 'caller', 9901, 'hash-league', '00000000-0000-0000-0000-0000000e000a', 'admin-a@invite.test', now() + interval '1 day'),
   (901, 'gone@invite.test', 'placer', 999999, 'hash-gone', '00000000-0000-0000-0000-0000000e000a', 'admin-a@invite.test', now() + interval '1 day'),
   (901, 'late@invite.test', null, null, 'hash-late', '00000000-0000-0000-0000-0000000e000a', 'admin-a@invite.test', now() - interval '1 minute');
@@ -297,7 +297,7 @@ insert into invitation (organization_id, email, role, league_id, secret_hash, in
 set local role service_role;
 
 select results_eq(
-  $$ select landing_organization_id, landing_role::text, landing_league_id from public.accept_invitation('hash-league', '00000000-0000-0000-0000-0000000e00c2') $$,
+  $$ select landing_association_id, landing_role::text, landing_league_id from public.accept_invitation('hash-league', '00000000-0000-0000-0000-0000000e00c2') $$,
   $$ values (901, 'caller', 9901) $$,
   'a League Role lands on that League'
 );
@@ -309,13 +309,13 @@ select results_eq(
 );
 set local role service_role;
 select results_eq(
-  $$ select landing_organization_id, landing_role::text, landing_league_id from public.accept_invitation('hash-gone', '00000000-0000-0000-0000-0000000e00c3') $$,
+  $$ select landing_association_id, landing_role::text, landing_league_id from public.accept_invitation('hash-gone', '00000000-0000-0000-0000-0000000e00c3') $$,
   $$ values (901, 'placer', null::integer) $$,
-  'a League that has since gone is skipped and the invitee lands on the Organization'
+  'a League that has since gone is skipped and the invitee lands on the Association'
 );
 reset role;
 select is(
-  (select count(*)::int from organization_member where user_id = '00000000-0000-0000-0000-0000000e00c3' and organization_id = 901),
+  (select count(*)::int from association_member where user_id = '00000000-0000-0000-0000-0000000e00c3' and association_id = 901),
   1,
   'the invitee is still made a Member'
 );
@@ -328,7 +328,7 @@ select throws_ok(
 
 reset role;
 select is(
-  (select count(*)::int from audit_log where organization_id = 901 and action = 'invitation.accepted'),
+  (select count(*)::int from audit_log where association_id = 901 and action = 'invitation.accepted'),
   3,
   'accepting is audited'
 );

@@ -1,6 +1,6 @@
-/** A League and the Organization it sits under, as every League address names them. */
+/** A League and the Association it sits under, as every League address names them. */
 export interface LeagueRef {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
 }
 
@@ -60,11 +60,11 @@ export function leagueAddress(
   screen: LeagueScreenAddress,
 ): string;
 export function leagueAddress(
-  { organizationId, leagueId }: LeagueRef,
+  { associationId, leagueId }: LeagueRef,
   screen?: LeagueScreenAddress,
   heat?: number,
 ): string {
-  const home = `/organizations/${organizationId}/leagues/${leagueId}`;
+  const home = `/associations/${associationId}/leagues/${leagueId}`;
   if (screen === undefined) return home;
   const path = `${home}${PATH[screen]}`;
   return heat === undefined ? path : `${path}/${heat}`;

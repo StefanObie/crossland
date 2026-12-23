@@ -52,12 +52,12 @@ const BREAKS_LINKS =
  * Admin whatever this shows.
  */
 export function ResultsSettings({
-  organizationId,
+  associationId,
   leagueId,
   visibility,
   slug,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   visibility: Visibility;
   slug: string | null;
@@ -109,7 +109,7 @@ export function ResultsSettings({
           const loses = slug !== null;
           const choose = () =>
             run(
-              () => setVisibility({ organizationId, leagueId }, option.value),
+              () => setVisibility({ associationId, leagueId }, option.value),
               "Saved.",
             );
           return (
@@ -212,7 +212,7 @@ export function ResultsSettings({
                     onClick={() =>
                       run(async () => {
                         const result = await setResultsSlug(
-                          { organizationId, leagueId },
+                          { associationId, leagueId },
                           draft,
                         );
                         if (result.slug) setDraft(result.slug);
@@ -269,7 +269,7 @@ export function ResultsSettings({
                     onClick={() =>
                       run(
                         () =>
-                          regenerateResultsLink({ organizationId, leagueId }),
+                          regenerateResultsLink({ associationId, leagueId }),
                         "New link created.",
                       )
                     }

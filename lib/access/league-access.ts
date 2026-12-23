@@ -6,15 +6,15 @@ import type { LeagueAccess } from "@/lib/access/roles";
 
 /**
  * What the signed-in Member holds on a League: whether they're an Admin of
- * its Organization, and their current Roles on its team. Null when they
+ * its Association, and their current Roles on its team. Null when they
  * can't see the League at all — not on its team and not an Admin, or no
- * such League. A League that sits under a different Organization than the one
+ * such League. A League that sits under a different Association than the one
  * named is not found (ADR 0004); RLS remains the access boundary. Cached per
  * request, so the layout and page share one lookup.
  */
 export const getLeagueAccess = cache(
   async (
-    organizationId: number,
+    associationId: number,
     leagueId: number,
   ): Promise<LeagueAccess | null> => {
     const supabase = await createClient();
@@ -25,21 +25,21 @@ export const getLeagueAccess = cache(
     // RLS only shows the League to someone who holds a Role on it.
     const { data: league, error: leagueError } = await supabase
       .from("league")
-      .select("organization_id")
+      .select("association_id")
       .eq("id", leagueId)
       .maybeSingle();
     if (leagueError) throw new Error(leagueError.message);
     if (!league) return null;
-    if (league.organization_id !== organizationId) notFound();
+    if (league.association_id !== associationId) notFound();
 
     const [
       { data: membership, error: membershipError },
       { data: team, error: teamError },
     ] = await Promise.all([
       supabase
-        .from("organization_member")
+        .from("association_member")
         .select("is_admin")
-        .eq("organization_id", league.organization_id)
+        .eq("association_id", league.association_id)
         .eq("user_id", userId)
         .maybeSingle(),
       supabase

@@ -16,7 +16,7 @@ export interface SendInvitationState {
 }
 
 /**
- * Invites an email to an Organization, optionally with one Role on its
+ * Invites an email to an Association, optionally with one Role on its
  * Default team or one League's team. The database checks the sender is an
  * Admin, replaces an open Invitation for the email and refuses an existing
  * Member. The secret in the link is made here and only its hash is stored.
@@ -26,7 +26,7 @@ export interface SendInvitationState {
  * unsent link sits open.
  */
 export async function sendInvitation(
-  organizationId: number,
+  associationId: number,
   _prevState: SendInvitationState,
   formData: FormData,
 ): Promise<SendInvitationState> {
@@ -52,7 +52,7 @@ export async function sendInvitation(
   const { data: invitationId, error } = await createAdminClient().rpc(
     "send_invitation",
     {
-      org_id: organizationId,
+      target_association_id: associationId,
       invitee_email: email,
       invitee_role: role as LeagueRole,
       invitee_league_id: leagueId as number,
@@ -65,14 +65,14 @@ export async function sendInvitation(
   }
 
   try {
-    // The names only dress the email, which falls back to "an organization"
+    // The names only dress the email, which falls back to "an association"
     // and "the default team" without them.
     // eslint-disable-next-line biathlon/no-unchecked-supabase-error
-    const [{ data: organization }, { data: league }] = await Promise.all([
+    const [{ data: association }, { data: league }] = await Promise.all([
       supabase
-        .from("organization")
+        .from("association")
         .select("name")
-        .eq("id", organizationId)
+        .eq("id", associationId)
         .single(),
       leagueId === null
         ? { data: null }
@@ -80,7 +80,7 @@ export async function sendInvitation(
     ]);
 
     const message = invitationEmail({
-      organizationName: organization?.name ?? "an organization",
+      associationName: association?.name ?? "an association",
       inviterEmail,
       link: `${await origin()}/auth/invitation?token=${secret}`,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
@@ -91,7 +91,7 @@ export async function sendInvitation(
     await sendEmail({ to: email, replyTo: inviterEmail, ...message });
   } catch (sendError) {
     await supabase.rpc("cancel_invitation", { invitation_id: invitationId });
-    revalidatePath(`/organizations/${organizationId}`);
+    revalidatePath(`/associations/${associationId}`);
     return {
       error:
         sendError instanceof Error
@@ -100,12 +100,12 @@ export async function sendInvitation(
     };
   }
 
-  revalidatePath(`/organizations/${organizationId}`);
+  revalidatePath(`/associations/${associationId}`);
   return { sentTo: email.toLowerCase() };
 }
 
 export async function cancelInvitation(
-  organizationId: number,
+  associationId: number,
   invitationId: string,
 ): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -114,7 +114,7 @@ export async function cancelInvitation(
   });
   if (error) return { error: error.message };
 
-  revalidatePath(`/organizations/${organizationId}`);
+  revalidatePath(`/associations/${associationId}`);
   return {};
 }
 

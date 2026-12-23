@@ -31,7 +31,7 @@ import {
   needsConfirm,
   type CallRoomEntry,
   type CheckInFacts,
-  type OrganizationAthlete,
+  type AssociationAthlete,
 } from "@/lib/call-room/call-room";
 import { checkInLateEntry } from "@/lib/leagues/actions";
 import type { HeatClosed } from "@/lib/capture/heat-closed";
@@ -41,7 +41,7 @@ import { parseBibPayload } from "@/lib/scan/payload";
 const CLOSED_MESSAGE = "This heat is closed. Check-ins can't be changed.";
 
 export function CallRoom({
-  organizationId,
+  associationId,
   leagueId,
   runHeat,
   modes,
@@ -52,7 +52,7 @@ export function CallRoom({
   remoteCheckIns,
   remoteHeatClosed,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   runHeat: number;
   /** The heat screens this Member can switch to. */
@@ -62,8 +62,8 @@ export function CallRoom({
   swimHeats: number[];
   /** The whole League's entries, so another heat's athlete is recognised. */
   entries: CallRoomEntry[];
-  /** Every athlete of the Organization, so one not on the Start list can be added. */
-  athletes: OrganizationAthlete[];
+  /** Every athlete of the Association, so one not on the Start list can be added. */
+  athletes: AssociationAthlete[];
   remoteCheckIns: CheckInFacts[];
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
@@ -75,7 +75,7 @@ export function CallRoom({
   const [pending, setPending] = useState<{
     /** A Late entry to add, or a check-in at another heat to confirm. */
     kind: "late-entry" | "check-in";
-    athlete: OrganizationAthlete;
+    athlete: AssociationAthlete;
     message: string;
   } | null>(null);
   const { closed } = useHeatClosed(leagueId, runHeat, remoteHeatClosed);
@@ -116,7 +116,7 @@ export function CallRoom({
 
   // Writes the check-in here: a new row, or a move when the athlete is
   // checked in at another heat. Never touches the heat roster.
-  async function record(athlete: OrganizationAthlete): Promise<string | null> {
+  async function record(athlete: AssociationAthlete): Promise<string | null> {
     const athleteNo = athlete.athleteNo;
     const supabase = createClient();
     const moving = checkIns.some((c) => c.athleteNo === athleteNo);
@@ -183,11 +183,11 @@ export function CallRoom({
   // Adds the athlete to the Start list as a Late entry in this heat and
   // checks them in, in one step on the server.
   async function addLateEntry(
-    athlete: OrganizationAthlete,
+    athlete: AssociationAthlete,
   ): Promise<string | null> {
     const { athleteNo, fullName } = athlete;
     const { error } = await checkInLateEntry(
-      { organizationId, leagueId },
+      { associationId, leagueId },
       runHeat,
       athleteNo,
     );
@@ -377,7 +377,7 @@ export function CallRoom({
       </AlertDialog>
 
       <HeatContextBar
-        organizationId={organizationId}
+        associationId={associationId}
         leagueId={leagueId}
         mode="call-room"
         modes={modes}

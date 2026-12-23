@@ -13,7 +13,7 @@ export function resultsLink(input: {
   visibility: "public" | "protected" | "private";
   slug: string | null;
   isAdmin: boolean;
-  organizationId: number;
+  associationId: number;
   leagueId: number;
 }): ResultsLink {
   if (input.visibility !== "private" && input.slug) {
@@ -23,7 +23,7 @@ export function resultsLink(input: {
     kind: "private",
     href: input.isAdmin
       ? leagueAddress(
-          { organizationId: input.organizationId, leagueId: input.leagueId },
+          { associationId: input.associationId, leagueId: input.leagueId },
           "results",
         )
       : null,

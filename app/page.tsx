@@ -6,10 +6,10 @@ import { ArrowRightIcon } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { createClient } from "@/lib/supabase/server";
 import {
-  ORGANIZATION_COOKIE,
-  rememberedOrganizationId,
+  ASSOCIATION_COOKIE,
+  rememberedAssociationId,
   resolveLanding,
-} from "@/lib/organizations/landing";
+} from "@/lib/associations/landing";
 import { getFeaturedLeague } from "@/lib/results/featured";
 
 export default function Home() {
@@ -49,7 +49,7 @@ async function FeaturedLeagueCard() {
         </span>
         <span className="text-xl font-medium leading-snug">{league.name}</span>
         <span className="text-sm text-muted-foreground">
-          {league.organization_name}
+          {league.association_name}
         </span>
         <span className="text-sm text-muted-foreground">{date}</span>
       </span>
@@ -59,8 +59,8 @@ async function FeaturedLeagueCard() {
 }
 
 // Signing in is only for someone hosting a race, so it stays out of the way of
-// people here for results; a Member opens their Organization through the
-// Organization landing.
+// people here for results; a Member opens their Association through the
+// Association landing.
 async function HostingLine() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -80,27 +80,27 @@ async function HostingLine() {
   }
 
   const { data: memberships, error: membershipsError } = await supabase
-    .from("organization_member")
-    .select("organization(id, name)")
+    .from("association_member")
+    .select("association(id, name)")
     .eq("user_id", userId);
   if (membershipsError) throw new Error(membershipsError.message);
-  const organizations = (memberships ?? []).map(
-    (membership) => membership.organization,
+  const associations = (memberships ?? []).map(
+    (membership) => membership.association,
   );
   const cookieStore = await cookies();
   const landing = resolveLanding(
-    organizations.map((organization) => organization.id),
-    rememberedOrganizationId(cookieStore.get(ORGANIZATION_COOKIE)?.value),
+    associations.map((association) => association.id),
+    rememberedAssociationId(cookieStore.get(ASSOCIATION_COOKIE)?.value),
   );
-  const organization = organizations.find((o) => o.id === landing);
+  const association = associations.find((a) => a.id === landing);
 
   return (
     <p className="mt-6 text-sm">
       <Link
-        href="/organizations"
+        href="/associations"
         className="font-medium underline underline-offset-4"
       >
-        {organization ? `Open ${organization.name}` : "Open my Organizations"}
+        {association ? `Open ${association.name}` : "Open my Associations"}
       </Link>
     </p>
   );

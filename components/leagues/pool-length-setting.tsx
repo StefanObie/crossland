@@ -24,11 +24,11 @@ import {
  * the published results straight away.
  */
 export function PoolLengthSetting({
-  organizationId,
+  associationId,
   leagueId,
   poolLength,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   poolLength: PoolLength;
 }) {
@@ -39,7 +39,7 @@ export function PoolLengthSetting({
     if (!isPoolLength(length)) return;
     startTransition(async () => {
       const { error } = await setPoolLength(
-        { organizationId, leagueId },
+        { associationId, leagueId },
         length,
       );
       if (error) toast.error(error);

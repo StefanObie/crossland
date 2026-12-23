@@ -51,11 +51,11 @@ type Stage =
   | { name: "parsing" };
 
 export function StartList({
-  organizationId,
+  associationId,
   leagueId,
   committed,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   committed: StartListEntry[];
 }) {
@@ -103,7 +103,7 @@ export function StartList({
     const { parsed } = stage;
     setSaveError(null);
     startSaving(async () => {
-      const result = await saveStartList({ organizationId, leagueId }, parsed);
+      const result = await saveStartList({ associationId, leagueId }, parsed);
       if (result.fatalError) {
         setSaveError(result.fatalError);
         return;
@@ -139,7 +139,7 @@ export function StartList({
         <Dropzone onFile={handleFile} error={parseError} />
       ) : (
         <CommittedTable
-          organizationId={organizationId}
+          associationId={associationId}
           leagueId={leagueId}
           entries={committed}
           onFile={handleFile}
@@ -214,13 +214,13 @@ function Dropzone({
 }
 
 function CommittedTable({
-  organizationId,
+  associationId,
   leagueId,
   entries,
   onFile,
   error,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   entries: StartListEntry[];
   onFile: (file: File) => void;
@@ -237,18 +237,15 @@ function CommittedTable({
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button asChild variant="outline">
             <a
-              href={leagueAddress({ organizationId, leagueId }, "bibs-pdf")}
+              href={leagueAddress({ associationId, leagueId }, "bibs-pdf")}
               target="_blank"
               rel="noreferrer"
             >
               Download QR codes
             </a>
           </Button>
-          <AddLateEntryForm
-            organizationId={organizationId}
-            leagueId={leagueId}
-          />
-          <CorrectAgeForm organizationId={organizationId} leagueId={leagueId} />
+          <AddLateEntryForm associationId={associationId} leagueId={leagueId} />
+          <CorrectAgeForm associationId={associationId} leagueId={leagueId} />
           <Button variant="outline" onClick={() => inputRef.current?.click()}>
             Import new data
           </Button>

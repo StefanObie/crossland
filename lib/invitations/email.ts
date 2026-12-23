@@ -1,5 +1,5 @@
 export interface InvitationEmailInput {
-  organizationName: string;
+  associationName: string;
   inviterEmail: string;
   link: string;
   expiresAt: Date;
@@ -22,7 +22,7 @@ const escapeHtml = (value: string) =>
 
 /** The Invitation email: one button that signs the invitee in. */
 export function invitationEmail(input: InvitationEmailInput): InvitationEmail {
-  const { organizationName, inviterEmail, link, expiresAt, roleText } = input;
+  const { associationName, inviterEmail, link, expiresAt, roleText } = input;
   const expires = expiresAt.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -30,10 +30,10 @@ export function invitationEmail(input: InvitationEmailInput): InvitationEmail {
     timeZone: "UTC",
   });
   const role = roleText ? ` as ${roleText}` : "";
-  const intro = `${inviterEmail} has invited you to join ${organizationName}${role}.`;
+  const intro = `${inviterEmail} has invited you to join ${associationName}${role}.`;
 
   return {
-    subject: `You're invited to join ${organizationName}`,
+    subject: `You're invited to join ${associationName}`,
     text: [
       intro,
       "",
@@ -43,7 +43,7 @@ export function invitationEmail(input: InvitationEmailInput): InvitationEmail {
       "If you weren't expecting this, you can ignore this email. Don't forward it: whoever opens the link first is signed in as you.",
     ].join("\n"),
     html: `<div style="font-family: sans-serif; max-width: 480px">
-<p>${escapeHtml(inviterEmail)} has invited you to join <strong>${escapeHtml(organizationName)}</strong>${escapeHtml(role)}.</p>
+<p>${escapeHtml(inviterEmail)} has invited you to join <strong>${escapeHtml(associationName)}</strong>${escapeHtml(role)}.</p>
 <p><a href="${escapeHtml(link)}" style="display: inline-block; padding: 12px 20px; background: #111; color: #fff; border-radius: 6px; text-decoration: none">Accept invitation</a></p>
 <p style="color: #555; font-size: 14px">The link works once and expires on ${expires}. If you weren't expecting this, you can ignore this email. Don't forward it: whoever opens the link first is signed in as you.</p>
 </div>`,

@@ -37,7 +37,7 @@ import {
   scanOutcome,
   scanOutcomeMessage,
   type LeagueRosterAthlete,
-  type OrganizationAthlete,
+  type AssociationAthlete,
   type ConfirmScanOutcome,
   type PositionRowAction,
 } from "@/lib/scan/position";
@@ -73,7 +73,7 @@ export interface RemoteCapture {
 }
 
 export function PositionCapture({
-  organizationId,
+  associationId,
   leagueId,
   runHeat,
   modes,
@@ -84,15 +84,15 @@ export function PositionCapture({
   remoteCheckIns,
   remoteHeatClosed,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   runHeat: number;
   /** The heat screens this Member can switch to. */
   modes: HeatMode[];
   heats: number[];
   leagueRoster: LeagueRosterAthlete[];
-  /** Every athlete of the Organization, so any of them can be captured. */
-  athletes: OrganizationAthlete[];
+  /** Every athlete of the Association, so any of them can be captured. */
+  athletes: AssociationAthlete[];
   remoteCaptures: RemoteCapture[];
   /** The League's run check-ins, shown as advice: they never limit a capture. */
   remoteCheckIns: CheckInFacts[];
@@ -571,7 +571,7 @@ export function PositionCapture({
       </AlertDialog>
 
       <HeatContextBar
-        organizationId={organizationId}
+        associationId={associationId}
         leagueId={leagueId}
         mode="position"
         modes={modes}

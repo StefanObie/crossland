@@ -19,7 +19,7 @@ import { createClient } from "@/lib/supabase/server";
  *
  * Anything that goes wrong sends the visitor to the normal sign-in page.
  * A different signed-in user is left alone and the Invitation isn't
- * consumed: they carry on down the usual path (create an Organization).
+ * consumed: they carry on down the usual path (create an Association).
  */
 export async function POST(request: NextRequest) {
   const redirectTo = (path: string) =>
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
       openError,
     );
   }
-  if (decision === "other-user") return redirectTo("/organizations");
+  if (decision === "other-user") return redirectTo("/associations");
 
   // generateLink makes the account if the email has none, and gives a token
   // that signs in as it; nothing is emailed.
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
 
   return redirectTo(
     landingPath({
-      organizationId: landing.landing_organization_id,
+      associationId: landing.landing_association_id,
       role: landing.landing_role,
       leagueId: landing.landing_league_id,
     }),

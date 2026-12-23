@@ -18,39 +18,39 @@ create type gender as enum ('M', 'F');
 
 create type league_visibility as enum ('public', 'protected', 'private');
 
--- Organizations (#10, #29). An Organization runs Leagues; its Members are
+-- Associations (#10, #29). An Association runs Leagues; its Members are
 -- users, and the Admin flag lives on the membership rather than being a
--- per-League Role. Signing up creates an Organization (see
--- create_organization below); inviting Members comes in a later ticket.
-create table organization (
+-- per-League Role. Signing up creates an Association (see
+-- create_association below); inviting Members comes in a later ticket.
+create table association (
   id integer primary key generated always as identity,
   name text not null check (name <> '')
 );
 
-alter table organization enable row level security;
-grant select on organization to authenticated;
+alter table association enable row level security;
+grant select on association to authenticated;
 
-create table organization_member (
-  organization_id integer not null references organization (id) on delete cascade,
+create table association_member (
+  association_id integer not null references association (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   is_admin boolean not null default false,
-  primary key (organization_id, user_id)
+  primary key (association_id, user_id)
 );
 
-alter table organization_member enable row level security;
-grant select on organization_member to authenticated;
+alter table association_member enable row level security;
+grant select on association_member to authenticated;
 
-create index organization_member_user_idx on organization_member (user_id);
+create index association_member_user_idx on association_member (user_id);
 
--- Athletes belong to an Organization (ADR 0002): two Organizations can use
+-- Athletes belong to an Association (ADR 0002): two Associations can use
 -- the same Athlete number for different people.
 create table athlete (
-  organization_id integer not null references organization (id),
+  association_id integer not null references association (id),
   athlete_no integer not null,
   full_name text not null,
   gender gender not null,
   birth_year integer,
-  primary key (organization_id, athlete_no)
+  primary key (association_id, athlete_no)
 );
 
 comment on column athlete.birth_year is
@@ -59,14 +59,14 @@ comment on column athlete.birth_year is
 alter table athlete enable row level security;
 grant select, delete on athlete to authenticated;
 
--- A League's Organization is fixed once it's created (see
--- league_organization_is_fixed below).
+-- A League's Association is fixed once it's created (see
+-- league_association_is_fixed below).
 create table league (
   id integer primary key generated always as identity,
   name text not null,
   league_date date not null,
   season integer not null,
-  organization_id integer not null references organization (id),
+  association_id integer not null references association (id),
   visibility league_visibility not null default 'public',
   results_slug text,
   -- The pool its swim session is held in, which decides the Short course
@@ -77,41 +77,41 @@ create table league (
 alter table league enable row level security;
 grant select, insert, update, delete on league to authenticated;
 
-create index league_organization_idx on league (organization_id);
+create index league_association_idx on league (association_id);
 
-create function private.league_organization_is_fixed()
+create function private.league_association_is_fixed()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if new.organization_id is distinct from old.organization_id then
-    raise exception 'A league''s organization cannot be changed';
+  if new.association_id is distinct from old.association_id then
+    raise exception 'A league''s association cannot be changed';
   end if;
   return new;
 end;
 $$;
 
-create trigger league_organization_is_fixed
+create trigger league_association_is_fixed
   before update on league
-  for each row execute function private.league_organization_is_fixed();
+  for each row execute function private.league_association_is_fixed();
 
 -- Rows that name an athlete (entry, position_capture, run_result,
--- swim_result) carry their League's Organization so they can reference the
--- athlete by (organization_id, athlete_no). The Organization is always taken
+-- swim_result) carry their League's Association so they can reference the
+-- athlete by (association_id, athlete_no). The Association is always taken
 -- from the League, never from the writer: a phone syncing a capture doesn't
--- know its Organization, and a mismatched one would point at another
--- Organization's athlete. The column's default of 0 is never stored, it only
+-- know its Association, and a mismatched one would point at another
+-- Association's athlete. The column's default of 0 is never stored, it only
 -- lets writers leave the column out. security definer so the League is
 -- found even when RLS hides it, leaving RLS to refuse the write itself.
-create function private.set_organization_from_league()
+create function private.set_association_from_league()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  select organization_id into new.organization_id
+  select association_id into new.association_id
   from public.league
   where id = new.league_id;
   return new;
@@ -119,21 +119,21 @@ end;
 $$;
 
 -- League teams (#32). A Member has no access to a League unless they're on
--- its team or are an Admin of its Organization. Each row is one Role held
+-- its team or are an Admin of its Association. Each row is one Role held
 -- by one Member; a Member holding several Roles has several rows. Removing
 -- a Role ends its row (ended_at) rather than deleting it, so the team's
 -- history is kept, and a row once ended stays ended: giving the Role back
--- adds a new row. Admin isn't a team Role — it's organization_member.is_admin.
+-- adds a new row. Admin isn't a team Role — it's association_member.is_admin.
 create type league_role as enum ('official', 'timekeeper', 'placer', 'caller');
 
--- organization_id is copied from the League by set_organization_from_league
+-- association_id is copied from the League by set_association_from_league
 -- (below), and league_team_member_requires_member (below) then only lets the
--- League's own Organization's Members on its team. It's a trigger rather
+-- League's own Association's Members on its team. It's a trigger rather
 -- than a foreign key because a removed Member's ended entries stay.
 create table league_team_member (
   id integer primary key generated always as identity,
   league_id integer not null references league (id),
-  organization_id integer not null default 0,
+  association_id integer not null default 0,
   user_id uuid not null,
   role league_role not null,
   started_at timestamptz not null default now(),
@@ -152,7 +152,7 @@ create unique index league_team_member_current_idx
 create index league_team_member_user_idx on league_team_member (user_id);
 
 create index league_team_member_member_idx
-  on league_team_member (organization_id, user_id);
+  on league_team_member (association_id, user_id);
 
 -- Times on a team entry are when the database recorded them, whatever the
 -- writer sent, so an entry can't be backdated or start already ended, and
@@ -188,23 +188,23 @@ create trigger league_team_member_keeps_history
   before insert or update on league_team_member
   for each row execute function private.league_team_member_keeps_history();
 
-create trigger league_team_member_set_organization
+create trigger league_team_member_set_association
   before insert or update on league_team_member
-  for each row execute function private.set_organization_from_league();
+  for each row execute function private.set_association_from_league();
 
--- Default teams (#33). An Organization's standard League team, one row per
+-- Default teams (#33). An Association's standard League team, one row per
 -- Role held by one Member. A new League's team starts as a copy of it
 -- (copy_default_team, below), and after that the two aren't linked, so
 -- changing either leaves the other alone. Nothing's access depends on it,
 -- so unlike a League team it keeps no history: removing a Role deletes its
 -- row.
 create table default_team_member (
-  organization_id integer not null,
+  association_id integer not null,
   user_id uuid not null,
   role league_role not null,
-  primary key (organization_id, user_id, role),
-  foreign key (organization_id, user_id)
-    references organization_member (organization_id, user_id) on delete cascade
+  primary key (association_id, user_id, role),
+  foreign key (association_id, user_id)
+    references association_member (association_id, user_id) on delete cascade
 );
 
 alter table default_team_member enable row level security;
@@ -213,7 +213,7 @@ grant select, insert, delete on default_team_member to authenticated;
 create index default_team_member_user_idx on default_team_member (user_id);
 
 -- Access helpers: the one place access is decided, used by every policy.
--- security definer so they can read organization_member and
+-- security definer so they can read association_member and
 -- league_team_member without tripping their own RLS; they live in
 -- `private`, which the API doesn't expose, so they can't be called as RPCs
 -- to probe other users' memberships.
@@ -231,9 +231,9 @@ as $$
   select required is null or held = required or held = 'official';
 $$;
 
--- Whether the current user is a Member of the Organization, or with
+-- Whether the current user is a Member of the Association, or with
 -- as_admin, an Admin of it.
-create function private.is_org_member(org_id integer, as_admin boolean default false)
+create function private.is_association_member(target_association_id integer, as_admin boolean default false)
 returns boolean
 language sql
 stable
@@ -241,15 +241,15 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from public.organization_member
-    where organization_id = org_id
+    select 1 from public.association_member
+    where association_id = target_association_id
       and user_id = (select auth.uid())
       and (is_admin or not as_admin)
   );
 $$;
 
 -- Whether the current user holds at least min_role on the League: an
--- Admin of its Organization, or on its team with a Role that covers
+-- Admin of its Association, or on its team with a Role that covers
 -- min_role. With no min_role, whether they hold any Role there, which is
 -- what it takes to read the League at all. False for a League that
 -- doesn't exist.
@@ -267,7 +267,7 @@ as $$
     select 1 from public.league l
     where l.id = target_league_id
       and (
-        private.is_org_member(l.organization_id, as_admin => true)
+        private.is_association_member(l.association_id, as_admin => true)
         or exists (
           select 1 from public.league_team_member t
           where t.league_id = l.id
@@ -309,10 +309,10 @@ as $$
 $$;
 
 -- Whether the current user holds at least min_role on any League of the
--- Organization (or is its Admin). Athletes belong to the Organization
+-- Association (or is its Admin). Athletes belong to the Association
 -- rather than one League (ADR 0002), so this is what their rules use.
-create function private.has_org_role(
-  org_id integer,
+create function private.has_association_role(
+  target_association_id integer,
   min_role league_role default null
 )
 returns boolean
@@ -321,21 +321,21 @@ stable
 security definer
 set search_path = ''
 as $$
-  select private.is_org_member(org_id, as_admin => true)
+  select private.is_association_member(target_association_id, as_admin => true)
     or exists (
       select 1 from public.league_team_member t
-      where t.organization_id = org_id
+      where t.association_id = target_association_id
         and t.user_id = (select auth.uid())
         and t.ended_at is null
         and private.role_covers(t.role, min_role)
     );
 $$;
 
--- An Organization's Members with their emails, for its Admins to build
+-- An Association's Members with their emails, for its Admins to build
 -- League teams from. Emails live in auth.users, which the API can't read,
 -- so this is a security definer RPC that returns nothing to anyone but an
--- Admin of the Organization.
-create function public.organization_members(org_id integer)
+-- Admin of the Association.
+create function public.association_members(target_association_id integer)
 returns table (user_id uuid, email text, is_admin boolean)
 language sql
 stable
@@ -343,22 +343,22 @@ security definer
 set search_path = ''
 as $$
   select m.user_id, u.email::text, m.is_admin
-  from public.organization_member m
+  from public.association_member m
   join auth.users u on u.id = m.user_id
-  where m.organization_id = org_id
-    and private.is_org_member(org_id, as_admin => true)
+  where m.association_id = target_association_id
+    and private.is_association_member(target_association_id, as_admin => true)
   order by u.email;
 $$;
 
-revoke execute on function public.organization_members(integer) from public, anon;
-grant execute on function public.organization_members(integer) to authenticated;
+revoke execute on function public.association_members(integer) from public, anon;
+grant execute on function public.association_members(integer) to authenticated;
 
--- Signing up creates an Organization (#30): any signed-in user can create
+-- Signing up creates an Association (#30): any signed-in user can create
 -- one and becomes its only Admin. There are no insert policies on
--- organization or organization_member, so this security definer RPC is the
--- only way in, and it only ever adds the caller to the Organization it
+-- association or association_member, so this security definer RPC is the
+-- only way in, and it only ever adds the caller to the Association it
 -- just made.
-create function public.create_organization(org_name text)
+create function public.create_association(association_name text)
 returns integer
 language plpgsql
 security definer
@@ -368,32 +368,32 @@ declare
   new_id integer;
 begin
   if (select auth.uid()) is null then
-    raise exception 'Sign in to create an organization' using errcode = '42501';
+    raise exception 'Sign in to create an association' using errcode = '42501';
   end if;
-  if coalesce(trim(org_name), '') = '' then
-    raise exception 'An organization needs a name' using errcode = '22023';
+  if coalesce(trim(association_name), '') = '' then
+    raise exception 'An association needs a name' using errcode = '22023';
   end if;
 
-  insert into public.organization (name)
-  values (trim(org_name))
+  insert into public.association (name)
+  values (trim(association_name))
   returning id into new_id;
 
-  insert into public.organization_member (organization_id, user_id, is_admin)
+  insert into public.association_member (association_id, user_id, is_admin)
   values (new_id, (select auth.uid()), true);
 
   return new_id;
 end;
 $$;
 
-revoke execute on function public.create_organization(text) from public, anon;
-grant execute on function public.create_organization(text) to authenticated;
+revoke execute on function public.create_association(text) from public, anon;
+grant execute on function public.create_association(text) to authenticated;
 
 -- age_group_code is intentionally not an FK to points_table: that table's key
 -- includes effective_from/gender, which entry doesn't carry. Validated at
 -- import time instead (see spec §6.1's trade-off note).
 create table entry (
   league_id integer not null references league (id),
-  organization_id integer not null default 0,
+  association_id integer not null default 0,
   athlete_no integer not null,
   run_heat integer not null,
   -- A Late entry's swim slot can stay unknown, but never half known.
@@ -402,15 +402,15 @@ create table entry (
   age_group_code text not null,
   primary key (league_id, athlete_no),
   constraint entry_swim_slot_check check ((swim_heat is null) = (swim_lane is null)),
-  foreign key (organization_id, athlete_no) references athlete (organization_id, athlete_no)
+  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
 );
 
 alter table entry enable row level security;
 grant select, insert, update, delete on entry to authenticated;
 
-create trigger entry_set_organization
+create trigger entry_set_association
   before insert or update on entry
-  for each row execute function private.set_organization_from_league();
+  for each row execute function private.set_association_from_league();
 
 create index entry_run_heat_idx on entry (league_id, run_heat);
 create index entry_swim_heat_lane_idx on entry (league_id, swim_heat, swim_lane);
@@ -449,48 +449,48 @@ grant select on points_table to authenticated;
 -- Roles that use them (private.has_league_role): Timekeepers the Timer
 -- screen's tables, Placers the Position screen's, and Officials the rest.
 -- The reference points table stays readable by any signed-in user.
--- Athletes belong to the Organization, so they follow Roles held on any of
--- its Leagues (private.has_org_role).
+-- Athletes belong to the Association, so they follow Roles held on any of
+-- its Leagues (private.has_association_role).
 
-create policy "Team members can read their organizations' athletes"
+create policy "Team members can read their associations' athletes"
   on athlete for select
   to authenticated
-  using (private.has_org_role(organization_id));
+  using (private.has_association_role(association_id));
 
 create policy "Officials can add athletes"
   on athlete for insert
   to authenticated
-  with check (private.has_org_role(organization_id, 'official'));
+  with check (private.has_association_role(association_id, 'official'));
 
 create policy "Officials can update athletes"
   on athlete for update
   to authenticated
-  using (private.has_org_role(organization_id, 'official'))
-  with check (private.has_org_role(organization_id, 'official'));
+  using (private.has_association_role(association_id, 'official'))
+  with check (private.has_association_role(association_id, 'official'));
 
 create policy "Officials can delete athletes"
   on athlete for delete
   to authenticated
-  using (private.has_org_role(organization_id, 'official'));
+  using (private.has_association_role(association_id, 'official'));
 
 -- public.correct_athlete_age, public.save_athlete_ages and
 -- public.set_late_entry_age are the only ways anyone signed in can write
 -- birth_year, so every change has an audit row.
 revoke insert, update on athlete from anon, authenticated;
-grant insert (organization_id, athlete_no, full_name, gender) on athlete to authenticated;
-grant update (organization_id, athlete_no, full_name, gender) on athlete to authenticated;
+grant insert (association_id, athlete_no, full_name, gender) on athlete to authenticated;
+grant update (association_id, athlete_no, full_name, gender) on athlete to authenticated;
 
-create policy "Members can read their organizations"
-  on organization for select
+create policy "Members can read their associations"
+  on association for select
   to authenticated
-  using (private.is_org_member(id));
+  using (private.is_association_member(id));
 
-create policy "Members can read their organizations' memberships"
-  on organization_member for select
+create policy "Members can read their associations' memberships"
+  on association_member for select
   to authenticated
-  using (private.is_org_member(organization_id));
+  using (private.is_association_member(association_id));
 
--- The Admin check reads the row's own organization_id rather than going
+-- The Admin check reads the row's own association_id rather than going
 -- through has_league_role, which looks the League up and so can't see a
 -- League inserted by the same statement: creating one and reading it back
 -- (insert ... returning) would otherwise fail.
@@ -498,25 +498,25 @@ create policy "Team members can read their leagues"
   on league for select
   to authenticated
   using (
-    private.is_org_member(organization_id, as_admin => true)
+    private.is_association_member(association_id, as_admin => true)
     or private.has_league_role(id)
   );
 
 create policy "Admins can create leagues"
   on league for insert
   to authenticated
-  with check (private.is_org_member(organization_id, as_admin => true));
+  with check (private.is_association_member(association_id, as_admin => true));
 
 create policy "Admins can update leagues"
   on league for update
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true))
-  with check (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true))
+  with check (private.is_association_member(association_id, as_admin => true));
 
 create policy "Admins can delete leagues"
   on league for delete
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true));
 
 create policy "Team members can read their leagues' entries"
   on entry for select
@@ -540,11 +540,11 @@ create policy "Officials can delete entries"
   using (private.has_league_role(league_id, 'official'));
 
 -- Each of these athletes' age group from their latest entry in the
--- Organization: the League with the latest date, the newest League winning a
+-- Association: the League with the latest date, the newest League winning a
 -- tie. A Late entry pre-fills its age group from it (#65). An Official may not
 -- be on the team of the League that entry is in, so this is security definer
--- and, like reading the athletes themselves, needs a Role in the Organization.
-create function public.latest_age_groups(org_id integer, athlete_nos integer[])
+-- and, like reading the athletes themselves, needs a Role in the Association.
+create function public.latest_age_groups(target_association_id integer, athlete_nos integer[])
 returns table (athlete_no integer, age_group_code text)
 language sql
 stable
@@ -554,16 +554,16 @@ as $$
   select distinct on (e.athlete_no) e.athlete_no, e.age_group_code
   from public.entry e
   join public.league l on l.id = e.league_id
-  where e.organization_id = org_id
+  where e.association_id = target_association_id
     and e.athlete_no = any (athlete_nos)
-    and private.has_org_role(org_id)
+    and private.has_association_role(target_association_id)
   order by e.athlete_no, l.league_date desc, l.id desc;
 $$;
 
 revoke execute on function public.latest_age_groups(integer, integer[]) from public, anon;
 grant execute on function public.latest_age_groups(integer, integer[]) to authenticated;
 
--- Admins manage every League team in their Organization. There's no
+-- Admins manage every League team in their Association. There's no
 -- delete: removing a Role ends its entry (see league_team_member above).
 create policy "Team members can read their leagues' teams"
   on league_team_member for select
@@ -573,36 +573,36 @@ create policy "Team members can read their leagues' teams"
 create policy "Admins can add to league teams"
   on league_team_member for insert
   to authenticated
-  with check (private.is_org_member(organization_id, as_admin => true));
+  with check (private.is_association_member(association_id, as_admin => true));
 
 create policy "Admins can end league team entries"
   on league_team_member for update
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true))
-  with check (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true))
+  with check (private.is_association_member(association_id, as_admin => true));
 
 revoke delete, truncate on league_team_member from anon, authenticated;
 
 -- Only Admins see or change the Default team. Changing a Role is adding or
 -- removing a row, so there's no update.
-create policy "Admins can read their organizations' default teams"
+create policy "Admins can read their associations' default teams"
   on default_team_member for select
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true));
 
 create policy "Admins can add to default teams"
   on default_team_member for insert
   to authenticated
-  with check (private.is_org_member(organization_id, as_admin => true));
+  with check (private.is_association_member(association_id, as_admin => true));
 
 create policy "Admins can remove from default teams"
   on default_team_member for delete
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true));
 
 revoke update, truncate on default_team_member from anon, authenticated;
 
--- A new League's team starts as a copy of its Organization's Default team.
+-- A new League's team starts as a copy of its Association's Default team.
 -- security definer so the copy doesn't depend on the creator's own access
 -- to either team; the League insert itself is still checked by RLS. Each
 -- copied entry is written to the League's audit log like any other team
@@ -617,7 +617,7 @@ begin
   insert into public.league_team_member (league_id, user_id, role)
   select new.id, d.user_id, d.role
   from public.default_team_member d
-  where d.organization_id = new.organization_id;
+  where d.association_id = new.association_id;
   return null;
 end;
 $$;
@@ -670,22 +670,22 @@ create table position_capture (
   league_id integer not null references league (id),
   run_heat integer not null,
   position integer not null,
-  organization_id integer not null default 0,
+  association_id integer not null default 0,
   athlete_no integer, -- null = skip, no scan attempted
   device_id text not null,
   scanned_at timestamptz not null,
   voided boolean not null default false,
   void_reason text,
   author_id uuid,
-  foreign key (organization_id, athlete_no) references athlete (organization_id, athlete_no)
+  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
 );
 
 alter table position_capture enable row level security;
 grant select, insert, update on position_capture to authenticated;
 
-create trigger position_capture_set_organization
+create trigger position_capture_set_association
   before insert or update on position_capture
-  for each row execute function private.set_organization_from_league();
+  for each row execute function private.set_association_from_league();
 
 create trigger position_capture_set_author
   before insert or update on position_capture
@@ -748,7 +748,7 @@ grant select, insert, update, delete on league_race to authenticated;
 -- and never touches position_capture/time_capture.
 create table run_result (
   league_id integer not null references league (id),
-  organization_id integer not null default 0,
+  association_id integer not null default 0,
   athlete_no integer not null,
   run_heat integer not null,
   run_time text check (run_time ~ '^\d{2}:\d{2}\.\d{2}$'),
@@ -764,15 +764,15 @@ create table run_result (
   overridden_by text,
   override_reason text,
   primary key (league_id, athlete_no, run_heat),
-  foreign key (organization_id, athlete_no) references athlete (organization_id, athlete_no)
+  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
 );
 
 alter table run_result enable row level security;
 grant select on run_result to authenticated;
 
-create trigger run_result_set_organization
+create trigger run_result_set_association
   before insert or update on run_result
-  for each row execute function private.set_organization_from_league();
+  for each row execute function private.set_association_from_league();
 
 create index run_result_run_heat_idx
   on run_result (league_id, run_heat);
@@ -801,13 +801,13 @@ create policy "Officials can read their leagues' reconciliations"
   to authenticated
   using (private.has_league_role(league_id, 'official'));
 
--- Most audit rows are about one League. Changes to the Organization itself,
--- such as its Default team, belong to no League and name the Organization
+-- Most audit rows are about one League. Changes to the Association itself,
+-- such as its Default team, belong to no League and name the Association
 -- instead; a row names exactly one of the two.
 create table audit_log (
   id uuid primary key default gen_random_uuid(),
   league_id integer references league (id),
-  organization_id integer references organization (id),
+  association_id integer references association (id),
   at timestamptz not null default now(),
   actor text not null,
   entity text not null,
@@ -815,14 +815,14 @@ create table audit_log (
   before jsonb,
   after jsonb,
   reason text,
-  check ((league_id is null) <> (organization_id is null))
+  check ((league_id is null) <> (association_id is null))
 );
 
 alter table audit_log enable row level security;
 grant select, insert on audit_log to authenticated;
 
 create index audit_log_league_idx on audit_log (league_id);
-create index audit_log_organization_idx on audit_log (organization_id);
+create index audit_log_association_idx on audit_log (association_id);
 
 -- Captures are added and voided (the phones sync by upsert, so both insert
 -- and update), never deleted. A capture is added if its author held the
@@ -983,7 +983,7 @@ create trigger league_team_member_audit
   after insert or update on league_team_member
   for each row execute function private.audit_league_team_change();
 
--- Default team changes go to the Organization's audit log, for the same
+-- Default team changes go to the Association's audit log, for the same
 -- reasons as League team changes above.
 create function private.audit_default_team_change()
 returns trigger
@@ -1008,11 +1008,11 @@ begin
   );
 
   if tg_op = 'INSERT' then
-    insert into public.audit_log (organization_id, actor, entity, action, after)
-    values (changed.organization_id, actor, 'default_team', 'add-role', team_entry);
+    insert into public.audit_log (association_id, actor, entity, action, after)
+    values (changed.association_id, actor, 'default_team', 'add-role', team_entry);
   else
-    insert into public.audit_log (organization_id, actor, entity, action, before)
-    values (changed.organization_id, actor, 'default_team', 'remove-role', team_entry);
+    insert into public.audit_log (association_id, actor, entity, action, before)
+    values (changed.association_id, actor, 'default_team', 'remove-role', team_entry);
   end if;
   return null;
 end;
@@ -1023,16 +1023,16 @@ create trigger default_team_member_audit
   for each row execute function private.audit_default_team_change();
 
 -- Nothing edits or removes an audit row once it's written. A League's rows
--- are read by its Officials, and an Organization's own rows by its Admins.
+-- are read by its Officials, and an Association's own rows by its Admins.
 create policy "Officials can read their leagues' audit log"
   on audit_log for select
   to authenticated
   using (private.has_league_role(league_id, 'official'));
 
-create policy "Admins can read their organizations' audit log"
+create policy "Admins can read their associations' audit log"
   on audit_log for select
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true));
 
 create policy "Officials can write their leagues' audit log"
   on audit_log for insert
@@ -1050,7 +1050,7 @@ create policy "Officials can write their leagues' audit log"
 -- §2 Finding 3), not as identity.
 create table swim_result (
   league_id integer not null references league (id),
-  organization_id integer not null default 0,
+  association_id integer not null default 0,
   athlete_no integer not null,
   event_no integer not null,
   heat integer not null,
@@ -1081,15 +1081,15 @@ create table swim_result (
   -- backup columns disagreeing with the official TIME column (§4.6).
   needs_review boolean not null default false,
   primary key (league_id, athlete_no),
-  foreign key (organization_id, athlete_no) references athlete (organization_id, athlete_no)
+  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
 );
 
 alter table swim_result enable row level security;
 grant select, insert, update, delete on swim_result to authenticated;
 
-create trigger swim_result_set_organization
+create trigger swim_result_set_association
   before insert or update on swim_result
-  for each row execute function private.set_organization_from_league();
+  for each row execute function private.set_association_from_league();
 
 create index swim_result_heat_lane_idx on swim_result (league_id, heat, lane);
 
@@ -1099,12 +1099,12 @@ create policy "Officials can manage their leagues' swim results"
   using (private.has_league_role(league_id, 'official'))
   with check (private.has_league_role(league_id, 'official'));
 
--- An Organization's Swim folder (#71): the Google Drive folder it shares
+-- An Association's Swim folder (#71): the Google Drive folder it shares
 -- with the app's service account, holding one League folder per League.
--- One service account reads every Organization's folder (ADR 0005), so no
--- two Organizations may register the same one.
+-- One service account reads every Association's folder (ADR 0005), so no
+-- two Associations may register the same one.
 create table swim_folder (
-  organization_id integer primary key references organization (id) on delete cascade,
+  association_id integer primary key references association (id) on delete cascade,
   drive_folder_id text not null unique check (drive_folder_id ~ '^[A-Za-z0-9_-]+$')
 );
 
@@ -1112,27 +1112,27 @@ alter table swim_folder enable row level security;
 grant select, insert, update, delete on swim_folder to authenticated;
 
 -- Read by those who fetch from it, not every Member: the link is all that
--- ties the folder to the Organization (ADR 0005).
-create policy "Officials can read their organization's swim folder"
+-- ties the folder to the Association (ADR 0005).
+create policy "Officials can read their association's swim folder"
   on swim_folder for select
   to authenticated
-  using (private.has_org_role(organization_id, 'official'));
+  using (private.has_association_role(association_id, 'official'));
 
-create policy "Admins can set their organization's swim folder"
+create policy "Admins can set their association's swim folder"
   on swim_folder for insert
   to authenticated
-  with check (private.is_org_member(organization_id, as_admin => true));
+  with check (private.is_association_member(association_id, as_admin => true));
 
-create policy "Admins can change their organization's swim folder"
+create policy "Admins can change their association's swim folder"
   on swim_folder for update
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true))
-  with check (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true))
+  with check (private.is_association_member(association_id, as_admin => true));
 
-create policy "Admins can remove their organization's swim folder"
+create policy "Admins can remove their association's swim folder"
   on swim_folder for delete
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true));
 
 -- A League's League folder (#71), remembered by id once found by name or
 -- picked by an Official, so renaming the folder later doesn't lose it. The
@@ -1307,7 +1307,7 @@ create policy "Callers can undo check-ins on open heats"
 
 -- The Call room is often where a missing athlete is found (#68). A Caller
 -- can't write entries, so this is the one way they add one: an athlete of
--- the Organization who isn't on the League's Start list becomes a Late entry
+-- the Association who isn't on the League's Start list becomes a Late entry
 -- in the open heat being called, with no swim slot and the age group of
 -- their latest entry, and is checked in there. It never creates an athlete
 -- or changes or moves an existing entry.
@@ -1322,7 +1322,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  org_id integer;
+  target_association_id integer;
   age_group text;
   entered_heat integer;
 begin
@@ -1341,13 +1341,13 @@ begin
       using errcode = '22023';
   end if;
 
-  select organization_id into org_id
+  select association_id into target_association_id
   from public.league where id = target_league_id;
   if not exists (
     select 1 from public.athlete
-    where organization_id = org_id and athlete_no = target_athlete_no
+    where association_id = target_association_id and athlete_no = target_athlete_no
   ) then
-    raise exception 'Athlete % is not an athlete of this organization', target_athlete_no
+    raise exception 'Athlete % is not an athlete of this association', target_athlete_no
       using errcode = '22023';
   end if;
 
@@ -1360,7 +1360,7 @@ begin
   end if;
 
   select g.age_group_code into age_group
-  from public.latest_age_groups(org_id, array[target_athlete_no]) g;
+  from public.latest_age_groups(target_association_id, array[target_athlete_no]) g;
   if age_group is null then
     raise exception '#% has no earlier entry to take an age group from. Ask an Official to add them.', target_athlete_no
       using errcode = '22023';
@@ -1436,7 +1436,7 @@ alter publication supabase_realtime add table call_room_check_in;
 alter publication supabase_realtime add table swim_call_room_check_in;
 
 -- Invitations (#34). An Admin invites someone by email to become a Member
--- of their Organization, optionally with one Role on the Default team or on
+-- of their Association, optionally with one Role on the Default team or on
 -- one League's team (league_id null means the Default team). The link in
 -- the email carries a secret that is stored only as a hash: nobody can read
 -- secret_hash through the API, Admins included, and Admins only see the
@@ -1444,14 +1444,14 @@ alter publication supabase_realtime add table swim_call_room_check_in;
 -- functions below, never direct writes.
 --
 -- "Open" means neither accepted nor cancelled, expired or not. An email has
--- at most one open Invitation per Organization, and sending again replaces
+-- at most one open Invitation per Association, and sending again replaces
 -- it. A pending Invitation is an open one that hasn't expired.
 --
 -- league_id has no foreign key: a League that has since gone must not take
 -- the Invitation with it, and accepting one skips the team entry instead.
 create table invitation (
   id uuid primary key default gen_random_uuid(),
-  organization_id integer not null references organization (id),
+  association_id integer not null references association (id),
   email text not null check (email <> '' and email = lower(trim(email))),
   role league_role,
   league_id integer,
@@ -1469,32 +1469,32 @@ create table invitation (
 alter table invitation enable row level security;
 
 create unique index invitation_open_idx
-  on invitation (organization_id, email)
+  on invitation (association_id, email)
   where accepted_at is null and cancelled_at is null;
 create unique index invitation_secret_hash_idx on invitation (secret_hash);
 
 revoke all on invitation from anon, authenticated;
 grant select (
-  id, organization_id, email, role, league_id, invited_by, invited_by_email,
+  id, association_id, email, role, league_id, invited_by, invited_by_email,
   created_at, expires_at, accepted_at, cancelled_at
 ) on invitation to authenticated;
 -- Only the Invitation link reads it with the secret key, to find an open
 -- Invitation by its hash; everything else goes through the functions below.
 grant select on invitation to service_role;
 
-create policy "Admins can read their organizations' invitations"
+create policy "Admins can read their associations' invitations"
   on invitation for select
   to authenticated
-  using (private.is_org_member(organization_id, as_admin => true));
+  using (private.is_association_member(association_id, as_admin => true));
 
--- Sends an Invitation on behalf of inviter_id, or replaces the Organization's
+-- Sends an Invitation on behalf of inviter_id, or replaces the Association's
 -- open one for that email. Only the app's server calls this, with the
 -- service role: it makes the secret, emails it and passes only its hash.
 -- The browser must never choose the secret, or it could invite any email
--- (another Organization's Admin, say) and follow its own link to sign in
+-- (another Association's Admin, say) and follow its own link to sign in
 -- as them.
 create function public.send_invitation(
-  org_id integer,
+  target_association_id integer,
   invitee_email text,
   invitee_role league_role,
   invitee_league_id integer,
@@ -1513,8 +1513,8 @@ declare
   invitation_id uuid;
 begin
   if inviter_id is null or not exists (
-    select 1 from public.organization_member m
-    where m.organization_id = org_id and m.user_id = inviter_id and m.is_admin
+    select 1 from public.association_member m
+    where m.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
   ) then
     raise exception 'Only an Admin can invite Members' using errcode = '42501';
   end if;
@@ -1529,22 +1529,22 @@ begin
   end if;
   if invitee_league_id is not null and not exists (
     select 1 from public.league l
-    where l.id = invitee_league_id and l.organization_id = org_id
+    where l.id = invitee_league_id and l.association_id = target_association_id
   ) then
     raise exception 'That league does not exist' using errcode = '22023';
   end if;
   if exists (
     select 1
-    from public.organization_member m
+    from public.association_member m
     join auth.users u on u.id = m.user_id
-    where m.organization_id = org_id and lower(u.email) = normalized
+    where m.association_id = target_association_id and lower(u.email) = normalized
   ) then
     raise exception '% is already a Member', normalized using errcode = '23505';
   end if;
 
   select * into existing
   from public.invitation i
-  where i.organization_id = org_id
+  where i.association_id = target_association_id
     and i.email = normalized
     and i.accepted_at is null
     and i.cancelled_at is null
@@ -1562,25 +1562,25 @@ begin
     where id = existing.id
     returning id into invitation_id;
 
-    insert into public.audit_log (organization_id, actor, entity, action, before, after)
+    insert into public.audit_log (association_id, actor, entity, action, before, after)
     values (
-      org_id, sender_email, 'invitation', 'invitation.replaced',
+      target_association_id, sender_email, 'invitation', 'invitation.replaced',
       jsonb_build_object('email', normalized, 'role', existing.role, 'league_id', existing.league_id),
       jsonb_build_object('email', normalized, 'role', invitee_role, 'league_id', invitee_league_id)
     );
   else
     insert into public.invitation (
-      organization_id, email, role, league_id, secret_hash, invited_by, invited_by_email
+      association_id, email, role, league_id, secret_hash, invited_by, invited_by_email
     )
     values (
-      org_id, normalized, invitee_role, invitee_league_id, new_secret_hash,
+      target_association_id, normalized, invitee_role, invitee_league_id, new_secret_hash,
       inviter_id, sender_email
     )
     returning id into invitation_id;
 
-    insert into public.audit_log (organization_id, actor, entity, action, after)
+    insert into public.audit_log (association_id, actor, entity, action, after)
     values (
-      org_id, sender_email, 'invitation', 'invitation.sent',
+      target_association_id, sender_email, 'invitation', 'invitation.sent',
       jsonb_build_object('email', normalized, 'role', invitee_role, 'league_id', invitee_league_id)
     );
   end if;
@@ -1593,7 +1593,7 @@ revoke execute on function public.send_invitation(integer, text, league_role, in
 grant execute on function public.send_invitation(integer, text, league_role, integer, text, uuid) to service_role;
 
 -- Cancels a pending Invitation. Anything else, including someone else's
--- Organization's, is reported the same way as one that doesn't exist.
+-- Association's, is reported the same way as one that doesn't exist.
 create function public.cancel_invitation(invitation_id uuid)
 returns void
 language plpgsql
@@ -1606,7 +1606,7 @@ begin
   select * into target
   from public.invitation i
   where i.id = invitation_id
-    and private.is_org_member(i.organization_id, as_admin => true)
+    and private.is_association_member(i.association_id, as_admin => true)
     and i.accepted_at is null
     and i.cancelled_at is null
     and i.expires_at > now()
@@ -1618,9 +1618,9 @@ begin
 
   update public.invitation set cancelled_at = now() where id = target.id;
 
-  insert into public.audit_log (organization_id, actor, entity, action, before)
+  insert into public.audit_log (association_id, actor, entity, action, before)
   values (
-    target.organization_id,
+    target.association_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'invitation', 'invitation.cancelled',
     jsonb_build_object('email', target.email, 'role', target.role, 'league_id', target.league_id)
@@ -1639,7 +1639,7 @@ grant execute on function public.cancel_invitation(uuid) to authenticated;
 -- ever accept for the invited email. Returns where the invitee should land.
 create function public.accept_invitation(secret_hash_in text, accepting_user uuid)
 returns table (
-  landing_organization_id integer,
+  landing_association_id integer,
   landing_role league_role,
   landing_league_id integer
 )
@@ -1671,17 +1671,17 @@ begin
 
   update public.invitation set accepted_at = now() where id = target.id;
 
-  insert into public.organization_member (organization_id, user_id)
-  values (target.organization_id, accepting_user)
+  insert into public.association_member (association_id, user_id)
+  values (target.association_id, accepting_user)
   on conflict do nothing;
 
   if target.role is not null and target.league_id is null then
-    insert into public.default_team_member (organization_id, user_id, role)
-    values (target.organization_id, accepting_user, target.role)
+    insert into public.default_team_member (association_id, user_id, role)
+    values (target.association_id, accepting_user, target.role)
     on conflict do nothing;
   elsif target.role is not null and exists (
     select 1 from public.league l
-    where l.id = target.league_id and l.organization_id = target.organization_id
+    where l.id = target.league_id and l.association_id = target.association_id
   ) then
     insert into public.league_team_member (league_id, user_id, role)
     values (target.league_id, accepting_user, target.role)
@@ -1689,9 +1689,9 @@ begin
     applied_league_id := target.league_id;
   end if;
 
-  insert into public.audit_log (organization_id, actor, entity, action, after)
+  insert into public.audit_log (association_id, actor, entity, action, after)
   values (
-    target.organization_id, user_email, 'invitation', 'invitation.accepted',
+    target.association_id, user_email, 'invitation', 'invitation.accepted',
     jsonb_build_object(
       'email', target.email, 'role', target.role, 'league_id', target.league_id,
       'league_team_entry_added', applied_league_id is not null
@@ -1699,7 +1699,7 @@ begin
   );
 
   return query select
-    target.organization_id,
+    target.association_id,
     target.role,
     applied_league_id;
 end;
@@ -1708,20 +1708,20 @@ $$;
 revoke execute on function public.accept_invitation(text, uuid) from public, anon, authenticated;
 grant execute on function public.accept_invitation(text, uuid) to service_role;
 
--- The Organizations that have a pending Invitation for the signed-in
+-- The Associations that have a pending Invitation for the signed-in
 -- user's email, so a user who signs in before following the link isn't sent
--- to create an Organization of their own. Invitations are otherwise
--- readable only by the Organization's Admins.
+-- to create an Association of their own. Invitations are otherwise
+-- readable only by the Association's Admins.
 create function public.my_pending_invitations()
-returns table (organization_name text, expires_at timestamptz)
+returns table (association_name text, expires_at timestamptz)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select o.name, i.expires_at
+  select a.name, i.expires_at
   from public.invitation i
-  join public.organization o on o.id = i.organization_id
+  join public.association a on a.id = i.association_id
   where i.email = lower((select auth.jwt() ->> 'email'))
     and i.accepted_at is null
     and i.cancelled_at is null
@@ -1733,13 +1733,13 @@ revoke execute on function public.my_pending_invitations() from public, anon;
 grant execute on function public.my_pending_invitations() to authenticated;
 
 -- Managing Members and Admins (#35). An Admin makes another Member an
--- Admin, demotes an Admin, or removes a Member from the Organization.
--- Nobody writes organization_member directly; the functions below do, and
--- write each change to the Organization's audit log.
+-- Admin, demotes an Admin, or removes a Member from the Association.
+-- Nobody writes association_member directly; the functions below do, and
+-- write each change to the Association's audit log.
 
--- An Organization never loses its last Admin: the database refuses to
+-- An Association never loses its last Admin: the database refuses to
 -- demote or remove the only one, however the change is made. A Member
--- going because the Organization itself is being deleted is not a loss.
+-- going because the Association itself is being deleted is not a loss.
 create function private.keep_last_admin()
 returns trigger
 language plpgsql
@@ -1753,31 +1753,31 @@ begin
     return coalesce(new, old);
   end if;
   if tg_op = 'DELETE'
-    and not exists (select 1 from public.organization where id = old.organization_id)
+    and not exists (select 1 from public.association where id = old.association_id)
   then
     return old;
   end if;
   if not exists (
-    select 1 from public.organization_member m
-    where m.organization_id = old.organization_id
+    select 1 from public.association_member m
+    where m.association_id = old.association_id
       and m.user_id <> old.user_id
       and m.is_admin
   ) then
-    raise exception 'An organization must keep at least one Admin' using errcode = '23514';
+    raise exception 'An association must keep at least one Admin' using errcode = '23514';
   end if;
   return coalesce(new, old);
 end;
 $$;
 
-create trigger organization_member_keep_last_admin
-  before update or delete on organization_member
+create trigger association_member_keep_last_admin
+  before update or delete on association_member
   for each row execute function private.keep_last_admin();
 
 -- A removed Member's League team entries are ended, not deleted, so the
 -- teams' history survives them. That means a team entry can outlive its
--- membership, so there is no foreign key to organization_member; instead a check
--- runs when an entry is added. It runs after set_organization_from_league
--- (triggers fire in name order) so it sees the entry's Organization.
+-- membership, so there is no foreign key to association_member; instead a check
+-- runs when an entry is added. It runs after set_association_from_league
+-- (triggers fire in name order) so it sees the entry's Association.
 create function private.league_team_member_requires_member()
 returns trigger
 language plpgsql
@@ -1785,10 +1785,10 @@ set search_path = ''
 as $$
 begin
   if not exists (
-    select 1 from public.organization_member m
-    where m.organization_id = new.organization_id and m.user_id = new.user_id
+    select 1 from public.association_member m
+    where m.association_id = new.association_id and m.user_id = new.user_id
   ) then
-    raise exception 'Only a Member of the organization can be on a league team'
+    raise exception 'Only a Member of the association can be on a league team'
       using errcode = '23503';
   end if;
   return new;
@@ -1802,23 +1802,23 @@ create trigger league_team_member_validate_member
 -- Makes a Member an Admin, or demotes an Admin back to an ordinary Member.
 -- Does nothing if they already are what was asked for. Demoting the last
 -- Admin is refused by keep_last_admin.
-create function public.set_member_admin(org_id integer, member_user_id uuid, make_admin boolean)
+create function public.set_member_admin(target_association_id integer, member_user_id uuid, make_admin boolean)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  target public.organization_member;
+  target public.association_member;
   member_email text;
 begin
-  if not private.is_org_member(org_id, as_admin => true) then
+  if not private.is_association_member(target_association_id, as_admin => true) then
     raise exception 'Only an Admin can manage Members' using errcode = '42501';
   end if;
 
   select * into target
-  from public.organization_member m
-  where m.organization_id = org_id and m.user_id = member_user_id
+  from public.association_member m
+  where m.association_id = target_association_id and m.user_id = member_user_id
   for update;
   if not found then
     raise exception 'No such Member' using errcode = 'P0002';
@@ -1827,14 +1827,14 @@ begin
     return;
   end if;
 
-  update public.organization_member
+  update public.association_member
   set is_admin = make_admin
-  where organization_id = org_id and user_id = member_user_id;
+  where association_id = target_association_id and user_id = member_user_id;
 
   select u.email into member_email from auth.users u where u.id = member_user_id;
-  insert into public.audit_log (organization_id, actor, entity, action, before, after)
+  insert into public.audit_log (association_id, actor, entity, action, before, after)
   values (
-    org_id,
+    target_association_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'member',
     case when make_admin then 'member.made-admin' else 'member.demoted' end,
@@ -1847,27 +1847,27 @@ $$;
 revoke execute on function public.set_member_admin(integer, uuid, boolean) from public, anon;
 grant execute on function public.set_member_admin(integer, uuid, boolean) to authenticated;
 
--- Removes a Member from the Organization. Their entries on its Default
+-- Removes a Member from the Association. Their entries on its Default
 -- team go, and their entries on its Leagues' teams are ended, so they lose
--- access to every League of the Organization. Removing the last Admin is
+-- access to every League of the Association. Removing the last Admin is
 -- refused by keep_last_admin.
-create function public.remove_member(org_id integer, member_user_id uuid)
+create function public.remove_member(target_association_id integer, member_user_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  target public.organization_member;
+  target public.association_member;
   member_email text;
 begin
-  if not private.is_org_member(org_id, as_admin => true) then
+  if not private.is_association_member(target_association_id, as_admin => true) then
     raise exception 'Only an Admin can manage Members' using errcode = '42501';
   end if;
 
   select * into target
-  from public.organization_member m
-  where m.organization_id = org_id and m.user_id = member_user_id
+  from public.association_member m
+  where m.association_id = target_association_id and m.user_id = member_user_id
   for update;
   if not found then
     raise exception 'No such Member' using errcode = 'P0002';
@@ -1875,18 +1875,18 @@ begin
 
   update public.league_team_member
   set ended_at = now()
-  where organization_id = org_id and user_id = member_user_id and ended_at is null;
+  where association_id = target_association_id and user_id = member_user_id and ended_at is null;
 
   delete from public.default_team_member
-  where organization_id = org_id and user_id = member_user_id;
+  where association_id = target_association_id and user_id = member_user_id;
 
-  delete from public.organization_member
-  where organization_id = org_id and user_id = member_user_id;
+  delete from public.association_member
+  where association_id = target_association_id and user_id = member_user_id;
 
   select u.email into member_email from auth.users u where u.id = member_user_id;
-  insert into public.audit_log (organization_id, actor, entity, action, before)
+  insert into public.audit_log (association_id, actor, entity, action, before)
   values (
-    org_id,
+    target_association_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'member',
     'member.removed',
@@ -1914,12 +1914,12 @@ as $$
   select trim(both '-' from regexp_replace(lower(input), '[^a-z0-9]+', '-', 'g'));
 $$;
 
--- The default Public slug: the Organization name and League name,
+-- The default Public slug: the Association name and League name,
 -- hyphenated, with a counter (-2, -3, ...) until no League has it. Mirrors
 -- defaultSlug in lib/results/slug.ts. The unique constraint is the real
 -- guard; two Leagues created at the same moment can still race here, and
 -- the loser's insert fails and is retried.
-create function private.default_results_slug(org_id integer, league_name text)
+create function private.default_results_slug(target_association_id integer, league_name text)
 returns text
 language plpgsql
 stable
@@ -1930,8 +1930,8 @@ declare
   candidate text;
   n integer := 1;
 begin
-  select private.normalise_slug(o.name || ' ' || league_name) into base
-  from public.organization o where o.id = org_id;
+  select private.normalise_slug(a.name || ' ' || league_name) into base
+  from public.association a where a.id = target_association_id;
   base := trim(both '-' from left(coalesce(base, ''), 80));
   if char_length(base) < 3 then
     base := 'league';
@@ -1952,9 +1952,9 @@ do $$
 declare
   l record;
 begin
-  for l in select id, organization_id, name from public.league order by id loop
+  for l in select id, association_id, name from public.league order by id loop
     update public.league
-    set results_slug = private.default_results_slug(l.organization_id, l.name)
+    set results_slug = private.default_results_slug(l.association_id, l.name)
     where id = l.id;
   end loop;
 end;
@@ -1969,7 +1969,7 @@ set search_path = ''
 as $$
 begin
   if new.visibility = 'public' and new.results_slug is null then
-    new.results_slug := private.default_results_slug(new.organization_id, new.name);
+    new.results_slug := private.default_results_slug(new.association_id, new.name);
   end if;
   return new;
 end;
@@ -2046,7 +2046,7 @@ as $$
     coalesce(bonus.missing_age, false)
   from public.entry e
   join public.athlete a
-    on a.organization_id = e.organization_id and a.athlete_no = e.athlete_no
+    on a.association_id = e.association_id and a.athlete_no = e.athlete_no
   left join lateral (
     select rr.run_time
     from public.run_result rr
@@ -2135,7 +2135,7 @@ as $$
   select jsonb_build_object(
     'league_id', l.id,
     'name', l.name,
-    'organization_name', o.name,
+    'association_name', a.name,
     'league_date', l.league_date,
     'season', l.season,
     'visibility', l.visibility,
@@ -2169,7 +2169,7 @@ as $$
     'points_table', private.league_points_table(l.id)
   )
   from public.league l
-  join public.organization o on o.id = l.organization_id
+  join public.association a on a.id = l.association_id
   where l.results_slug = slug and l.visibility <> 'private';
 $$;
 
@@ -2181,7 +2181,7 @@ grant execute on function public.league_results(text) to anon, authenticated;
 -- age file (ADR 0007). Returns the Leagues the athlete is entered in, whose
 -- cached results need refreshing. Their ids, not their slugs: an Official may
 -- not be on those Leagues, and a Protected League's slug is its secret.
-create function public.correct_athlete_age(org_id integer, target_athlete_no integer, age integer)
+create function public.correct_athlete_age(target_association_id integer, target_athlete_no integer, age integer)
 returns integer[]
 language plpgsql
 security definer
@@ -2191,8 +2191,8 @@ declare
   previous integer;
   corrected integer;
 begin
-  if not private.has_org_role(org_id, 'official') then
-    raise exception 'Only an Official of the Organization can correct an age'
+  if not private.has_association_role(target_association_id, 'official') then
+    raise exception 'Only an Official of the Association can correct an age'
       using errcode = '42501';
   end if;
   if age is null or age not between 5 and 100 then
@@ -2201,10 +2201,10 @@ begin
 
   select a.birth_year into previous
   from public.athlete a
-  where a.organization_id = org_id and a.athlete_no = target_athlete_no
+  where a.association_id = target_association_id and a.athlete_no = target_athlete_no
   for update;
   if not found then
-    raise exception 'Athlete % is not an athlete of this organization', target_athlete_no
+    raise exception 'Athlete % is not an athlete of this association', target_athlete_no
       using errcode = '22023';
   end if;
 
@@ -2212,11 +2212,11 @@ begin
 
   update public.athlete
   set birth_year = corrected
-  where organization_id = org_id and athlete_no = target_athlete_no;
+  where association_id = target_association_id and athlete_no = target_athlete_no;
 
-  insert into public.audit_log (organization_id, actor, entity, action, before, after)
+  insert into public.audit_log (association_id, actor, entity, action, before, after)
   values (
-    org_id,
+    target_association_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'athlete',
     'athlete.age-corrected',
@@ -2226,7 +2226,7 @@ begin
 
   return array(
     select e.league_id from public.entry e
-    where e.organization_id = org_id and e.athlete_no = target_athlete_no
+    where e.association_id = target_association_id and e.athlete_no = target_athlete_no
     order by e.league_id
   );
 end;
@@ -2281,20 +2281,20 @@ revoke execute on function public.set_pool_length(integer, integer) from public,
 grant execute on function public.set_pool_length(integer, integer) to authenticated;
 
 -- The Featured league for the home page: the Public League with the latest
--- date on or before today (South African time), across all Organizations,
+-- date on or before today (South African time), across all Associations,
 -- the newest League winning a tie on date. No row when none qualifies.
 -- Protected and Private Leagues are never returned. security definer so anon
 -- needs no access to the tables.
 create function public.featured_league()
-returns table (name text, organization_name text, league_date date, results_slug text)
+returns table (name text, association_name text, league_date date, results_slug text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select l.name, o.name, l.league_date, l.results_slug
+  select l.name, a.name, l.league_date, l.results_slug
   from public.league l
-  join public.organization o on o.id = l.organization_id
+  join public.association a on a.id = l.association_id
   where l.visibility = 'public'
     and l.league_date <= (now() at time zone 'Africa/Johannesburg')::date
   order by l.league_date desc, l.id desc
@@ -2559,7 +2559,7 @@ grant execute on function public.league_medals(integer) to authenticated;
 -- file names, matched by athlete number. Nothing else on the athlete changes,
 -- an unknown number is left out rather than created, and the one audit row
 -- holds counts: no athlete's details.
-create function public.save_athlete_ages(org_id integer, year_taken integer, ages jsonb)
+create function public.save_athlete_ages(target_association_id integer, year_taken integer, ages jsonb)
 returns integer
 language plpgsql
 security definer
@@ -2569,8 +2569,8 @@ declare
   updated integer;
   submitted integer := jsonb_array_length(ages);
 begin
-  if not private.is_org_member(org_id, as_admin => true) then
-    raise exception 'Only an Admin of the Organization can upload ages'
+  if not private.is_association_member(target_association_id, as_admin => true) then
+    raise exception 'Only an Admin of the Association can upload ages'
       using errcode = '42501';
   end if;
   if year_taken > extract(year from now()) then
@@ -2588,12 +2588,12 @@ begin
   update public.athlete t
   set birth_year = a.birth_year
   from jsonb_to_recordset(ages) as a (athlete_no integer, birth_year integer)
-  where t.organization_id = org_id and t.athlete_no = a.athlete_no;
+  where t.association_id = target_association_id and t.athlete_no = a.athlete_no;
   get diagnostics updated = row_count;
 
-  insert into public.audit_log (organization_id, actor, entity, action, after)
+  insert into public.audit_log (association_id, actor, entity, action, after)
   values (
-    org_id,
+    target_association_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'athlete',
     'athlete.ages-uploaded',
@@ -2628,7 +2628,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  org_id integer;
+  target_association_id integer;
   league_year integer;
   estimated integer;
 begin
@@ -2647,8 +2647,8 @@ begin
       using errcode = '22023';
   end if;
 
-  select l.organization_id, extract(year from l.league_date)::integer
-  into org_id, league_year
+  select l.association_id, extract(year from l.league_date)::integer
+  into target_association_id, league_year
   from public.league l
   where l.id = target_league_id;
 
@@ -2656,16 +2656,16 @@ begin
 
   update public.athlete a
   set birth_year = estimated
-  where a.organization_id = org_id
+  where a.association_id = target_association_id
     and a.athlete_no = target_athlete_no
     and a.birth_year is null;
   if not found then
     return '{}';
   end if;
 
-  insert into public.audit_log (organization_id, actor, entity, action, before, after)
+  insert into public.audit_log (association_id, actor, entity, action, before, after)
   values (
-    org_id,
+    target_association_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'athlete',
     'athlete.late-entry-age-set',
@@ -2680,7 +2680,7 @@ begin
 
   return array(
     select e.league_id from public.entry e
-    where e.organization_id = org_id and e.athlete_no = target_athlete_no
+    where e.association_id = target_association_id and e.athlete_no = target_athlete_no
     order by e.league_id
   );
 end;

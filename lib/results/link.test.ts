@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { resultsLink } from "./link";
 
-const ids = { organizationId: 1, leagueId: 2 };
+const ids = { associationId: 1, leagueId: 2 };
 
 describe("resultsLink", () => {
   it("links to the public results for a Public League", () => {
@@ -32,7 +32,7 @@ describe("resultsLink", () => {
       resultsLink({ visibility: "private", slug: null, isAdmin: true, ...ids }),
     ).toEqual({
       kind: "private",
-      href: "/organizations/1/leagues/2/settings/results",
+      href: "/associations/1/leagues/2/settings/results",
     });
   });
 

@@ -1,5 +1,5 @@
 import { ageGroupLabel, type Gender } from "@/lib/import/age-group";
-import type { OrganizationAthlete } from "@/lib/leagues/late-entry";
+import type { AssociationAthlete } from "@/lib/leagues/late-entry";
 
 /**
  * A working reconciliation row: the position_capture and time_capture at
@@ -177,10 +177,10 @@ export interface LateEntryToConfirm {
 
 /**
  * The Late entries saving this heat would create: each athlete of the
- * Organization on a row who isn't on the League's Start list, once, entered
+ * Association on a row who isn't on the League's Start list, once, entered
  * in this heat with the age group of their latest entry suggested. Every
  * result has a Start list entry, so these are confirmed before the save. A
- * number that is no athlete of the Organization can't be entered, and isn't
+ * number that is no athlete of the Association can't be entered, and isn't
  * listed.
  */
 export function lateEntriesToConfirm({
@@ -192,7 +192,7 @@ export function lateEntriesToConfirm({
   rows: WorkingRow[];
   runHeat: number;
   startListAthleteNos: Set<number>;
-  athletes: OrganizationAthlete[];
+  athletes: AssociationAthlete[];
 }): LateEntryToConfirm[] {
   const listed = new Set<number>();
   const lateEntries: LateEntryToConfirm[] = [];
@@ -264,7 +264,7 @@ export function capturedAfterCloseChecks({
  * capture its author made while they held the Role, even after they've
  * been removed; the official decides what it means. `onTeam` is everyone
  * who can still capture on the League: its current team and its
- * Organization's Admins. A capture with no author was made before authors
+ * Association's Admins. A capture with no author was made before authors
  * were recorded, and isn't flagged.
  */
 export function authorOffTeamChecks({

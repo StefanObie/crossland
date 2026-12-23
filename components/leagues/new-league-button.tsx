@@ -10,11 +10,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-/** Opens the create League form, preset to this Organization. */
+/** Opens the create League form, preset to this Association. */
 export function NewLeagueButton({
-  organization,
+  association,
 }: {
-  organization: { id: number; name: string };
+  association: { id: number; name: string };
 }) {
   return (
     <Dialog>
@@ -23,9 +23,9 @@ export function NewLeagueButton({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New league in {organization.name}</DialogTitle>
+          <DialogTitle>New league in {association.name}</DialogTitle>
         </DialogHeader>
-        <CreateLeagueForm organizations={[organization]} />
+        <CreateLeagueForm associations={[association]} />
       </DialogContent>
     </Dialog>
   );

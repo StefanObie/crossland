@@ -1,5 +1,5 @@
--- Swim folders (#71): an Admin sets their Organization's Swim folder, no two
--- Organizations share one, and an Official of a League remembers its League
+-- Swim folders (#71): an Admin sets their Association's Swim folder, no two
+-- Associations share one, and an Official of a League remembers its League
 -- folder.
 
 begin;
@@ -7,11 +7,11 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(10);
 
-insert into organization (id, name) overriding system value values
-  (971, 'Swim Folder Org'),
-  (972, 'Other Org');
+insert into association (id, name) overriding system value values
+  (971, 'Swim Folder Association'),
+  (972, 'Other Association');
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (971, 'League 3', '2026-10-06', 2026, 971),
   (972, 'League 4', '2026-10-20', 2026, 971);
 
@@ -20,7 +20,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000f2', 'official@swim.test'),
   ('00000000-0000-0000-0000-0000000000f3', 'other-admin@swim.test'),
   ('00000000-0000-0000-0000-0000000000f4', 'member@swim.test');
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (971, '00000000-0000-0000-0000-0000000000f1', true),
   (971, '00000000-0000-0000-0000-0000000000f2', false),
   (972, '00000000-0000-0000-0000-0000000000f3', true),
@@ -34,7 +34,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f2", "role": "authenticated"}';
 
 select throws_ok(
-  $$ insert into swim_folder (organization_id, drive_folder_id) values (971, 'folderA') $$,
+  $$ insert into swim_folder (association_id, drive_folder_id) values (971, 'folderA') $$,
   '42501', null,
   'an Official cannot set the Swim folder'
 );
@@ -52,11 +52,11 @@ select throws_ok(
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f1", "role": "authenticated"}';
 
 select lives_ok(
-  $$ insert into swim_folder (organization_id, drive_folder_id) values (971, 'folderA') $$,
-  'an Admin sets their Organization''s Swim folder'
+  $$ insert into swim_folder (association_id, drive_folder_id) values (971, 'folderA') $$,
+  'an Admin sets their Association''s Swim folder'
 );
 select throws_ok(
-  $$ insert into swim_folder (organization_id, drive_folder_id) values (971, 'not a folder id') $$,
+  $$ insert into swim_folder (association_id, drive_folder_id) values (971, 'not a folder id') $$,
   '23514', null,
   'a Swim folder id must look like a Drive id'
 );
@@ -65,34 +65,34 @@ select throws_ok(
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f2", "role": "authenticated"}';
 
 select results_eq(
-  $$ select drive_folder_id from swim_folder where organization_id = 971 $$,
+  $$ select drive_folder_id from swim_folder where association_id = 971 $$,
   $$ values ('folderA') $$,
-  'an Official reads their Organization''s Swim folder'
+  'an Official reads their Association''s Swim folder'
 );
 
 -- A Member with no Role.
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f4", "role": "authenticated"}';
 
 select is_empty(
-  $$ select 1 from swim_folder where organization_id = 971 $$,
+  $$ select 1 from swim_folder where association_id = 971 $$,
   'a Member with no Role cannot read the Swim folder'
 );
 
--- The other Organization's Admin.
+-- The other Association's Admin.
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f3", "role": "authenticated"}';
 
 select is_empty(
-  $$ select 1 from swim_folder where organization_id = 971 $$,
-  'another Organization''s Admin cannot read the Swim folder'
+  $$ select 1 from swim_folder where association_id = 971 $$,
+  'another Association''s Admin cannot read the Swim folder'
 );
 select throws_ok(
-  $$ insert into swim_folder (organization_id, drive_folder_id) values (972, 'folderA') $$,
+  $$ insert into swim_folder (association_id, drive_folder_id) values (972, 'folderA') $$,
   '23505', null,
-  'another Organization cannot register the same Swim folder'
+  'another Association cannot register the same Swim folder'
 );
 select is_empty(
   $$ select 1 from league_folder where league_id = 971 $$,
-  'another Organization''s Admin cannot read the League folder'
+  'another Association''s Admin cannot read the League folder'
 );
 
 select * from finish();

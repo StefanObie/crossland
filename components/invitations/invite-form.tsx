@@ -23,18 +23,18 @@ const selectClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs";
 
 export function InviteForm({
-  organizationId,
+  associationId,
   leagues = [],
   league,
 }: {
-  organizationId: number;
+  associationId: number;
   leagues?: { id: number; name: string }[];
   /** Invites to this League's team only: the Role is required, and there's
    * no team to choose. */
   league?: { id: number; name: string };
 }) {
   const [state, formAction, pending] = useActionState(
-    sendInvitation.bind(null, organizationId),
+    sendInvitation.bind(null, associationId),
     initialState,
   );
 

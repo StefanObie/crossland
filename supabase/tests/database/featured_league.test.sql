@@ -8,9 +8,9 @@ select plan(8);
 -- Hide the local seed data so it can't be featured.
 update league set visibility = 'private', results_slug = null;
 
-insert into organization (id, name) overriding system value values
-  (961, 'Featured Org A'),
-  (962, 'Featured Org B');
+insert into association (id, name) overriding system value values
+  (961, 'Featured Association A'),
+  (962, 'Featured Association B');
 
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
@@ -22,7 +22,7 @@ select is_empty(
 
 reset role;
 
-insert into league (id, name, league_date, season, organization_id, visibility, results_slug)
+insert into league (id, name, league_date, season, association_id, visibility, results_slug)
 overriding system value values
   (961, 'Future', current_date + 30, 2027, 961, 'public', 'featured-future'),
   (962, 'Protected', current_date - 1, 2027, 961, 'protected', 'Abcdefghijklmnopqrstuv_-XYZ'),
@@ -38,7 +38,7 @@ select is_empty(
 
 reset role;
 
-insert into league (id, name, league_date, season, organization_id, visibility, results_slug)
+insert into league (id, name, league_date, season, association_id, visibility, results_slug)
 overriding system value values
   (964, 'Older', current_date - 20, 2027, 961, 'public', 'featured-older'),
   (965, 'Latest', current_date - 10, 2027, 962, 'public', 'featured-latest');
@@ -47,14 +47,14 @@ set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 
 select results_eq(
-  $$ select name, organization_name, league_date, results_slug from public.featured_league() $$,
-  $$ select 'Latest'::text, 'Featured Org B'::text, current_date - 10, 'featured-latest'::text $$,
-  'the Public League with the latest date wins, with its Organization and slug'
+  $$ select name, association_name, league_date, results_slug from public.featured_league() $$,
+  $$ select 'Latest'::text, 'Featured Association B'::text, current_date - 10, 'featured-latest'::text $$,
+  'the Public League with the latest date wins, with its Association and slug'
 );
 
 reset role;
 
-insert into league (id, name, league_date, season, organization_id, visibility, results_slug)
+insert into league (id, name, league_date, season, association_id, visibility, results_slug)
 overriding system value values
   (966, 'Today', current_date, 2027, 961, 'public', 'featured-today');
 
@@ -74,7 +74,7 @@ select is(
 
 reset role;
 
-insert into league (id, name, league_date, season, organization_id, visibility, results_slug)
+insert into league (id, name, league_date, season, association_id, visibility, results_slug)
 overriding system value values
   (967, 'Same day newer', current_date, 2027, 962, 'public', 'featured-same-day');
 

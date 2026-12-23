@@ -20,7 +20,7 @@ export interface ResultsSettingsResult {
   error?: string;
 }
 
-const NOT_ADMIN = "Only an Admin of the organization can change this.";
+const NOT_ADMIN = "Only an Admin of the association can change this.";
 // Enough for a League name that many others share, or bad luck with a
 // random slug; a real run of collisions is a bug worth surfacing.
 const MAX_ATTEMPTS = 25;
@@ -32,7 +32,7 @@ function expireResults(...slugs: (string | null | undefined)[]) {
 
 /**
  * Writes a League's Visibility and slug. RLS only lets an Admin of its
- * Organization update a League, so a write that changes nothing means the
+ * Association update a League, so a write that changes nothing means the
  * caller isn't one. `nextSlug(attempt)` gives the slug to try, or null for
  * none; a unique violation (23505) means another League has it, so it tries
  * again with the next attempt, unless `retry` is false, which is for a slug
@@ -67,7 +67,7 @@ async function writeResults(
 async function currentSettings(supabase: Supabase, leagueId: number) {
   const { data, error } = await supabase
     .from("league")
-    .select("name, visibility, results_slug, organization(name)")
+    .select("name, visibility, results_slug, association(name)")
     .eq("id", leagueId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -94,7 +94,7 @@ export async function setVisibility(
     visibility,
     (attempt) =>
       visibility === "public"
-        ? defaultSlug(league.organization.name, league.name, attempt)
+        ? defaultSlug(league.association.name, league.name, attempt)
         : visibility === "protected"
           ? randomSlug()
           : null,

@@ -1,7 +1,7 @@
 -- Captures and operator notes record their author, and a capture that
 -- syncs late is judged by the Role its author held when they made it (#36).
 --
--- Organization A runs League 1. On its team are a Timekeeper and a Placer
+-- Association A runs League 1. On its team are a Timekeeper and a Placer
 -- who are still there, and a Timekeeper and a Placer who were on it from
 -- two hours ago until an hour ago. Someone who was a Timekeeper over that
 -- same hour never held Placer, and one more Member was never on the team.
@@ -20,20 +20,20 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000d2', 'removed-placer@author.test'),
   ('00000000-0000-0000-0000-000000000099', 'bystander@author.test');
 
-insert into organization (id, name) overriding system value values
-  (911, 'Organization A');
+insert into association (id, name) overriding system value values
+  (911, 'Association A');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (911, '00000000-0000-0000-0000-0000000000e1', false),
   (911, '00000000-0000-0000-0000-0000000000d1', false),
   (911, '00000000-0000-0000-0000-0000000000e2', false),
   (911, '00000000-0000-0000-0000-0000000000d2', false),
   (911, '00000000-0000-0000-0000-000000000099', false);
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (911, 'League 1', '2026-01-01', 2026, 911);
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (911, 7, 'Test Athlete', 'M');
 
 -- The team's history is written with its real times, which the history

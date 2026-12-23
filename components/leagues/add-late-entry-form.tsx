@@ -45,10 +45,10 @@ const initialState: AddLateEntryState = {};
  * import/preview flow above it.
  */
 export function AddLateEntryForm({
-  organizationId,
+  associationId,
   leagueId,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
 }) {
   const [open, setOpen] = useState(false);
@@ -73,7 +73,7 @@ export function AddLateEntryForm({
         </DialogHeader>
         <LateEntryForm
           key={formKey}
-          organizationId={organizationId}
+          associationId={associationId}
           leagueId={leagueId}
           onDone={() => setOpen(false)}
         />
@@ -83,15 +83,15 @@ export function AddLateEntryForm({
 }
 
 function LateEntryForm({
-  organizationId,
+  associationId,
   leagueId,
   onDone,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   onDone: () => void;
 }) {
-  const action = addLateEntry.bind(null, { organizationId, leagueId });
+  const action = addLateEntry.bind(null, { associationId, leagueId });
   const [state, formAction, pending] = useActionState(action, initialState);
   const [athleteNo, setAthleteNo] = useState("");
   const [lookup, setLookup] = useState<{
@@ -110,14 +110,14 @@ function LateEntryForm({
     if (!Number.isInteger(n) || n <= 0) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const result = await lookUpLateEntry({ organizationId, leagueId }, n);
+      const result = await lookUpLateEntry({ associationId, leagueId }, n);
       if (current) setLookup({ athleteNo, result });
     }, 300);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [athleteNo, organizationId, leagueId]);
+  }, [athleteNo, associationId, leagueId]);
 
   const result = lookup?.athleteNo === athleteNo ? lookup.result : null;
   const decision = result && "decision" in result ? result.decision : null;
@@ -157,7 +157,7 @@ function LateEntryForm({
           {refused && <FieldError>{refused}</FieldError>}
           {existing && (
             <FieldDescription>
-              Already an athlete of the Organization.
+              Already an athlete of the Association.
             </FieldDescription>
           )}
         </Field>

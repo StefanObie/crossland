@@ -25,7 +25,7 @@ export default function InvitationPage({
               Accepting your invitation
             </CardTitle>
             <CardDescription>
-              You&apos;ll be signed in and taken to your organization.
+              You&apos;ll be signed in and taken to your association.
             </CardDescription>
           </CardHeader>
           <CardContent>

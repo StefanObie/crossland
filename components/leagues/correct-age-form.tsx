@@ -31,13 +31,13 @@ const initialState: CorrectAthleteAgeState = {};
 /**
  * Corrects one athlete's age, for example when they query their bonus on race
  * day. By Athlete number rather than a row of the Start list table, because
- * athletes belong to the Organization, not to this League.
+ * athletes belong to the Association, not to this League.
  */
 export function CorrectAgeForm({
-  organizationId,
+  associationId,
   leagueId,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
 }) {
   const [open, setOpen] = useState(false);
@@ -64,7 +64,7 @@ export function CorrectAgeForm({
         </DialogHeader>
         <AgeForm
           key={formKey}
-          organizationId={organizationId}
+          associationId={associationId}
           leagueId={leagueId}
           onDone={close}
         />
@@ -74,15 +74,15 @@ export function CorrectAgeForm({
 }
 
 function AgeForm({
-  organizationId,
+  associationId,
   leagueId,
   onDone,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   onDone: () => void;
 }) {
-  const action = correctAthleteAge.bind(null, { organizationId, leagueId });
+  const action = correctAthleteAge.bind(null, { associationId, leagueId });
   const [state, formAction, pending] = useActionState(action, initialState);
   const [athleteNo, setAthleteNo] = useState("");
   const [lookup, setLookup] = useState<{
@@ -103,14 +103,14 @@ function AgeForm({
     if (!Number.isInteger(n) || n <= 0) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const result = await lookUpAthleteAge({ organizationId, leagueId }, n);
+      const result = await lookUpAthleteAge({ associationId, leagueId }, n);
       if (current) setLookup({ athleteNo, result });
     }, 300);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [athleteNo, organizationId, leagueId]);
+  }, [athleteNo, associationId, leagueId]);
 
   const result = lookup?.athleteNo === athleteNo ? lookup.result : null;
   const refused = result && "error" in result ? result.error : null;

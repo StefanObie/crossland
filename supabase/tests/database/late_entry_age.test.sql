@@ -7,15 +7,15 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(18);
 
-insert into organization (id, name) overriding system value values
-  (981, 'Late Age Org');
+insert into association (id, name) overriding system value values
+  (981, 'Late Age Association');
 
 -- The League date's year differs from the current year and from the season.
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (981, 'League 1', '2031-01-10', 2029, 981),
   (982, 'League 2', '2031-02-10', 2029, 981);
 
-insert into athlete (organization_id, athlete_no, full_name, gender, birth_year) values
+insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
   (981, 1, 'No Birth Year', 'F', null),
   (981, 2, 'Has Birth Year', 'M', 1980),
   (981, 3, 'Left Blank', 'M', null),
@@ -31,7 +31,7 @@ insert into entry (league_id, athlete_no, run_heat, age_group_code) values
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'official@lateage.test'),
   ('00000000-0000-0000-0000-0000000000e2', 'timekeeper@lateage.test');
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (981, '00000000-0000-0000-0000-0000000000e1', false),
   (981, '00000000-0000-0000-0000-0000000000e2', false);
 -- The Official is on the team of League 981 only.
@@ -55,7 +55,7 @@ select is(
 );
 
 select is(
-  (select birth_year from athlete where organization_id = 981 and athlete_no = 1),
+  (select birth_year from athlete where association_id = 981 and athlete_no = 1),
   1986,
   'the birth year is the year of the League date minus the age'
 );
@@ -64,18 +64,18 @@ reset role;
 
 select is(
   (select count(*)::integer from audit_log
-   where organization_id = 981 and action = 'athlete.late-entry-age-set'
+   where association_id = 981 and action = 'athlete.late-entry-age-set'
      and actor = 'official@lateage.test'),
   1,
-  'setting a birth year writes an Organization audit row'
+  'setting a birth year writes an Association audit row'
 );
 select is(
-  (select before from audit_log where organization_id = 981 and action = 'athlete.late-entry-age-set'),
+  (select before from audit_log where association_id = 981 and action = 'athlete.late-entry-age-set'),
   '{"athlete_no": 1, "birth_year": null}'::jsonb,
   'the audit row holds the empty birth year'
 );
 select is(
-  (select after from audit_log where organization_id = 981 and action = 'athlete.late-entry-age-set'),
+  (select after from audit_log where association_id = 981 and action = 'athlete.late-entry-age-set'),
   '{"athlete_no": 1, "birth_year": 1986, "age": 45, "league_id": 981}'::jsonb,
   'the audit row holds the new birth year, the age and the League'
 );
@@ -95,13 +95,13 @@ select is(
 reset role;
 
 select is(
-  (select birth_year from athlete where organization_id = 981 and athlete_no = 2),
+  (select birth_year from athlete where association_id = 981 and athlete_no = 2),
   1980,
   'an existing birth year is not overwritten'
 );
 select is(
   (select count(*)::integer from audit_log
-   where organization_id = 981 and action = 'athlete.late-entry-age-set'),
+   where association_id = 981 and action = 'athlete.late-entry-age-set'),
   1,
   'a birth year left alone writes no audit row'
 );
@@ -121,7 +121,7 @@ select lives_ok(
 reset role;
 
 select is(
-  (select birth_year from athlete where organization_id = 981 and athlete_no = 3),
+  (select birth_year from athlete where association_id = 981 and athlete_no = 3),
   null::integer,
   'a Late entry with no age leaves the birth year empty'
 );

@@ -7,7 +7,7 @@ import {
   checkInMessage,
   needsConfirm,
   type CallRoomEntry,
-  type OrganizationAthlete,
+  type AssociationAthlete,
 } from "./call-room";
 
 const entries: CallRoomEntry[] = [
@@ -16,7 +16,7 @@ const entries: CallRoomEntry[] = [
   { athleteNo: 200, fullName: "Ann Poe", runHeat: 2 },
 ];
 
-const athletes: OrganizationAthlete[] = [
+const athletes: AssociationAthlete[] = [
   ...entries.map(({ athleteNo, fullName }) => ({ athleteNo, fullName })),
   { athleteNo: 90104, fullName: "Late Comer" },
 ];
@@ -38,16 +38,16 @@ describe("checkIn", () => {
     );
   });
 
-  it("rejects a number that belongs to no athlete of the Organization", () => {
+  it("rejects a number that belongs to no athlete of the Association", () => {
     const outcome = checkIn(999, 1, entries, athletes, []);
     expect(outcome).toEqual({ kind: "unknown", athleteNo: 999 });
     expect(needsConfirm(outcome)).toBe(false);
     expect(checkInMessage(outcome, 1)).toBe(
-      "Athlete 999 is not an athlete of this organization.",
+      "Athlete 999 is not an athlete of this association.",
     );
   });
 
-  it("warns about an athlete of the Organization not on the Start list", () => {
+  it("warns about an athlete of the Association not on the Start list", () => {
     const outcome = checkIn(90104, 3, entries, athletes, []);
     expect(outcome).toEqual({
       kind: "not-on-start-list",

@@ -1,10 +1,10 @@
 -- Call room check-ins (#41). Who may check an athlete in and undo it, one
 -- check-in per athlete per League, Closed heats read-only.
 --
--- Organization A runs League 1, with athletes 7 and 8 in heat 1, athlete 9
+-- Association A runs League 1, with athletes 7 and 8 in heat 1, athlete 9
 -- in heat 2 and heat 3 Closed. On its team are a Caller, an Official, a
 -- Timekeeper and a Placer; its Admin is on no team, and one more Member is
--- on no team at all. Organization B's Member is an outsider.
+-- on no team at all. Association B's Member is an outsider.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -12,7 +12,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(25);
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'org-admin@checkin.test'),
+  ('00000000-0000-0000-0000-00000000000a', 'association-admin@checkin.test'),
   ('00000000-0000-0000-0000-0000000000ca', 'caller@checkin.test'),
   ('00000000-0000-0000-0000-0000000000f1', 'official@checkin.test'),
   ('00000000-0000-0000-0000-0000000000e1', 'timekeeper@checkin.test'),
@@ -20,11 +20,11 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000099', 'bystander@checkin.test'),
   ('00000000-0000-0000-0000-0000000000b1', 'outsider@checkin.test');
 
-insert into organization (id, name) overriding system value values
-  (911, 'Organization A'),
-  (912, 'Organization B');
+insert into association (id, name) overriding system value values
+  (911, 'Association A'),
+  (912, 'Association B');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (911, '00000000-0000-0000-0000-00000000000a', true),
   (911, '00000000-0000-0000-0000-0000000000ca', false),
   (911, '00000000-0000-0000-0000-0000000000f1', false),
@@ -33,7 +33,7 @@ insert into organization_member (organization_id, user_id, is_admin) values
   (911, '00000000-0000-0000-0000-000000000099', false),
   (912, '00000000-0000-0000-0000-0000000000b1', false);
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (911, 'League 1', '2026-01-01', 2026, 911);
 
 insert into league_team_member (league_id, user_id, role) values
@@ -42,7 +42,7 @@ insert into league_team_member (league_id, user_id, role) values
   (911, '00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
   (911, '00000000-0000-0000-0000-0000000000d1', 'placer');
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (911, 7, 'Athlete Seven', 'M'),
   (911, 8, 'Athlete Eight', 'F'),
   (911, 9, 'Athlete Nine', 'F'),
@@ -164,7 +164,7 @@ select lives_ok(
   'an Official can undo a check-in'
 );
 
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "org-admin@checkin.test"}';
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@checkin.test"}';
 select lives_ok(
   $$ insert into call_room_check_in (league_id, athlete_no, run_heat) values (911, 9, 2) $$,
   'an Admin can check in an athlete without being on the team'

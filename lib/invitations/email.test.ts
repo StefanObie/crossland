@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { invitationEmail } from "./email";
 
 const base = {
-  organizationName: "Gauteng North",
+  associationName: "Gauteng North",
   inviterEmail: "admin@example.com",
   link: "https://app.test/auth/invitation?token=abc",
   expiresAt: new Date("2026-10-07T10:00:00Z"),
@@ -11,7 +11,7 @@ const base = {
 };
 
 describe("invitationEmail", () => {
-  it("names the Organization and carries the link in both bodies", () => {
+  it("names the Association and carries the link in both bodies", () => {
     const email = invitationEmail(base);
     expect(email.subject).toBe("You're invited to join Gauteng North");
     expect(email.html).toContain(base.link);
@@ -31,7 +31,7 @@ describe("invitationEmail", () => {
   it("escapes markup in names", () => {
     const email = invitationEmail({
       ...base,
-      organizationName: "<script>x</script> & Co",
+      associationName: "<script>x</script> & Co",
     });
     expect(email.html).not.toContain("<script>");
     expect(email.html).toContain("&lt;script&gt;x&lt;/script&gt; &amp; Co");

@@ -29,11 +29,11 @@ export async function createLeague(
   const name = String(formData.get("name") ?? "").trim();
   const leagueDate = String(formData.get("leagueDate") ?? "").trim();
   const season = Number(formData.get("season"));
-  const organizationId = Number(formData.get("organizationId"));
+  const associationId = Number(formData.get("associationId"));
   const poolLength = Number(formData.get("poolLength"));
 
-  if (!Number.isInteger(organizationId) || organizationId <= 0) {
-    return { error: "Choose an organization." };
+  if (!Number.isInteger(associationId) || associationId <= 0) {
+    return { error: "Choose an association." };
   }
   if (!name || !leagueDate || !Number.isInteger(season)) {
     return { error: "Name, date, and season are all required." };
@@ -43,30 +43,30 @@ export async function createLeague(
   }
 
   const supabase = await createClient();
-  const { data: organization, error: organizationError } = await supabase
-    .from("organization")
+  const { data: association, error: associationError } = await supabase
+    .from("association")
     .select("name")
-    .eq("id", organizationId)
+    .eq("id", associationId)
     .maybeSingle();
-  if (organizationError) return { error: organizationError.message };
-  if (!organization) return { error: "Choose an organization." };
+  if (associationError) return { error: associationError.message };
+  if (!association) return { error: "Choose an association." };
 
-  // New Leagues are Public, with the Organization and League names as their
+  // New Leagues are Public, with the Association and League names as their
   // slug. If another League has it, the unique constraint refuses the
   // insert and the next attempt adds a counter.
   let data: { id: number } | null = null;
   let slug = "";
   let lastError: string | undefined;
   for (let attempt = 1; attempt <= 25 && !data; attempt++) {
-    slug = defaultSlug(organization.name, name, attempt);
+    slug = defaultSlug(association.name, name, attempt);
     const result = await supabase
       .from("league")
-      // RLS only lets an Admin of the organization insert this.
+      // RLS only lets an Admin of the association insert this.
       .insert({
         name,
         league_date: leagueDate,
         season,
-        organization_id: organizationId,
+        association_id: associationId,
         visibility: "public",
         results_slug: slug,
         pool_length_m: poolLength,
@@ -87,28 +87,28 @@ export async function createLeague(
 
   // A guess at this slug may have been cached as not-found.
   updateTag(resultsTag(slug));
-  revalidatePath(`/organizations/${organizationId}`);
-  redirect(leagueAddress({ organizationId, leagueId: data.id }, "start-list"));
+  revalidatePath(`/associations/${associationId}`);
+  redirect(leagueAddress({ associationId, leagueId: data.id }, "start-list"));
 }
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 /**
- * Athletes belong to the league's organization (ADR 0002), so athlete
+ * Athletes belong to the league's association (ADR 0002), so athlete
  * writes and lookups need it. Null when the league isn't visible to the
  * user.
  */
-async function leagueOrganizationId(
+async function leagueAssociationId(
   supabase: ServerClient,
   leagueId: number,
 ): Promise<number | null> {
   const { data, error } = await supabase
     .from("league")
-    .select("organization_id")
+    .select("association_id")
     .eq("id", leagueId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return data?.organization_id ?? null;
+  return data?.association_id ?? null;
 }
 
 export interface SaveStartListState {
@@ -133,13 +133,13 @@ export async function saveStartList(
   }
 
   const supabase = await createClient();
-  const organizationId = await leagueOrganizationId(supabase, leagueId);
-  if (organizationId === null) {
+  const associationId = await leagueAssociationId(supabase, leagueId);
+  if (associationId === null) {
     return { fatalError: "League not found." };
   }
 
   const athletes = parsed.map((p) => ({
-    organization_id: organizationId,
+    association_id: associationId,
     athlete_no: p.row.athleteNo,
     full_name: p.row.fullName,
     gender: p.gender,
@@ -189,14 +189,14 @@ export async function lookUpAthleteAge(
   const { data, error } = await supabase
     .from("athlete")
     .select("full_name, birth_year")
-    .eq("organization_id", league.organizationId)
+    .eq("association_id", league.associationId)
     .eq("athlete_no", athleteNo)
     .maybeSingle();
   if (error)
     return { error: `Failed to check athlete number: ${error.message}` };
   if (!data) {
     return {
-      error: `Athlete ${athleteNo} is not an athlete of this organization`,
+      error: `Athlete ${athleteNo} is not an athlete of this association`,
     };
   }
   const thisYear = Number(leagueToday().slice(0, 4));
@@ -233,7 +233,7 @@ export async function correctAthleteAge(
 
   const supabase = await createClient();
   const { data: leagueIds, error } = await supabase.rpc("correct_athlete_age", {
-    org_id: league.organizationId,
+    target_association_id: league.associationId,
     target_athlete_no: athleteNo,
     age,
   });
@@ -241,7 +241,7 @@ export async function correctAthleteAge(
     return {
       error:
         error.code === "42501"
-          ? "Only an Official of the organization can correct an age."
+          ? "Only an Official of the association can correct an age."
           : error.message,
     };
   }
@@ -256,13 +256,13 @@ export type LateEntryLookup =
 
 /**
  * What adding this Athlete number as a Late entry means, read fresh from the
- * database: the athlete, their latest age group in the Organization, whether
+ * database: the athlete, their latest age group in the Association, whether
  * they already have a birth year, and whether they are already on this
  * League's Start list.
  */
 async function loadLateEntryDecision(
   supabase: ServerClient,
-  organizationId: number,
+  associationId: number,
   leagueId: number,
   athleteNo: number,
 ): Promise<LateEntryLookup> {
@@ -274,10 +274,10 @@ async function loadLateEntryDecision(
     supabase
       .from("athlete")
       .select("athlete_no, full_name, gender, birth_year")
-      .eq("organization_id", organizationId)
+      .eq("association_id", associationId)
       .eq("athlete_no", athleteNo),
     supabase.rpc("latest_age_groups", {
-      org_id: organizationId,
+      target_association_id: associationId,
       athlete_nos: [athleteNo],
     }),
     supabase
@@ -324,11 +324,11 @@ export async function lookUpLateEntry(
     return { error: "Athlete number must be a positive whole number." };
   }
   const supabase = await createClient();
-  const organizationId = await leagueOrganizationId(supabase, league.leagueId);
-  if (organizationId === null) return { error: "League not found." };
+  const associationId = await leagueAssociationId(supabase, league.leagueId);
+  if (associationId === null) return { error: "League not found." };
   return loadLateEntryDecision(
     supabase,
-    organizationId,
+    associationId,
     league.leagueId,
     athleteNo,
   );
@@ -348,7 +348,7 @@ function optionalPositiveInt(value: FormDataEntryValue | null): number | null {
 }
 
 /**
- * Adds a Late entry: an athlete of the Organization added to this League's
+ * Adds a Late entry: an athlete of the Association added to this League's
  * Start list after the import, whether new or one who has raced for it
  * before. A known athlete keeps their stored name and gender. The swim slot
  * may stay empty. The entry is inserted, never upserted, so an athlete
@@ -389,14 +389,14 @@ export async function addLateEntry(
   }
 
   const supabase = await createClient();
-  const organizationId = await leagueOrganizationId(supabase, leagueId);
-  if (organizationId === null) {
+  const associationId = await leagueAssociationId(supabase, leagueId);
+  if (associationId === null) {
     return { error: "League not found." };
   }
 
   const lookup = await loadLateEntryDecision(
     supabase,
-    organizationId,
+    associationId,
     leagueId,
     athleteNo,
   );
@@ -417,7 +417,7 @@ export async function addLateEntry(
       return { error: "Athlete name is required." };
     }
     const { error: athleteError } = await supabase.from("athlete").insert({
-      organization_id: organizationId,
+      association_id: associationId,
       athlete_no: athleteNo,
       full_name: fullName,
       gender: ageGroup.gender,
@@ -475,7 +475,7 @@ export async function addLateEntry(
 
 /**
  * Each athlete's age group from their latest entry in the League's
- * Organization, by Athlete number, so Reconcile can suggest one for the Late
+ * Association, by Athlete number, so Reconcile can suggest one for the Late
  * entries its save creates.
  */
 export async function loadLatestAgeGroups(
@@ -483,10 +483,10 @@ export async function loadLatestAgeGroups(
   athleteNos: number[],
 ): Promise<{ ageGroups: Record<number, string> } | { error: string }> {
   const supabase = await createClient();
-  const organizationId = await leagueOrganizationId(supabase, league.leagueId);
-  if (organizationId === null) return { error: "League not found." };
+  const associationId = await leagueAssociationId(supabase, league.leagueId);
+  if (associationId === null) return { error: "League not found." };
   const { data, error } = await supabase.rpc("latest_age_groups", {
-    org_id: organizationId,
+    target_association_id: associationId,
     athlete_nos: athleteNos,
   });
   if (error) return { error: `Failed to read age groups: ${error.message}` };
@@ -504,7 +504,7 @@ export interface ConfirmedLateEntry {
 
 /**
  * Adds the Late entries an Official confirmed while saving a heat in
- * Reconcile: athletes of the Organization who ran in this heat but aren't on
+ * Reconcile: athletes of the Association who ran in this heat but aren't on
  * the Start list. They get no swim slot. One already entered in this heat
  * (an earlier save that failed later on) is left as it is; one entered in
  * another heat is refused rather than moved.
@@ -521,8 +521,8 @@ export async function addReconcileLateEntries(
   if (confirmed.length === 0) return {};
 
   const supabase = await createClient();
-  const organizationId = await leagueOrganizationId(supabase, leagueId);
-  if (organizationId === null) return { error: "League not found." };
+  const associationId = await leagueAssociationId(supabase, leagueId);
+  if (associationId === null) return { error: "League not found." };
 
   const athleteNos = confirmed.map((c) => c.athleteNo);
   const [
@@ -532,7 +532,7 @@ export async function addReconcileLateEntries(
     supabase
       .from("athlete")
       .select("athlete_no, full_name, gender")
-      .eq("organization_id", organizationId)
+      .eq("association_id", associationId)
       .in("athlete_no", athleteNos),
     supabase
       .from("entry")
@@ -543,7 +543,7 @@ export async function addReconcileLateEntries(
   const error = athleteError ?? placeError;
   if (error) return { error: `Failed to check athletes: ${error.message}` };
 
-  const organizationAthletes = (athletes ?? []).map((a) => ({
+  const associationAthletes = (athletes ?? []).map((a) => ({
     athleteNo: a.athlete_no,
     fullName: a.full_name,
     gender: a.gender,
@@ -556,17 +556,13 @@ export async function addReconcileLateEntries(
 
   const entries = [];
   for (const { athleteNo, ageGroupLabel } of confirmed) {
-    const decision = decideLateEntry(
-      athleteNo,
-      organizationAthletes,
-      startList,
-    );
+    const decision = decideLateEntry(athleteNo, associationAthletes, startList);
     if (decision.kind === "already-on-start-list") {
       if (decision.runHeat === runHeat) continue;
       return { error: alreadyOnStartListMessage(athleteNo, decision.runHeat) };
     }
     if (decision.kind === "new-athlete") {
-      return { error: `#${athleteNo} is not an athlete of the Organization.` };
+      return { error: `#${athleteNo} is not an athlete of the Association.` };
     }
     const ageGroup = parseAgeGroup(ageGroupLabel);
     if (!ageGroup) return { error: `Choose an age group for #${athleteNo}.` };
@@ -602,7 +598,7 @@ export async function addReconcileLateEntries(
 }
 
 /**
- * Adds an athlete of the Organization who isn't on the Start list as a Late
+ * Adds an athlete of the Association who isn't on the Start list as a Late
  * entry in the heat being called, and checks them in there, for a Caller in
  * the Call room. public.check_in_late_entry does both and is the only entry
  * write a Caller may make.

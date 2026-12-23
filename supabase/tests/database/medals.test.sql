@@ -1,7 +1,7 @@
 -- The Medals screen (#76): league_medals and medal_presentation.
 --
--- Organization 961 runs Private League 961 with heat 1 (Closed) and heat 2
--- (open). It has an Admin, and its team has an Official and a Placer. Organization 962 has one
+-- Association 961 runs Private League 961 with heat 1 (Closed) and heat 2
+-- (open). It has an Admin, and its team has an Official and a Placer. Association 962 has one
 -- Admin.
 
 begin;
@@ -17,17 +17,17 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@medals.test'),
   ('00000000-0000-0000-0000-00000000000b', 'other-admin@medals.test');
 
-insert into organization (id, name) overriding system value values
-  (961, 'Medals Org'),
-  (962, 'Other Org');
+insert into association (id, name) overriding system value values
+  (961, 'Medals Association'),
+  (962, 'Other Association');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (961, '00000000-0000-0000-0000-0000000000f1', false),
   (961, '00000000-0000-0000-0000-0000000000d1', false),
   (961, '00000000-0000-0000-0000-00000000000a', true),
   (962, '00000000-0000-0000-0000-00000000000b', true);
 
-insert into league (id, name, league_date, season, organization_id, visibility, results_slug)
+insert into league (id, name, league_date, season, association_id, visibility, results_slug)
 overriding system value values
   (961, 'Medals League', '2027-01-10', 2027, 961, 'private', null);
 
@@ -35,13 +35,13 @@ insert into league_team_member (league_id, user_id, role) values
   (961, '00000000-0000-0000-0000-0000000000f1', 'official'),
   (961, '00000000-0000-0000-0000-0000000000d1', 'placer');
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (961, 1, 'Both Times', 'M'),
   (961, 2, 'Open Heat', 'M'),
   (961, 3, 'No Show', 'M');
 
 -- The 2027 table has M40 at 5 and SEN at 3 points a year, and U13 at 0.
-insert into athlete (organization_id, athlete_no, full_name, gender, birth_year) values
+insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
   (961, 4, 'Master Example', 'M', 1981),
   (961, 5, 'Master No Age', 'M', null),
   (961, 6, 'Senior No Age', 'M', null),
@@ -181,7 +181,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000b", 
 select throws_ok(
   $$ select public.league_medals(961) $$,
   '42501', null,
-  'an Admin of another Organization cannot read the medal data'
+  'an Admin of another Association cannot read the medal data'
 );
 
 set local role anon;

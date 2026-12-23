@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   decideLateEntry,
   parseLateEntryAge,
-  type OrganizationAthlete,
+  type AssociationAthlete,
 } from "./late-entry";
 
-const athletes: OrganizationAthlete[] = [
+const athletes: AssociationAthlete[] = [
   {
     athleteNo: 90104,
     fullName: "Raced Last Week",
@@ -28,7 +28,7 @@ const athletes: OrganizationAthlete[] = [
 ];
 
 describe("decideLateEntry", () => {
-  it("is a new athlete when the Organization has no such Athlete number", () => {
+  it("is a new athlete when the Association has no such Athlete number", () => {
     expect(decideLateEntry(90001, athletes, [])).toEqual({
       kind: "new-athlete",
     });
@@ -49,7 +49,7 @@ describe("decideLateEntry", () => {
     });
   });
 
-  it("suggests no age group for an athlete of the Organization who was never entered", () => {
+  it("suggests no age group for an athlete of the Association who was never entered", () => {
     expect(decideLateEntry(1234, athletes, [])).toEqual({
       kind: "existing-athlete",
       fullName: "Never Entered",
@@ -58,7 +58,7 @@ describe("decideLateEntry", () => {
     });
   });
 
-  it("is already on the Start list, with the heat, whether or not the Organization knows the athlete", () => {
+  it("is already on the Start list, with the heat, whether or not the Association knows the athlete", () => {
     const startList = [
       { athleteNo: 90104, runHeat: 3 },
       { athleteNo: 42, runHeat: 1 },

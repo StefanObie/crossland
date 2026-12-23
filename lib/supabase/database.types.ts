@@ -1,10 +1,4 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   graphql_public: {
@@ -16,12 +10,7 @@ export type Database = {
     };
     Functions: {
       graphql: {
-        Args: {
-          extensions?: Json;
-          operationName?: string;
-          query?: string;
-          variables?: Json;
-        };
+        Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
         Returns: Json;
       };
     };
@@ -34,35 +23,78 @@ export type Database = {
   };
   public: {
     Tables: {
+      association: {
+        Row: {
+          id: number;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: never;
+          name: string;
+        };
+        Update: {
+          id?: never;
+          name?: string;
+        };
+        Relationships: [];
+      };
+      association_member: {
+        Row: {
+          association_id: number;
+          is_admin: boolean;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          association_id: number;
+          is_admin?: boolean;
+          user_id: string;
+        };
+        Update: {
+          association_id?: number;
+          is_admin?: boolean;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "association_member_association_id_fkey";
+            columns: ["association_id"];
+            isOneToOne: false;
+            referencedRelation: "association";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       athlete: {
         Row: {
+          association_id: number;
           athlete_no: number;
           birth_year: number | null;
           full_name: string;
           gender: Database["public"]["Enums"]["gender"];
-          organization_id: number;
         };
         ComputedFields: never;
         Insert: {
+          association_id: number;
           athlete_no: number;
           birth_year?: number | null;
           full_name: string;
           gender: Database["public"]["Enums"]["gender"];
-          organization_id: number;
         };
         Update: {
+          association_id?: number;
           athlete_no?: number;
           birth_year?: number | null;
           full_name?: string;
           gender?: Database["public"]["Enums"]["gender"];
-          organization_id?: number;
         };
         Relationships: [
           {
-            foreignKeyName: "athlete_organization_id_fkey";
-            columns: ["organization_id"];
+            foreignKeyName: "athlete_association_id_fkey";
+            columns: ["association_id"];
             isOneToOne: false;
-            referencedRelation: "organization";
+            referencedRelation: "association";
             referencedColumns: ["id"];
           },
         ];
@@ -72,12 +104,12 @@ export type Database = {
           action: string;
           actor: string;
           after: Json | null;
+          association_id: number | null;
           at: string;
           before: Json | null;
           entity: string;
           id: string;
           league_id: number | null;
-          organization_id: number | null;
           reason: string | null;
         };
         ComputedFields: never;
@@ -85,39 +117,39 @@ export type Database = {
           action: string;
           actor: string;
           after?: Json | null;
+          association_id?: number | null;
           at?: string;
           before?: Json | null;
           entity: string;
           id?: string;
           league_id?: number | null;
-          organization_id?: number | null;
           reason?: string | null;
         };
         Update: {
           action?: string;
           actor?: string;
           after?: Json | null;
+          association_id?: number | null;
           at?: string;
           before?: Json | null;
           entity?: string;
           id?: string;
           league_id?: number | null;
-          organization_id?: number | null;
           reason?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "audit_log_association_id_fkey";
+            columns: ["association_id"];
+            isOneToOne: false;
+            referencedRelation: "association";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "audit_log_league_id_fkey";
             columns: ["league_id"];
             isOneToOne: false;
             referencedRelation: "league";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "audit_log_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organization";
             referencedColumns: ["id"];
           },
         ];
@@ -157,37 +189,37 @@ export type Database = {
       };
       default_team_member: {
         Row: {
-          organization_id: number;
+          association_id: number;
           role: Database["public"]["Enums"]["league_role"];
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
-          organization_id: number;
+          association_id: number;
           role: Database["public"]["Enums"]["league_role"];
           user_id: string;
         };
         Update: {
-          organization_id?: number;
+          association_id?: number;
           role?: Database["public"]["Enums"]["league_role"];
           user_id?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "default_team_member_organization_id_user_id_fkey";
-            columns: ["organization_id", "user_id"];
+            foreignKeyName: "default_team_member_association_id_user_id_fkey";
+            columns: ["association_id", "user_id"];
             isOneToOne: false;
-            referencedRelation: "organization_member";
-            referencedColumns: ["organization_id", "user_id"];
+            referencedRelation: "association_member";
+            referencedColumns: ["association_id", "user_id"];
           },
         ];
       };
       entry: {
         Row: {
           age_group_code: string;
+          association_id: number;
           athlete_no: number;
           league_id: number;
-          organization_id: number;
           run_heat: number;
           swim_heat: number | null;
           swim_lane: number | null;
@@ -195,23 +227,30 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           age_group_code: string;
+          association_id?: number;
           athlete_no: number;
           league_id: number;
-          organization_id?: number;
           run_heat: number;
           swim_heat?: number | null;
           swim_lane?: number | null;
         };
         Update: {
           age_group_code?: string;
+          association_id?: number;
           athlete_no?: number;
           league_id?: number;
-          organization_id?: number;
           run_heat?: number;
           swim_heat?: number | null;
           swim_lane?: number | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "entry_association_id_athlete_no_fkey";
+            columns: ["association_id", "athlete_no"];
+            isOneToOne: false;
+            referencedRelation: "athlete";
+            referencedColumns: ["association_id", "athlete_no"];
+          },
           {
             foreignKeyName: "entry_league_id_fkey";
             columns: ["league_id"];
@@ -219,18 +258,12 @@ export type Database = {
             referencedRelation: "league";
             referencedColumns: ["id"];
           },
-          {
-            foreignKeyName: "entry_organization_id_athlete_no_fkey";
-            columns: ["organization_id", "athlete_no"];
-            isOneToOne: false;
-            referencedRelation: "athlete";
-            referencedColumns: ["organization_id", "athlete_no"];
-          },
         ];
       };
       invitation: {
         Row: {
           accepted_at: string | null;
+          association_id: number;
           cancelled_at: string | null;
           created_at: string;
           email: string;
@@ -239,13 +272,13 @@ export type Database = {
           invited_by: string;
           invited_by_email: string;
           league_id: number | null;
-          organization_id: number;
           role: Database["public"]["Enums"]["league_role"] | null;
           secret_hash: string;
         };
         ComputedFields: never;
         Insert: {
           accepted_at?: string | null;
+          association_id: number;
           cancelled_at?: string | null;
           created_at?: string;
           email: string;
@@ -254,12 +287,12 @@ export type Database = {
           invited_by: string;
           invited_by_email: string;
           league_id?: number | null;
-          organization_id: number;
           role?: Database["public"]["Enums"]["league_role"] | null;
           secret_hash: string;
         };
         Update: {
           accepted_at?: string | null;
+          association_id?: number;
           cancelled_at?: string | null;
           created_at?: string;
           email?: string;
@@ -268,26 +301,25 @@ export type Database = {
           invited_by?: string;
           invited_by_email?: string;
           league_id?: number | null;
-          organization_id?: number;
           role?: Database["public"]["Enums"]["league_role"] | null;
           secret_hash?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "invitation_organization_id_fkey";
-            columns: ["organization_id"];
+            foreignKeyName: "invitation_association_id_fkey";
+            columns: ["association_id"];
             isOneToOne: false;
-            referencedRelation: "organization";
+            referencedRelation: "association";
             referencedColumns: ["id"];
           },
         ];
       };
       league: {
         Row: {
+          association_id: number;
           id: number;
           league_date: string;
           name: string;
-          organization_id: number;
           pool_length_m: number;
           results_slug: string | null;
           season: number;
@@ -295,20 +327,20 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          association_id: number;
           id?: never;
           league_date: string;
           name: string;
-          organization_id: number;
           pool_length_m?: number;
           results_slug?: string | null;
           season: number;
           visibility?: Database["public"]["Enums"]["league_visibility"];
         };
         Update: {
+          association_id?: number;
           id?: never;
           league_date?: string;
           name?: string;
-          organization_id?: number;
           pool_length_m?: number;
           results_slug?: string | null;
           season?: number;
@@ -316,10 +348,10 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "league_organization_id_fkey";
-            columns: ["organization_id"];
+            foreignKeyName: "league_association_id_fkey";
+            columns: ["association_id"];
             isOneToOne: false;
-            referencedRelation: "organization";
+            referencedRelation: "association";
             referencedColumns: ["id"];
           },
         ];
@@ -386,29 +418,29 @@ export type Database = {
       };
       league_team_member: {
         Row: {
+          association_id: number;
           ended_at: string | null;
           id: number;
           league_id: number;
-          organization_id: number;
           role: Database["public"]["Enums"]["league_role"];
           started_at: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
+          association_id?: number;
           ended_at?: string | null;
           id?: never;
           league_id: number;
-          organization_id?: number;
           role: Database["public"]["Enums"]["league_role"];
           started_at?: string;
           user_id: string;
         };
         Update: {
+          association_id?: number;
           ended_at?: string | null;
           id?: never;
           league_id?: number;
-          organization_id?: number;
           role?: Database["public"]["Enums"]["league_role"];
           started_at?: string;
           user_id?: string;
@@ -504,49 +536,6 @@ export type Database = {
           },
         ];
       };
-      organization: {
-        Row: {
-          id: number;
-          name: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          id?: never;
-          name: string;
-        };
-        Update: {
-          id?: never;
-          name?: string;
-        };
-        Relationships: [];
-      };
-      organization_member: {
-        Row: {
-          is_admin: boolean;
-          organization_id: number;
-          user_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          is_admin?: boolean;
-          organization_id: number;
-          user_id: string;
-        };
-        Update: {
-          is_admin?: boolean;
-          organization_id?: number;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "organization_member_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organization";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       points_table: {
         Row: {
           age_from: number;
@@ -607,12 +596,12 @@ export type Database = {
       };
       position_capture: {
         Row: {
+          association_id: number;
           athlete_no: number | null;
           author_id: string | null;
           device_id: string;
           id: string;
           league_id: number;
-          organization_id: number;
           position: number;
           run_heat: number;
           scanned_at: string;
@@ -621,12 +610,12 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          association_id?: number;
           athlete_no?: number | null;
           author_id?: string | null;
           device_id: string;
           id: string;
           league_id: number;
-          organization_id?: number;
           position: number;
           run_heat: number;
           scanned_at: string;
@@ -634,12 +623,12 @@ export type Database = {
           voided?: boolean;
         };
         Update: {
+          association_id?: number;
           athlete_no?: number | null;
           author_id?: string | null;
           device_id?: string;
           id?: string;
           league_id?: number;
-          organization_id?: number;
           position?: number;
           run_heat?: number;
           scanned_at?: string;
@@ -648,18 +637,18 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "position_capture_association_id_athlete_no_fkey";
+            columns: ["association_id", "athlete_no"];
+            isOneToOne: false;
+            referencedRelation: "athlete";
+            referencedColumns: ["association_id", "athlete_no"];
+          },
+          {
             foreignKeyName: "position_capture_league_id_fkey";
             columns: ["league_id"];
             isOneToOne: false;
             referencedRelation: "league";
             referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "position_capture_organization_id_athlete_no_fkey";
-            columns: ["organization_id", "athlete_no"];
-            isOneToOne: false;
-            referencedRelation: "athlete";
-            referencedColumns: ["organization_id", "athlete_no"];
           },
         ];
       };
@@ -721,9 +710,9 @@ export type Database = {
       };
       run_result: {
         Row: {
+          association_id: number;
           athlete_no: number;
           league_id: number;
-          organization_id: number;
           overridden_by: string | null;
           override_reason: string | null;
           run_heat: number;
@@ -734,9 +723,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          association_id?: number;
           athlete_no: number;
           league_id: number;
-          organization_id?: number;
           overridden_by?: string | null;
           override_reason?: string | null;
           run_heat: number;
@@ -746,9 +735,9 @@ export type Database = {
           status?: string;
         };
         Update: {
+          association_id?: number;
           athlete_no?: number;
           league_id?: number;
-          organization_id?: number;
           overridden_by?: string | null;
           override_reason?: string | null;
           run_heat?: number;
@@ -759,18 +748,18 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "run_result_association_id_athlete_no_fkey";
+            columns: ["association_id", "athlete_no"];
+            isOneToOne: false;
+            referencedRelation: "athlete";
+            referencedColumns: ["association_id", "athlete_no"];
+          },
+          {
             foreignKeyName: "run_result_league_id_fkey";
             columns: ["league_id"];
             isOneToOne: false;
             referencedRelation: "league";
             referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "run_result_organization_id_athlete_no_fkey";
-            columns: ["organization_id", "athlete_no"];
-            isOneToOne: false;
-            referencedRelation: "athlete";
-            referencedColumns: ["organization_id", "athlete_no"];
           },
         ];
       };
@@ -809,30 +798,31 @@ export type Database = {
       };
       swim_folder: {
         Row: {
+          association_id: number;
           drive_folder_id: string;
-          organization_id: number;
         };
         ComputedFields: never;
         Insert: {
+          association_id: number;
           drive_folder_id: string;
-          organization_id: number;
         };
         Update: {
+          association_id?: number;
           drive_folder_id?: string;
-          organization_id?: number;
         };
         Relationships: [
           {
-            foreignKeyName: "swim_folder_organization_id_fkey";
-            columns: ["organization_id"];
+            foreignKeyName: "swim_folder_association_id_fkey";
+            columns: ["association_id"];
             isOneToOne: true;
-            referencedRelation: "organization";
+            referencedRelation: "association";
             referencedColumns: ["id"];
           },
         ];
       };
       swim_result: {
         Row: {
+          association_id: number;
           athlete_no: number;
           distance_m: number | null;
           event_no: number;
@@ -840,7 +830,6 @@ export type Database = {
           lane: number;
           league_id: number;
           needs_review: boolean;
-          organization_id: number;
           overridden_by: string | null;
           override_reason: string | null;
           place: number | null;
@@ -852,6 +841,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          association_id?: number;
           athlete_no: number;
           distance_m?: number | null;
           event_no: number;
@@ -859,7 +849,6 @@ export type Database = {
           lane: number;
           league_id: number;
           needs_review?: boolean;
-          organization_id?: number;
           overridden_by?: string | null;
           override_reason?: string | null;
           place?: number | null;
@@ -870,6 +859,7 @@ export type Database = {
           swim_time_cs?: never;
         };
         Update: {
+          association_id?: number;
           athlete_no?: number;
           distance_m?: number | null;
           event_no?: number;
@@ -877,7 +867,6 @@ export type Database = {
           lane?: number;
           league_id?: number;
           needs_review?: boolean;
-          organization_id?: number;
           overridden_by?: string | null;
           override_reason?: string | null;
           place?: number | null;
@@ -889,18 +878,18 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "swim_result_association_id_athlete_no_fkey";
+            columns: ["association_id", "athlete_no"];
+            isOneToOne: false;
+            referencedRelation: "athlete";
+            referencedColumns: ["association_id", "athlete_no"];
+          },
+          {
             foreignKeyName: "swim_result_league_id_fkey";
             columns: ["league_id"];
             isOneToOne: false;
             referencedRelation: "league";
             referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "swim_result_organization_id_athlete_no_fkey";
-            columns: ["organization_id", "athlete_no"];
-            isOneToOne: false;
-            referencedRelation: "athlete";
-            referencedColumns: ["organization_id", "athlete_no"];
           },
         ];
       };
@@ -963,39 +952,40 @@ export type Database = {
       accept_invitation: {
         Args: { accepting_user: string; secret_hash_in: string };
         Returns: {
+          landing_association_id: number;
           landing_league_id: number;
-          landing_organization_id: number;
           landing_role: Database["public"]["Enums"]["league_role"];
         }[];
       };
-      cancel_invitation: {
-        Args: { invitation_id: string };
-        Returns: undefined;
+      association_members: {
+        Args: { target_association_id: number };
+        Returns: {
+          email: string;
+          is_admin: boolean;
+          user_id: string;
+        }[];
       };
+      cancel_invitation: { Args: { invitation_id: string }; Returns: undefined };
       check_in_late_entry: {
-        Args: {
-          target_athlete_no: number;
-          target_league_id: number;
-          target_run_heat: number;
-        };
+        Args: { target_athlete_no: number; target_league_id: number; target_run_heat: number };
         Returns: undefined;
       };
       correct_athlete_age: {
-        Args: { age: number; org_id: number; target_athlete_no: number };
+        Args: { age: number; target_association_id: number; target_athlete_no: number };
         Returns: number[];
       };
-      create_organization: { Args: { org_name: string }; Returns: number };
+      create_association: { Args: { association_name: string }; Returns: number };
       featured_league: {
         Args: Record<PropertyKey, never>;
         Returns: {
+          association_name: string;
           league_date: string;
           name: string;
-          organization_name: string;
           results_slug: string;
         }[];
       };
       latest_age_groups: {
-        Args: { athlete_nos: number[]; org_id: number };
+        Args: { athlete_nos: number[]; target_association_id: number };
         Returns: {
           age_group_code: string;
           athlete_no: number;
@@ -1006,32 +996,20 @@ export type Database = {
       my_pending_invitations: {
         Args: Record<PropertyKey, never>;
         Returns: {
+          association_name: string;
           expires_at: string;
-          organization_name: string;
-        }[];
-      };
-      organization_members: {
-        Args: { org_id: number };
-        Returns: {
-          email: string;
-          is_admin: boolean;
-          user_id: string;
         }[];
       };
       remove_member: {
-        Args: { member_user_id: string; org_id: number };
+        Args: { member_user_id: string; target_association_id: number };
         Returns: undefined;
       };
       save_athlete_ages: {
-        Args: { ages: Json; org_id: number; year_taken: number };
+        Args: { ages: Json; target_association_id: number; year_taken: number };
         Returns: number;
       };
       save_reconciliation: {
-        Args: {
-          reconciliation: Json;
-          target_league_id: number;
-          target_run_heat: number;
-        };
+        Args: { reconciliation: Json; target_league_id: number; target_run_heat: number };
         Returns: string;
       };
       send_invitation: {
@@ -1041,26 +1019,19 @@ export type Database = {
           invitee_role: Database["public"]["Enums"]["league_role"];
           inviter_id: string;
           new_secret_hash: string;
-          org_id: number;
+          target_association_id: number;
         };
         Returns: string;
       };
       set_late_entry_age: {
-        Args: {
-          age: number;
-          target_athlete_no: number;
-          target_league_id: number;
-        };
+        Args: { age: number; target_athlete_no: number; target_league_id: number };
         Returns: number[];
       };
       set_member_admin: {
-        Args: { make_admin: boolean; member_user_id: string; org_id: number };
+        Args: { make_admin: boolean; member_user_id: string; target_association_id: number };
         Returns: undefined;
       };
-      set_pool_length: {
-        Args: { length_m: number; target_league_id: number };
-        Returns: undefined;
-      };
+      set_pool_length: { Args: { length_m: number; target_league_id: number }; Returns: undefined };
     };
     Enums: {
       gender: "M" | "F";
@@ -1075,10 +1046,7 @@ export type Database = {
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<
-  keyof Database,
-  "public"
->];
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
@@ -1090,19 +1058,15 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R;
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
         Row: infer R;
       }
       ? R
@@ -1111,15 +1075,14 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
     }
@@ -1135,15 +1098,14 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
     }
@@ -1159,15 +1121,14 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
@@ -1182,9 +1143,7 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
