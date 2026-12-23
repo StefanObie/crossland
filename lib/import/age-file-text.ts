@@ -20,9 +20,10 @@ export async function readAgeFileText(file: File): Promise<string> {
     import.meta.url,
   ).toString();
 
-  const pdf = await getDocument({
+  const loading = getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
-  }).promise;
+  });
+  const pdf = await loading.promise;
   const lines: string[] = [];
   for (let number = 1; number <= pdf.numPages; number++) {
     const page = await pdf.getPage(number);
@@ -40,6 +41,6 @@ export async function readAgeFileText(file: File): Promise<string> {
       lines.push(cells.map((cell) => cell.text).join("\t"));
     }
   }
-  await pdf.destroy();
+  await loading.destroy();
   return lines.join("\n");
 }
