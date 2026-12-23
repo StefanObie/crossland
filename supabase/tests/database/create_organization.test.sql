@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(13);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -69,9 +69,10 @@ select throws_ok(
   '42501', null, 'Organizations are only created through create_organization'
 );
 
--- Promoting their own membership elsewhere matches nothing.
-update organization_member set is_admin = true, organization_id = 901
-  where user_id = '00000000-0000-0000-0000-00000000000c';
+select throws_ok(
+  $$ update organization_member set is_admin = true, organization_id = 901 where user_id = '00000000-0000-0000-0000-00000000000c' $$,
+  '42501', null, 'a user can''t move their own membership to another Organization'
+);
 
 ---------------------------------------------------------------------------
 -- An existing Admin can still create another Organization.

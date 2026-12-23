@@ -258,6 +258,7 @@ select results_eq(
   $$ values (901, 'official', null::integer) $$,
   'accepting returns where the invitee lands'
 );
+reset role;
 select results_eq(
   $$ select organization_id, is_admin from organization_member where user_id = '00000000-0000-0000-0000-0000000e00c1' $$,
   $$ values (901, false) $$,
@@ -268,6 +269,7 @@ select results_eq(
   $$ values ('official') $$,
   'a Default team Role is added'
 );
+set local role service_role;
 select throws_ok(
   $$ select public.accept_invitation('hash-2', '00000000-0000-0000-0000-0000000e00c1') $$,
   'P0002', 'This invitation can no longer be used',
@@ -279,6 +281,7 @@ select lives_ok(
   $$ select public.accept_invitation('hash-b', '00000000-0000-0000-0000-0000000e00c1') $$,
   'the same user accepts an Invitation from another Organization'
 );
+reset role;
 select results_eq(
   $$ select organization_id from organization_member where user_id = '00000000-0000-0000-0000-0000000e00c1' order by 1 $$,
   $$ values (901), (902) $$,
@@ -298,21 +301,25 @@ select results_eq(
   $$ values (901, 'caller', 9901) $$,
   'a League Role lands on that League'
 );
+reset role;
 select results_eq(
   $$ select league_id, role::text from league_team_member where user_id = '00000000-0000-0000-0000-0000000e00c2' and ended_at is null $$,
   $$ values (9901, 'caller') $$,
   'the League team entry is added'
 );
+set local role service_role;
 select results_eq(
   $$ select landing_organization_id, landing_role::text, landing_league_id from public.accept_invitation('hash-gone', '00000000-0000-0000-0000-0000000e00c3') $$,
   $$ values (901, 'placer', null::integer) $$,
   'a League that has since gone is skipped and the invitee lands on the Organization'
 );
+reset role;
 select is(
   (select count(*)::int from organization_member where user_id = '00000000-0000-0000-0000-0000000e00c3' and organization_id = 901),
   1,
   'the invitee is still made a Member'
 );
+set local role service_role;
 select throws_ok(
   $$ select public.accept_invitation('hash-late', '00000000-0000-0000-0000-0000000e00c4') $$,
   'P0002', 'This invitation can no longer be used',
