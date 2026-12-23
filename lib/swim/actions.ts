@@ -229,9 +229,9 @@ async function currentActor(supabase: Supabase): Promise<string> {
  */
 function invalidRows(rows: SwimResultInput[]): string | null {
   for (const row of rows) {
-    const badTime = row.swimTime === null ? null : timeError(row.swimTime);
-    if (badTime) {
-      return `Athlete ${row.athleteNo}: ${badTime} (got "${row.swimTime}").`;
+    const error = timeError(row.swimTime);
+    if (error) {
+      return `Athlete ${row.athleteNo}: ${error} (got "${row.swimTime}").`;
     }
     if (!VALID_STATUS.has(row.status)) {
       return `Athlete ${row.athleteNo}: unknown status "${row.status}".`;

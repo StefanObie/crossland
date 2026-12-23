@@ -357,12 +357,7 @@ export function SwimImport({
     [rows.length, keptRows, roster],
   );
 
-  const invalidTime = savableRows
-    .map((row) => ({
-      row,
-      error: row.time === null ? null : timeError(row.time),
-    }))
-    .find(({ error }) => error !== null);
+  const invalidTime = savableRows.find((r) => timeError(r.time) !== null);
 
   const blocked =
     unresolvedCount > 0 || duplicates.length > 0 || invalidTime !== undefined;
@@ -671,8 +666,8 @@ export function SwimImport({
 
       {invalidTime && (
         <p className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">
-          {invalidTime.row.athleteName ?? invalidTime.row.athleteNo}:{" "}
-          {invalidTime.error}
+          {invalidTime.athleteName ?? invalidTime.athleteNo}:{" "}
+          {timeError(invalidTime.time)}
         </p>
       )}
 

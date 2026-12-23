@@ -47,7 +47,7 @@ export function autoSavePlan(
     const clean =
       !row.edited &&
       (row.state === "matched" || row.state === "matched-by-lane") &&
-      (row.time === null || timeError(row.time) === null);
+      timeError(row.time) === null;
     if (clean && prior?.source !== "manual") autoSave.push(row);
     else held.push(row);
   }

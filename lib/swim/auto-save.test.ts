@@ -129,10 +129,16 @@ describe("autoSavePlan", () => {
   });
 
   it("holds a row with seconds of 60 or more and saves the others", () => {
-    const bad = resolved({ localId: "swim-3-1-0", time: "00:83.45" });
+    const bad = resolved({
+      localId: "swim-3-1-0",
+      athleteNo: 90001,
+      athleteName: "Ada Fictional",
+      time: "00:83.45",
+    });
     const good = resolved({
       localId: "swim-3-2-1",
-      athleteNo: 1235,
+      athleteNo: 90002,
+      athleteName: "Bo Madeup",
       time: "01:00.00",
     });
     const plan = autoSavePlan([bad, good], []);

@@ -87,6 +87,10 @@ describe("timeError", () => {
     expect(timeError("01:59.99")).toBeNull();
   });
 
+  it("accepts no time", () => {
+    expect(timeError(null)).toBeNull();
+  });
+
   it("refuses seconds of 60 or more", () => {
     expect(timeError("00:60.00")).toBe("seconds must be below 60");
     expect(timeError("01:60.00")).toBe("seconds must be below 60");

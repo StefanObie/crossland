@@ -612,7 +612,7 @@ export function Reconcile({
     try {
       const toSave = rows.filter((r) => r.athleteNo !== null);
       for (const [index, row] of rows.entries()) {
-        const error = row.runTime === null ? null : timeError(row.runTime);
+        const error = timeError(row.runTime);
         if (error) {
           toast.error(
             `${row.athleteName ?? row.athleteNo ?? `Row ${index + 1}`}: ${error}`,
