@@ -149,11 +149,9 @@ export function computeAutomaticChecks({
   }
 
   // An athlete on two rows is warned about once.
-  const tabled = new Set(
-    captured.flatMap((r) => (r.athleteNo === null ? [] : [r.athleteNo])),
-  );
+  const tabledAthletes = new Set(captured.flatMap((r) => r.athleteNo ?? []));
 
-  for (const athleteNo of tabled) {
+  for (const athleteNo of tabledAthletes) {
     if (!startListAthleteNos.has(athleteNo)) {
       checks.push({
         kind: "not-on-start-list",
@@ -167,9 +165,9 @@ export function computeAutomaticChecks({
     }
   }
 
-  const concerned = new Set([...rosterAthleteNos, ...tabled]);
+  const athletesToCheck = new Set([...rosterAthleteNos, ...tabledAthletes]);
   for (const result of otherHeatResults
-    .filter((r) => concerned.has(r.athleteNo))
+    .filter((r) => athletesToCheck.has(r.athleteNo))
     .sort((a, b) => a.athleteNo - b.athleteNo || a.runHeat - b.runHeat)) {
     const outcome =
       result.runTime ??

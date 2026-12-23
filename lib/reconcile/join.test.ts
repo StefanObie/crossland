@@ -291,7 +291,7 @@ describe("computeAutomaticChecks", () => {
     expect(checks.some((c) => c.kind === "not-on-roster")).toBe(true);
   });
 
-  it("flags an athlete who already has a time in another heat", () => {
+  it("flags an athlete who already has a result in another heat", () => {
     const checks = computeAutomaticChecks({
       rosterCount: 1,
       rows: [okRow],
