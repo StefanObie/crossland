@@ -2,10 +2,10 @@
 // Every command an RLS policy allows a role must also be granted to that role
 // explicitly in supabase/schemas/core.sql (#94).
 //
-// The local stack's default privileges give anon and authenticated every
-// command on a new table, but production's give them none, so a table that
-// relies on defaults passes pgTAP and fails in production with "permission
-// denied for table". A policy only filters rows the role is already granted.
+// A new table has no grants, so without one a policy does nothing and the query
+// fails with "permission denied for table". A policy only filters rows the role
+// is already granted. pgTAP finds this only where a test uses the table; this
+// finds it everywhere, without a database.
 //
 // Usage: node scripts/check-grants.mjs [path/to/core.sql]
 
@@ -67,13 +67,15 @@ const missing = [...needed].filter(([key]) => !granted.has(key));
 
 if (missing.length > 0) {
   console.error(
-    `${file}: policies allow commands that are never granted. Production gives` +
-      " no default privileges on new tables, so these fail with" +
+    `${file}: policies allow commands that are never granted. A new table has` +
+      " no default privileges, so these fail with" +
       ' "permission denied for table" (#94). Add a grant next to the table:\n',
   );
   for (const [key, policies] of missing) {
     const [t, c, role] = key.split(" ");
-    console.error(`  grant ${c} on ${t} to ${role};  -- ${policies.join("; ")}`);
+    console.error(
+      `  grant ${c} on ${t} to ${role};  -- ${policies.join("; ")}`,
+    );
   }
   process.exit(1);
 }

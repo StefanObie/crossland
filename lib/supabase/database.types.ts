@@ -42,6 +42,7 @@ export type Database = {
           gender: Database["public"]["Enums"]["gender"];
           organization_id: number;
         };
+        ComputedFields: never;
         Insert: {
           athlete_no: number;
           birth_year?: number | null;
@@ -79,6 +80,7 @@ export type Database = {
           organization_id: number | null;
           reason: string | null;
         };
+        ComputedFields: never;
         Insert: {
           action: string;
           actor: string;
@@ -128,6 +130,7 @@ export type Database = {
           league_id: number;
           run_heat: number;
         };
+        ComputedFields: never;
         Insert: {
           athlete_no: number;
           checked_in_at?: string;
@@ -158,6 +161,7 @@ export type Database = {
           role: Database["public"]["Enums"]["league_role"];
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           organization_id: number;
           role: Database["public"]["Enums"]["league_role"];
@@ -188,6 +192,7 @@ export type Database = {
           swim_heat: number | null;
           swim_lane: number | null;
         };
+        ComputedFields: never;
         Insert: {
           age_group_code: string;
           athlete_no: number;
@@ -238,6 +243,7 @@ export type Database = {
           role: Database["public"]["Enums"]["league_role"] | null;
           secret_hash: string;
         };
+        ComputedFields: never;
         Insert: {
           accepted_at?: string | null;
           cancelled_at?: string | null;
@@ -287,6 +293,7 @@ export type Database = {
           season: number;
           visibility: Database["public"]["Enums"]["league_visibility"];
         };
+        ComputedFields: never;
         Insert: {
           id?: never;
           league_date: string;
@@ -322,6 +329,7 @@ export type Database = {
           drive_folder_id: string;
           league_id: number;
         };
+        ComputedFields: never;
         Insert: {
           drive_folder_id: string;
           league_id: number;
@@ -349,6 +357,7 @@ export type Database = {
           run_heat: number;
           started_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           closed_at?: string | null;
           closed_by?: string | null;
@@ -385,6 +394,7 @@ export type Database = {
           started_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           ended_at?: string | null;
           id?: never;
@@ -422,6 +432,7 @@ export type Database = {
           presented_at: string;
           presented_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           age_group_code: string;
           gender: Database["public"]["Enums"]["gender"];
@@ -460,6 +471,7 @@ export type Database = {
           run_heat: number;
           screen: string;
         };
+        ComputedFields: never;
         Insert: {
           anchor: number;
           author_id?: string | null;
@@ -497,6 +509,7 @@ export type Database = {
           id: number;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           id?: never;
           name: string;
@@ -513,6 +526,7 @@ export type Database = {
           organization_id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           is_admin?: boolean;
           organization_id: number;
@@ -552,6 +566,7 @@ export type Database = {
           swim_distance_m: number;
           swim_points_per_second: number;
         };
+        ComputedFields: never;
         Insert: {
           age_from: number;
           age_group_code: string;
@@ -604,6 +619,7 @@ export type Database = {
           void_reason: string | null;
           voided: boolean;
         };
+        ComputedFields: never;
         Insert: {
           athlete_no?: number | null;
           author_id?: string | null;
@@ -658,6 +674,7 @@ export type Database = {
           status: string;
           time_capture_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           athlete_no?: number | null;
           league_id: number;
@@ -715,6 +732,7 @@ export type Database = {
           source: string;
           status: string;
         };
+        ComputedFields: never;
         Insert: {
           athlete_no: number;
           league_id: number;
@@ -764,6 +782,7 @@ export type Database = {
           league_id: number;
           swim_heat: number;
         };
+        ComputedFields: never;
         Insert: {
           athlete_no: number;
           checked_in_at?: string;
@@ -793,6 +812,7 @@ export type Database = {
           drive_folder_id: string;
           organization_id: number;
         };
+        ComputedFields: never;
         Insert: {
           drive_folder_id: string;
           organization_id: number;
@@ -830,6 +850,7 @@ export type Database = {
           swim_time: string | null;
           swim_time_cs: number | null;
         };
+        ComputedFields: never;
         Insert: {
           athlete_no: number;
           distance_m?: number | null;
@@ -897,6 +918,7 @@ export type Database = {
           void_reason: string | null;
           voided: boolean;
         };
+        ComputedFields: never;
         Insert: {
           author_id?: string | null;
           captured_at: string;

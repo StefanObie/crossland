@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(60);
+select plan(66);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -159,8 +159,8 @@ select throws_ok(
   '42501', null, 'B can''t write to A''s audit log'
 );
 
--- Updates and deletes of A's rows match nothing for B; checked below as the
--- table owner.
+-- Updates and deletes of A's rows match nothing for B, or are refused where
+-- nobody has the grant. Checked below as the table owner.
 update league set name = 'Hijacked' where id = 901;
 delete from league where id = 901;
 update entry set run_heat = 9 where league_id = 901;
@@ -168,15 +168,33 @@ delete from entry where league_id = 901;
 update league_race set closed_at = now(), closed_by = 'b' where league_id = 901;
 delete from league_race where league_id = 901;
 update time_capture set voided = true where league_id = 901;
-delete from time_capture where league_id = 901;
+select throws_ok(
+  $$ delete from time_capture where league_id = 901 $$,
+  '42501', null, 'nobody can delete a time capture'
+);
 update position_capture set voided = true where league_id = 901;
-delete from position_capture where league_id = 901;
-update run_result set status = 'dq' where league_id = 901;
-delete from run_result where league_id = 901;
+select throws_ok(
+  $$ delete from position_capture where league_id = 901 $$,
+  '42501', null, 'nobody can delete a position capture'
+);
+select throws_ok(
+  $$ update run_result set status = 'dq' where league_id = 901 $$,
+  '42501', null, 'nobody can change a run result directly'
+);
+select throws_ok(
+  $$ delete from run_result where league_id = 901 $$,
+  '42501', null, 'nobody can delete a run result directly'
+);
 update swim_result set status = 'dq' where league_id = 901;
 delete from swim_result where league_id = 901;
-update audit_log set reason = 'tampered' where league_id = 901;
-delete from audit_log where league_id = 901;
+select throws_ok(
+  $$ update audit_log set reason = 'tampered' where league_id = 901 $$,
+  '42501', null, 'nobody can change the audit log'
+);
+select throws_ok(
+  $$ delete from audit_log where league_id = 901 $$,
+  '42501', null, 'nobody can delete from the audit log'
+);
 
 reset role;
 
@@ -304,11 +322,11 @@ reset role;
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 
-select is_empty($$ select 1 from organization $$, 'anon: no organizations');
-select is_empty($$ select 1 from league $$, 'anon: no leagues');
-select is_empty($$ select 1 from entry $$, 'anon: no entries');
-select is_empty($$ select 1 from time_capture $$, 'anon: no time captures');
-select is_empty($$ select 1 from audit_log $$, 'anon: no audit log');
+select throws_ok($$ select 1 from organization $$, '42501', null, 'anon: no organizations');
+select throws_ok($$ select 1 from league $$, '42501', null, 'anon: no leagues');
+select throws_ok($$ select 1 from entry $$, '42501', null, 'anon: no entries');
+select throws_ok($$ select 1 from time_capture $$, '42501', null, 'anon: no time captures');
+select throws_ok($$ select 1 from audit_log $$, '42501', null, 'anon: no audit log');
 select throws_ok(
   $$ insert into time_capture (id, league_id, run_heat, seq, elapsed_time, device_id, captured_at) values ('tc-anon', 901, 1, 3, '05:02.00', 'dev', now()) $$,
   '42501', null, 'anon can''t add a time capture'

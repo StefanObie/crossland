@@ -1,2 +1,2 @@
 npx lint-staged
-npm run --silent typecheck
+npm run --silent typecheck:fast

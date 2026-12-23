@@ -26,7 +26,11 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
    npx supabase start
    ```
 
-   This prints a local `API URL` and `anon key` — copy `.env.example` to `.env.local` and fill those in.
+   Then write its settings to `.env.local`:
+
+   ```bash
+   npm run env:local
+   ```
 
 3. Run the dev server:
 
@@ -36,19 +40,34 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 
    The app runs at [localhost:3000](http://localhost:3000). Sign-in is email + one-time code, not a password — codes are sent through Supabase's local email inbox (printed in the `supabase start` output as `Inbucket URL`).
 
+   To skip the email, `npm run sign-in <role>` opens a phone-sized browser signed in as the seeded `admin`, `timekeeper`, `placer` or `caller`. Control it with `npx playwright-cli -s=<role> <command>`, for example `screenshot`. It needs a browser once: `npx playwright-cli install-browser chromium`.
+
 ## Scripts
 
-| Command                           | Does                                                                  |
-| --------------------------------- | --------------------------------------------------------------------- |
-| `npm run dev`                     | Start the Next.js dev server                                          |
-| `npm run build` / `npm run start` | Production build and start                                            |
-| `npm run lint`                    | ESLint                                                                |
-| `npm run typecheck`               | Type check with TypeScript 7; also runs before each commit            |
-| `npm run test`                    | Vitest                                                                |
-| `npm run check:personal-data`     | Look for real personal data; also runs before each push and in CI     |
-| `npm run db:diff <name>`          | Diff `supabase/schemas/` against the local DB and write a migration   |
-| `npm run db:new <name>`           | Create an empty, timestamped migration for a hand-written data change |
-| `npm run db:migrate`              | Apply pending migrations                                              |
-| `npm run db:types`                | Regenerate `lib/supabase/database.types.ts` from the local DB         |
+| Command                           | Does                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run dev`                     | Start the Next.js dev server                                                       |
+| `npm run build` / `npm run start` | Production build and start                                                         |
+| `npm run db:diff <name>`          | Write a migration that brings the migrations up to `supabase/schemas/`             |
+| `npm run db:new <name>`           | Create an empty, timestamped migration for a hand-written data change              |
+| `npm run db:migrate`              | Apply pending migrations                                                           |
+| `npm run db:types`                | Regenerate `lib/supabase/database.types.ts` from the local DB                      |
+| `npm run sign-in <role>`          | Open a phone-sized browser signed in as a seeded user                              |
+| `npm run env:local`               | Write `.env.local` from the running local Supabase; never replaces an existing one |
+| `npm run db:start`                | Start local Supabase without Studio, the mail inbox and other extras               |
+| `npm run typecheck:fast`          | Quick type check with TypeScript 7. Runs before each commit; CI uses TypeScript 6  |
 
-Schema changes go in `supabase/schemas/core.sql`; generated migrations live in `supabase/migrations/` and are reviewed before applying, since `points_table` is versioned by season. Data changes, such as a `points_table` update, can't be diffed: create them with `npm run db:new <name>` so the version is the real time, never a hand-picked one that another branch may also use.
+CI runs each of these checks with the same command:
+
+| Check                         | Finds                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------- |
+| `npm run lint`                | ESLint problems                                                                           |
+| `npm run typecheck`           | Type errors                                                                               |
+| `npm run test`                | Failing unit tests (Vitest)                                                               |
+| `npm run db:test`             | Failing database tests (pgTAP). Needs local Supabase running                              |
+| `npm run db:check`            | Differences between `supabase/schemas/` and the migrations, grants included. Needs Docker |
+| `npm run db:check-grants`     | A policy without the grant it needs                                                       |
+| `npm run build`               | A broken production build. Needs local Supabase running                                   |
+| `npm run check:personal-data` | Data files, contact details and ID numbers. Also runs before each push                    |
+
+Schema changes go in `supabase/schemas/core.sql` first. `npm run db:diff <name>` then writes the migration, which you review and apply with `npm run db:migrate`. `db:diff` and `db:check` need Docker but not your local database: each builds its own temporary one from the files. A new table has no grants until `core.sql` gives it some, the same as in production. Data changes, such as a `points_table` update, can't be diffed: create them with `npm run db:new <name>` so the version is the real time, never a hand-picked one that another branch may also use.

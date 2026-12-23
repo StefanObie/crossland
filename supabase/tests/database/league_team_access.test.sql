@@ -392,7 +392,7 @@ reset role;
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 
-select is_empty($$ select 1 from league_team_member $$, 'anon: no league teams');
+select throws_ok($$ select 1 from league_team_member $$, '42501', null, 'anon: no league teams');
 
 reset role;
 

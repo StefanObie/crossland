@@ -348,12 +348,12 @@ select is(
 );
 select is((select public.league_results(null)), null, 'a null slug returns nothing');
 
-select is_empty($$ select 1 from league $$, 'anon: still no leagues');
-select is_empty($$ select 1 from entry $$, 'anon: still no entries');
-select is_empty($$ select 1 from league_race $$, 'anon: still no heats');
-select is_empty($$ select 1 from operator_note $$, 'anon: no operator notes');
-select is_empty($$ select 1 from time_capture $$, 'anon: no captures');
-select is_empty($$ select 1 from audit_log $$, 'anon: no audit log');
+select throws_ok($$ select 1 from league $$, '42501', null, 'anon: still no leagues');
+select throws_ok($$ select 1 from entry $$, '42501', null, 'anon: still no entries');
+select throws_ok($$ select 1 from league_race $$, '42501', null, 'anon: still no heats');
+select throws_ok($$ select 1 from operator_note $$, '42501', null, 'anon: no operator notes');
+select throws_ok($$ select 1 from time_capture $$, '42501', null, 'anon: no captures');
+select throws_ok($$ select 1 from audit_log $$, '42501', null, 'anon: no audit log');
 
 ---------------------------------------------------------------------------
 -- Only an Admin changes Visibility or the slug.

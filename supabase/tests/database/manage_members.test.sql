@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000f000a', 'admin@members.test'),
@@ -54,8 +54,10 @@ select throws_ok(
   '42501', 'Only an Admin can manage Members',
   'an ordinary Member cannot remove anyone'
 );
-update organization_member set is_admin = true
-  where user_id = '00000000-0000-0000-0000-0000000f00a2';
+select throws_ok(
+  $$ update organization_member set is_admin = true where user_id = '00000000-0000-0000-0000-0000000f00a2' $$,
+  '42501', null, 'writing a membership directly is refused'
+);
 select is(
   (select is_admin from organization_member
     where user_id = '00000000-0000-0000-0000-0000000f00a2'),

@@ -6,10 +6,13 @@ create schema private;
 
 grant usage on schema private to authenticated;
 
--- Every table grants its roles each command its policies allow, explicitly.
--- Production gives no default privileges on new tables while the local stack
--- gives every command, so a table relying on defaults passes pgTAP and fails
--- in production (#94). scripts/check-grants.mjs enforces this.
+-- Every grant is written out here. Supabase gives anon, authenticated and
+-- service_role some privileges on every new table by default, truncate among
+-- them, and RLS does not cover truncate. These lines turn that off.
+-- scripts/check-grants.mjs checks that each command a policy allows is granted.
+alter default privileges in schema public revoke all on tables from anon, authenticated, service_role;
+alter default privileges in schema public revoke all on sequences from anon, authenticated, service_role;
+alter default privileges in schema public revoke all on functions from anon, authenticated, service_role;
 
 create type gender as enum ('M', 'F');
 
