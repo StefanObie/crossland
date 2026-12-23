@@ -29,6 +29,7 @@ const EMAIL = /[\w.%+-]+@((?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi;
 const TEST_DOMAIN = /(^|\.)(example\.(com|org|net)|test|example|invalid)$/i;
 const APPROVED_EMAILS = new Set([
   "admin@email.com", // a commented-out default in supabase/config.toml
+  "agent_bot_name@users.noreply.github.com", // filled in by agent.yml
   "invites@crossland.co.za",
   "swim-reader@biathlon-swim-importer.iam.gserviceaccount.com",
 ]);
