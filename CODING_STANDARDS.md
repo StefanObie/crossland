@@ -20,7 +20,7 @@ Judgement calls that no tool checks. oxlint, TypeScript, oxfmt and the `npm run`
 
 ## Database
 
-- **A function the browser can call takes the caller's identity from `auth.uid()`.** A secret or another user's id reaches the database only through a function that `service_role` alone may execute.
+- **A function the browser can call takes the caller's identity from `auth.uid()`.** When the server has to pass in a secret or the caller's id, only `service_role` may execute that function. A browser may name the user being changed, as `member_user_id` does in `remove_member`, if the function first checks that the caller may change them.
 - **Every new function in `public` revokes execute from `public`, then grants it to the roles that need it.** Postgres lets everyone execute a new function by default, and `db:check` can't tell that this wasn't meant.
 - **Trigger functions and helpers go in the `private` schema**, which the API doesn't expose.
 - **A new table or function gets pgTAP tests of who is refused**, not only of who gets in: signed out, another Organization, and a Role that is too low.
