@@ -10,10 +10,14 @@ Read `docs/agents/issue-tracker.md` before any `gh` call: plain `gh issue view` 
 
 Read `docs/agents/ticket-guide.md` before writing, splitting or triaging a ticket, publishing a spec, or adding `ready-for-agent`. It overrides the skills' own templates and labelling.
 
+### Writing code
+
+Read `CODING_STANDARDS.md` before writing or reviewing code, and `docs/agents/proving-work.md` before testing a change, looking at a screen or writing a PR. They override the skills' own testing steps.
+
 ### Triage labels
 
 The five canonical triage roles, using their default label strings. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

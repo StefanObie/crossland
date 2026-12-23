@@ -39,7 +39,7 @@ Nearby things to leave alone.
 
 ## Read first
 
-The `CONTEXT.md` terms and ADRs that apply, and the points that apply from the security requirements in #14.
+The `GLOSSARY.md` terms and ADRs that apply, and the points that apply from the security requirements in #14.
 
 ## Allowed extras
 
@@ -96,7 +96,7 @@ Sonnet is the default. Suggest `agent:opus`, which the maintainer decides on, fo
 - [ ] What it says happens now is what the code does now. For a bug, the steps reproduce it.
 - [ ] Every choice a user would notice is made.
 - [ ] Every acceptance criterion can pass or fail.
-- [ ] It contradicts no ADR, and its terms are the ones in `CONTEXT.md`.
+- [ ] It contradicts no ADR, and its terms are the ones in `GLOSSARY.md`.
 - [ ] Every ticket it depends on is set as a blocker.
 - [ ] Every athlete in it is invented.
 
