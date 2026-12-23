@@ -12,19 +12,18 @@ create extension if not exists pgtap with schema extensions;
 select plan(2);
 
 create temporary view browser_function as
-  select
-    format('%s(%s)', p.proname, oidvectortypes(p.proargtypes)) as signature,
-    p.prosecdef,
-    p.proargnames,
-    p.proargmodes,
-    has_function_privilege('anon', p.oid, 'execute') as anon,
-    has_function_privilege('authenticated', p.oid, 'execute') as authenticated
-  from pg_proc p
-  where p.pronamespace = 'public'::regnamespace
-    and (
-      has_function_privilege('anon', p.oid, 'execute')
-      or has_function_privilege('authenticated', p.oid, 'execute')
-    );
+  select * from (
+    select
+      format('%s(%s)', p.proname, oidvectortypes(p.proargtypes)) as signature,
+      p.prosecdef,
+      p.proargnames,
+      p.proargmodes,
+      has_function_privilege('anon', p.oid, 'execute') as anon,
+      has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+    from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+  ) f
+  where anon or authenticated;
 
 -- "Extra records" are functions the browser can call that aren't listed, and
 -- "Missing records" are listed ones it can no longer call that way. The two
@@ -63,7 +62,7 @@ select is_empty(
       where coalesce(a.mode, 'i') in ('i', 'b', 'v')
         and a.name ~* 'secret|hash|token|password|inviter|accepting_user|^user_id$'
   $$,
-  'no function the browser can call takes an identity or a secret as a parameter'
+  'no function the browser can call has a parameter named for an identity or a secret'
 );
 
 select * from finish();
