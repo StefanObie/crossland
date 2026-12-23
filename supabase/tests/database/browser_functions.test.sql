@@ -54,7 +54,7 @@ select set_eq(
 
 -- The browser may not pass the caller's identity or a secret, so this refuses
 -- input parameters named for either, and unnamed ones. member_user_id is the
--- Member being changed, not the caller. proargnames is null if none is named.
+-- Member being changed, not the caller. argtypes gives unnamed ones a row too.
 select is_empty(
   $$ select f.signature, coalesce(nullif(a.name, ''), '(unnamed)')
        from browser_function f
