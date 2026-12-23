@@ -1,0 +1,189 @@
+// The rules of the agent pipeline, without any calls to GitHub. The decisions
+// are explained in docs/agents/pipeline.md.
+
+export const MODELS = { sonnet: "claude-sonnet-5-6", opus: "claude-opus-5-6" };
+export const MAX_CI_FIXES = 2;
+export const MAX_LIMIT_STOPS = 3;
+
+const HEADINGS = [
+  "What to build",
+  "Acceptance criteria",
+  "How to test it",
+  "Out of scope",
+  "Read first",
+  "Allowed extras",
+];
+
+/** Hidden marks in the pipeline's own comments. They are its only memory. */
+export const MARKS = {
+  limit: "<!-- agent:limit -->",
+  end: "<!-- agent:end -->",
+  ciFix: "<!-- agent:ci-fix -->",
+  fixed: (reviewId) => `<!-- agent:fixed:${reviewId} -->`,
+};
+
+export const branchOf = (issue) => `agent/issue-${issue}`;
+export const issueOf = (branch) =>
+  Number(/^agent\/issue-(\d+)$/.exec(branch)?.[1] ?? 0);
+
+/** Why a ticket may not be built, or an empty list. */
+export function ticketProblems(issue, owner) {
+  const labels = issue.labels.map((l) => l.name);
+  const lines = (issue.body ?? "").split(/\r?\n/).map((l) => l.trim());
+  const problems = [];
+  if (issue.state !== "open") problems.push("it is closed");
+  if (issue.user.login !== owner) problems.push(`${owner} didn't write it`);
+  if (!labels.includes("ready-for-agent")) {
+    problems.push("it has no `ready-for-agent` label");
+  }
+  for (const heading of HEADINGS) {
+    const at = lines.indexOf(`## ${heading}`);
+    if (at < 0) problems.push(`it has no "## ${heading}" heading`);
+    else if (!lines.slice(at + 1).find(Boolean) || nextIsHeading(lines, at)) {
+      problems.push(`nothing is written under "## ${heading}"`);
+    }
+  }
+  return problems;
+}
+
+const nextIsHeading = (lines, at) =>
+  /^## /.test(lines.slice(at + 1).find(Boolean) ?? "");
+
+/** "passed", "failed" or "pending", from a commit's check runs. */
+export function ciState(checkRuns) {
+  if (checkRuns.length === 0) return "pending";
+  if (checkRuns.some((c) => c.status !== "completed")) return "pending";
+  const fine = ["success", "skipped", "neutral"];
+  return checkRuns.every((c) => fine.includes(c.conclusion))
+    ? "passed"
+    : "failed";
+}
+
+/** The maintainer's "Request changes" reviews that no fix run has answered. */
+export function openReviews(reviews, comments, owner, bot) {
+  const marks = botComments(comments, bot)
+    .map((c) => c.body)
+    .join("\n");
+  return reviews.filter(
+    (r) =>
+      r.user?.login === owner &&
+      r.state === "CHANGES_REQUESTED" &&
+      !marks.includes(MARKS.fixed(r.id)),
+  );
+}
+
+/** CI fixes tried since the maintainer last reviewed the PR. */
+export function ciFixesTried(reviews, comments, owner, bot) {
+  const last = reviews
+    .filter((r) => r.user?.login === owner)
+    .map((r) => r.submitted_at)
+    .sort()
+    .at(-1);
+  return botComments(comments, bot).filter(
+    (c) => c.body.includes(MARKS.ciFix) && (!last || c.created_at > last),
+  ).length;
+}
+
+/** Limit stops since a run on this ticket last ended in any other way. */
+export function limitStops(comments, bot) {
+  let stops = 0;
+  for (const { body } of botComments(comments, bot)) {
+    if (body.includes(MARKS.end)) stops = 0;
+    else if (body.includes(MARKS.limit)) stops += 1;
+  }
+  return stops;
+}
+
+const botComments = (comments, bot) =>
+  comments.filter((c) => c.user?.login === bot);
+
+/**
+ * How the session ended, from the messages in the action's execution file:
+ * its length, its highest context use and whether the plan's limit stopped it.
+ */
+export function readSession(messages) {
+  const result = messages.findLast((m) => m.type === "result");
+  const init = messages.find(
+    (m) => m.type === "system" && m.subtype === "init",
+  );
+  const context = messages
+    // Sub-agents have a context of their own.
+    .filter((m) => m.type === "assistant" && !m.parent_tool_use_id)
+    .map(({ message: { usage = {} } }) =>
+      [
+        usage.input_tokens,
+        usage.cache_read_input_tokens,
+        usage.cache_creation_input_tokens,
+      ].reduce((sum, n) => sum + (n ?? 0), 0),
+    );
+  // A 429 can also be a short throttle that has nothing to do with the plan.
+  const limit =
+    result?.is_error && result.api_error_status === 429
+      ? /hit your [\w ]*limit(?:.*?resets ([\w:, ]+(?:\([\w/]+\))?))?/i.exec(
+          result.result ?? "",
+        )
+      : null;
+  return {
+    ok: result?.subtype === "success" && !result.is_error,
+    limit: Boolean(limit),
+    resets: limit?.[1]?.trim() ?? null,
+    minutes: result ? Math.round(result.duration_ms / 60_000) : null,
+    turns: result?.num_turns ?? null,
+    maxContext: context.length ? Math.max(...context) : null,
+    model: init?.model ?? null,
+    permissionMode: init?.permissionMode ?? null,
+    denied: result?.permission_denials?.length ?? 0,
+  };
+}
+
+/** The shares used, from the text `claude -p "/usage"` prints. */
+export function readUsage(text) {
+  const share = (name) => {
+    const found = new RegExp(
+      `^Current ${name}[^:\\n]*: (\\d+)% used`,
+      "m",
+    ).exec(text ?? "");
+    return found ? Number(found[1]) : null;
+  };
+  return { session: share("session"), week: share("week") };
+}
+
+/** One line on what a run cost, for a comment. */
+export function costLine(session, before, after) {
+  const share = (name, key) =>
+    before?.[key] == null || after?.[key] == null
+      ? `${name} use unknown`
+      : `${name} ${before[key]}% → ${after[key]}%`;
+  const tokens =
+    session.maxContext == null
+      ? "context unknown"
+      : `highest context ${Math.round(session.maxContext / 1000)}k tokens`;
+  return [
+    session.minutes == null ? "length unknown" : `${session.minutes} min`,
+    `${session.turns ?? "?"} turns`,
+    session.model ?? "model unknown",
+    tokens,
+    share("five-hour limit", "session"),
+    share("weekly limit", "week"),
+    `${session.permissionMode ?? "unknown"} mode, ${session.denied} calls denied`,
+  ].join(" · ");
+}
+
+/**
+ * Splits the agent's pr.md into a title and a body, and points its screenshots
+ * at where they were published.
+ */
+export function readPrText(text, screenshotUrl) {
+  const [first, ...rest] = text.trim().split("\n");
+  const title = first.replace(/^#+\s*/, "").trim();
+  return {
+    title,
+    body: linkScreenshots(rest.join("\n").trim(), screenshotUrl),
+  };
+}
+
+export const linkScreenshots = (text, screenshotUrl) =>
+  text.replace(
+    /\]\((?:\.\/)?(?:\.agent\/)?screenshots\/([\w.-]+)\)/g,
+    (_, name) => `](${screenshotUrl(name) ?? "#screenshot-missing"})`,
+  );

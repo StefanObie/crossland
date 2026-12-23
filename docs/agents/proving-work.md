@@ -20,6 +20,7 @@ You need local Supabase (`npm run db:start`), `.env.local` (`npm run env:local`)
 1. `npm run sign-in <role>` opens a phone-sized browser signed in as the seeded `admin`, `timekeeper`, `placer` or `caller`. The comments in `supabase/seed.sql` say what each heat is for.
 2. Control it with the `playwright-cli` skill, adding `-s=<role>` to every command.
 3. Take a screenshot before your change and one after, of the same screen in the same state. They end up in a public PR, so only seeded or invented athletes may show.
+4. Save them in `.agent/screenshots/`, with names that say what they show, like `reconcile-after.png`. Git ignores that folder. In GitHub Actions the workflow copies them to the `agent-evidence` branch and links them in the PR.
 
 There is no camera, so capture screens show "Camera unavailable". Enter athlete numbers by hand.
 

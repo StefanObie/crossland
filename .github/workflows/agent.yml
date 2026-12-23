@@ -1,0 +1,234 @@
+name: Agent
+run-name: "Agent on #${{ inputs.number }}"
+
+# "Run now": builds a ticket, or fixes an agent's PR. docs/agents/pipeline.md
+# explains it. Only the maintainer can start it, and disabling this workflow on
+# GitHub stops all agents.
+
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: A ticket to build, or an agent's PR to fix
+        required: true
+        type: string
+
+# One agent at a time. Others wait their turn.
+concurrency:
+  group: agent
+  cancel-in-progress: false
+  queue: max
+
+permissions: {}
+
+env:
+  AGENT_BOT_NAME: ${{ vars.AGENT_BOT_NAME }}
+
+jobs:
+  prepare:
+    name: Check the ticket
+    # triggering_actor is whoever pressed "Re-run".
+    if: >-
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      kind: ${{ steps.plan.outputs.kind }}
+      issue: ${{ steps.plan.outputs.issue }}
+      pr: ${{ steps.plan.outputs.pr }}
+      branch: ${{ steps.plan.outputs.branch }}
+      base: ${{ steps.plan.outputs.base }}
+      checkout: ${{ steps.plan.outputs.checkout }}
+      model: ${{ steps.plan.outputs.model }}
+      marks: ${{ steps.plan.outputs.marks }}
+      prompt: ${{ steps.plan.outputs.prompt }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: node scripts/agent/prepare.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ inputs.number }}
+
+  # Holds the Claude token and a GitHub token that can only read. Everything it
+  # hands on is treated as the agent's word, never run.
+  build:
+    name: Run the agent
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: agent
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      usage: ${{ steps.usage.outputs.usage }}
+    env:
+      BRANCH: ${{ needs.prepare.outputs.branch }}
+      OUT: /tmp/agent-out
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.checkout }}
+          fetch-depth: 0
+      - run: git switch -C "$BRANCH"
+      # From main, because the agent's branch can be older or change them.
+      - name: Set the pipeline's scripts aside
+        run: |
+          mkdir "$RUNNER_TEMP/pipeline"
+          for script in collect.mjs rules.mjs; do
+            git show "origin/main:scripts/agent/$script" > "$RUNNER_TEMP/pipeline/$script"
+          done
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:start
+      - run: npm run env:local
+
+      - id: browser
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright-cli install-browser chromium
+      # Saved before the agent starts, so that it can't change the cache.
+      - if: steps.browser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
+
+      # Costs none of the plan. Only the two lines with the limits are kept.
+      - id: usage
+        name: Read the plan's use
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          {
+            echo 'usage<<end-of-usage'
+            npx -y @anthropic-ai/claude-code -p "/usage" | grep '^Current ' || true
+            echo 'end-of-usage'
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - id: claude
+        name: Run Claude
+        continue-on-error: true
+        timeout-minutes: 90
+        uses: anthropics/claude-code-action@v1
+        env:
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # The author of its commits. The default is claude[bot].
+          bot_name: ${{ vars.AGENT_BOT_NAME }}
+          bot_id: ${{ vars.AGENT_BOT_ID }}
+          plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
+          plugins: mattpocock-skills@claude-plugins-official
+          claude_args: >-
+            --model ${{ needs.prepare.outputs.model }}
+            --disallowedTools "WebSearch,WebFetch"
+          prompt: ${{ needs.prepare.outputs.prompt }}
+
+      - name: Collect its work
+        if: always() && steps.claude.outcome != 'skipped'
+        run: node "$RUNNER_TEMP/pipeline/collect.mjs"
+        env:
+          EXECUTION_FILE: ${{ runner.temp }}/claude-execution-output.json
+      - if: always() && steps.claude.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: result
+          path: ${{ env.OUT }}
+          retention-days: 7
+
+      # Transcripts can hold anything the agent saw. Only the maintainer's
+      # machines have the key: npm run agent:transcript <run id>
+      - name: Encrypt the transcript
+        if: always() && steps.claude.outcome != 'skipped'
+        continue-on-error: true
+        run: |
+          tar -cz -C "$HOME/.claude" projects | age -r "$RECIPIENT" -o "$RUNNER_TEMP/transcript.tar.gz.age"
+        env:
+          RECIPIENT: ${{ vars.AGENT_TRANSCRIPT_RECIPIENT }}
+      - if: always() && steps.claude.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: transcript
+          path: ${{ runner.temp }}/transcript.tar.gz.age
+          retention-days: 30
+          if-no-files-found: warn
+
+  # A clean machine, so the agent never shares one with the app's key.
+  publish:
+    name: Publish its work
+    needs: [prepare, build]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: agent
+    permissions:
+      contents: read
+    env:
+      OUT: /tmp/agent-out
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: result
+          path: ${{ env.OUT }}
+      - id: usage
+        name: Read the plan's use
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          {
+            echo 'usage<<end-of-usage'
+            npx -y @anthropic-ai/claude-code -p "/usage" | grep '^Current ' || true
+            echo 'end-of-usage'
+          } | tee -a "$GITHUB_OUTPUT"
+      - name: Push, open the PR and report
+        run: |
+          git config user.name "$AGENT_BOT_NAME"
+          git config user.email "$BOT_ID+$AGENT_BOT_NAME@users.noreply.github.com"
+          node scripts/agent/publish.mjs
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT_ID: ${{ vars.AGENT_BOT_ID }}
+          KIND: ${{ needs.prepare.outputs.kind }}
+          ISSUE: ${{ needs.prepare.outputs.issue }}
+          PR: ${{ needs.prepare.outputs.pr }}
+          BRANCH: ${{ needs.prepare.outputs.branch }}
+          BASE: ${{ needs.prepare.outputs.base }}
+          MARKS: ${{ needs.prepare.outputs.marks }}
+          USAGE_BEFORE: ${{ needs.build.outputs.usage }}
+          USAGE_AFTER: ${{ steps.usage.outputs.usage }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
