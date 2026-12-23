@@ -22,6 +22,7 @@ describe("normaliseTime", () => {
     ["2:31.40", "02:31.40"],
     ["45.60", "00:45.60"],
     ["1:06.00", "01:06.00"],
+    ["54.09", "00:54.09"],
   ])("normalises %s to %s (§2 Finding 4)", (raw, expected) => {
     expect(normaliseTime(raw)).toBe(expected);
   });
