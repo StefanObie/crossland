@@ -1,5 +1,5 @@
 import { Input } from "@/components/ui/input";
-import { timeInput } from "@/lib/scan/time";
+import { timeFromDigits } from "@/lib/scan/time";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,7 +22,7 @@ export function TimeInput({
       inputMode="numeric"
       className={cn("tabular-nums", className)}
       onChange={(e) => {
-        const time = timeInput(e.target.value);
+        const time = timeFromDigits(e.target.value);
         if (time !== value) onChange(time);
       }}
     />

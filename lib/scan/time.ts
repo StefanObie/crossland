@@ -22,7 +22,7 @@ export function formatElapsed(elapsedMs: number): string {
  * and the first six of those. So a backspace shifts the rest back, a seventh
  * digit is ignored, and a pasted time needs both decimals.
  */
-export function timeInput(value: string): string | null {
+export function timeFromDigits(value: string): string | null {
   const digits = value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
   if (digits === "") return null;
   const padded = digits.padStart(6, "0");
