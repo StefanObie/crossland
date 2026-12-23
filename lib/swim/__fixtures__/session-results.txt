@@ -1,0 +1,335 @@
+Meet Program was updated  14 Mar 2026 09:14:52
+Time Drops Console version 2026.01.100+a.0000000
+ 
+ 
+Meet Program was updated  14 Mar 2026 09:16:07
+Time Drops Console version 2026.01.100+a.0000000
+Time Drops Console version 2026.01.100+a.0000000
+ 
+ 
+Meet Program was updated  14 Mar 2026 12:41:33
+Time Drops Console version 2026.01.100+a.0000000
+ 
+ 
+Meet Program was updated  14 Mar 2026 13:52:20
+ 
+ 
+User pressed 'PREV HEAT', now using Event 0 Heat 0 Race 1    02:02:23.38
+Event 0 Heat 0 Race 1 started at 02:02:34.62
+ 
+ 
+Meet 1 Event 0 Heat 0 Race 1 false Start declared!    02:02:41.88
+Event 0 Heat 0 Race 1 started at 02:02:46.42
+ 
+ 
+Meet 1 Event 0 Heat 0 Race 1 false Start declared!    02:03:01.25
+Event 0 Heat 0 Race 1 started at 02:03:14.17
+ 
+ 
+Meet 1 Event 0 Heat 0 Race 1 false Start declared!    02:03:34.87
+Event 0 Heat 0 Race 1 started at 02:03:41.55
+ 
+ 
+Meet 1 Event 0 Heat 0 Race 1 false Start declared!    02:04:02.21
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 1 Heat 1 Race 1    02:04:15.50
+Event 1 Heat 1 Race 1 started at 02:05:47.49
+ 
+ 
+Event #1   Heat 1    Race 1      Open 25 SC Meter Freestyle    (Start: 14:05:47)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      2  Wes Pretend                        59.31    59.31                      
+   2      3  Vic Specimen (90635)             1:06.00  1:06.00                      
+   3      1  Sky Testcase (90976)               54.19    54.19                      
+   4      0  NS                                  0.00                               
+   5      0  NS                                  0.00                               
+   6      0  NS                                  0.00                               
+ 
+ 
+Event 2 Heat 2 Race 2 started at 02:07:07.43
+ 
+ 
+Event #2   Heat 2    Race 2      Open 50 SC Meter Freestyle    (Start: 14:07:07)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      4  Ida Example (90650)              1:23.58  1:23.58                      
+   2      1  Kai Nobody (90527)                 45.60    45.60                      
+   3      3  Xan Specimen (AFL) (90998)       1:19.33  1:19.33                      
+   4      2  Arlo Imaginary (AFL) (90213)       50.94    50.94                      
+   5      6  Pip Specimen (90489)             1:40.14  1:40.14                      
+   6      5  Bram Testcase (90991)            1:37.94  1:37.94                      
+ 
+ 
+Event 2 Heat 3 Race 3 started at 02:08:13.83
+ 
+ 
+Event #2   Heat 3    Race 3      Open 50 SC Meter Freestyle    (Start: 14:08:13)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      4  Ada Imaginary (90570)            1:45.67  1:45.67                      
+   2      3  Pip Pretend (90571)              1:23.19  1:23.19                      
+   3      6  Quin van Placeholder (AFL) (90   2:04.02  2:04.02                      
+   4      1  Eli Imaginary (90669)              38.52    38.52                      
+   5      5  Wes van der Sample (AFL) (9013   1:57.18  1:57.18                      
+   6      2  Eli Example (90609)              1:14.26  1:14.26                      
+ 
+ 
+Event 2 Heat 4 Race 4 started at 02:09:24.32
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 2 Heat 5 Race 4    02:09:36.55
+ 
+ 
+Event #2   Heat 4    Race 4      Open 50 SC Meter Freestyle    (Start: 14:09:24)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      2  Tess Imaginary                   1:17.93  1:17.93                       
+   2      3  Xan Invented                     1:24.78  1:24.78                      
+   3      0  Hal Nobody (AFL)                    0.00                               
+   4      4  Sky Fictional                    1:31.65  1:31.65                       
+   5      1  Uma Nobody                         42.02    42.02                       
+   6      5  Zed Invented                     1:48.38  1:48.38                      
+ 
+ 
+Event 2 Heat 6 Race 5 started at 02:10:48.23
+ 
+ 
+User pressed 'PREV HEAT', now using Event 2 Heat 5 Race 5    02:11:09.27
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 2 Heat 6 Race 5    02:11:28.62
+ 
+ 
+User pressed 'PREV HEAT', now using Event 2 Heat 5 Race 5    02:11:34.43
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 2 Heat 6 Race 5    02:11:41.38
+ 
+ 
+User pressed 'PREV HEAT', now using Event 2 Heat 5 Race 5    02:11:54.28
+ 
+ 
+Event #2   Heat 5    Race 5      Open 50 SC Meter Freestyle    (Start: 14:10:48)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      5  Hal Testcase (90656)             1:38.79  1:38.79                      
+   2      3  Quin Testcase (90746)            1:24.08  1:24.08                      
+   3      1  Kai Madeup (90325)                 34.46    34.46                      
+   4      4  Gus Testcase (90944)             1:37.39  1:37.39                      
+   5      2  Yan Example (90949)                43.20    43.20                      
+   6      0  Vic Fictional (90340)               0.00                               
+ 
+ 
+ 
+ 
+User pressed 'PREV HEAT', now using Event 2 Heat 5 Race 6    02:12:08.72
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 2 Heat 6 Race 6    02:12:20.43
+ 
+ 
+User pressed 'PREV HEAT', now using Event 2 Heat 5 Race 6    02:12:39.42
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 2 Heat 6 Race 6    02:12:55.16
+Event 2 Heat 6 Race 6 started at 02:14:11.50
+ 
+ 
+Event #2   Heat 6    Race 6      Open 50 SC Meter Freestyle    (Start: 14:14:11)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      3  Gus Placeholder (90465)          1:09.42  1:09.42                      
+   2      4  Demi Nobody (90317)              1:15.65  1:15.65                      
+   3      5  Kai Invented (90604)             1:16.24  1:16.24                      
+   4      6  Lou van der Nobody (AFL) (9014   1:59.92  1:59.92                      
+   5      2  Eli Notreal (AFL) (90382)          52.00    52.00                      
+   6      1  Ada van der Fictional (AFL) (9     50.61    50.61                      
+ 
+ 
+Event 2 Heat 7 Race 7 started at 02:15:46.91
+ 
+ 
+Event #2   Heat 7    Race 7      Open 50 SC Meter Freestyle    (Start: 14:15:46)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      3  Sky Placeholder (90301)          1:33.80  1:33.80                      
+   2      0  Pip Placeholder (90200)             0.00                               
+   3      2  Kai Sample (90936)               1:08.21  1:08.21                      
+   4      4  Cleo Fictional (90581)           1:40.64  1:40.64                      
+   5      1  Max Example (90304)              1:05.72  1:05.72                      
+   6      0  NS                                  0.00                               
+ 
+ 
+Event 2 Heat 8 Race 8 started at 02:16:48.69
+ 
+ 
+Event #2   Heat 8    Race 8      Open 50 SC Meter Freestyle    (Start: 14:16:48)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      2  Lou Pretend (90657)                47.51    47.51                      
+   2      5  Lou Specimen (90673)             1:30.43  1:30.43                      
+   3      3  Cy Invented (AFL) (90854)          55.58    55.58                      
+   4      1  Jem Notreal (90283)                46.09    46.09                      
+   5      4  Lou Nobody (90610)               1:21.20  1:21.20                      
+   6      6  Hal Imaginary (90526)            2:03.34  2:03.34                      
+ 
+ 
+Event 2 Heat 9 Race 9 started at 02:17:56.98
+ 
+ 
+Event #2   Heat 9    Race 9      Open 50 SC Meter Freestyle    (Start: 14:17:56)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      4  Sky Invented (90544)             1:20.22  1:20.22                      
+   2      5  Arlo Fictional (90517)           1:42.29  1:42.29                      
+   3      1  Zed Specimen (AFL) (90897)         36.15    36.15                      
+   4      2  Bram Imaginary (AFL) (90700)       38.94    38.94                      
+   5      3  Lou Fictional (90444)              53.82    53.82                      
+   6      0  NS                                  0.00                               
+ 
+ 
+Event 2 Heat 10 Race 10 started at 02:19:24.27
+ 
+ 
+User pressed 'PREV HEAT', now using Event 2 Heat 9 Race 10    02:19:28.02
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 2 Heat 10 Race 10    02:19:32.98
+ 
+ 
+Event #2   Heat 10    Race 10      Open 50 SC Meter Freestyle    (Start: 14:19:24)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      6  Bram Placeholder (90576)         1:58.10  1:58.10                      
+   2      4  Xan Sample (90942)               1:52.05  1:52.05                      
+   3      2  Jem Pretend (AFL) (90357)          42.89    42.89                      
+   4      5  Ida Invented (90290)             1:56.76  1:56.76                      
+   5      3  Yan Specimen (90238)             1:30.43  1:30.43                      
+   6      1  Zed Notreal (90863)                40.96    40.96                      
+ 
+ 
+Event 2 Heat 11 Race 11 started at 02:21:00.67
+ 
+ 
+Event #2   Heat 11    Race 11      Open 50 SC Meter Freestyle    (Start: 14:21:00)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      4  Oz Pretend (90296)               1:43.44  1:43.44                      
+   2      3  Yan Imaginary (90355)            1:02.99  1:02.99                      
+   3      2  Ray Imaginary (90931)            1:01.28  1:01.28                      
+   4      1  Cy Example (90637)                 49.34    49.34                      
+   5      0  NS                                  0.00                               
+   6      0  NS                                  0.00                               
+ 
+ 
+Event 2 Heat 12 Race 12 started at 02:22:16.13
+ 
+ 
+Event #2   Heat 12    Race 12      Open 50 SC Meter Freestyle    (Start: 14:22:16)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      1  Wes van der Placeholder (90175     58.48    58.48                      
+   2      0  Jem Example (90702)                 0.00                               
+   3      2  Xan Placeholder (90226)          1:00.08  1:00.08                      
+   4      3  Tess Madeup (90206)              1:35.94  1:35.94                      
+   5      0  NS                                  0.00                               
+   6      0  NS                                  0.00                               
+ 
+ 
+Event 3 Heat 13 Race 13 started at 02:23:37.73
+ 
+ 
+Event #3   Heat 13    Race 13      Open 100 SC Meter Freestyle    (Start: 14:23:37)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      5  Dot Pretend (90362)              1:29.87  1:29.87                      
+   2      6  Jem Invented (90568)             1:36.43  1:36.43                      
+   3      1  Xan Notreal (90633)              1:00.43  1:00.43                      
+   4      4  Jem Madeup (90585)               1:14.18  1:14.18                      
+   5      2  Sky Nobody (AFL) (90322)         1:10.86  1:10.86                      
+   6      3  Ray Madeup (90514)               1:11.04  1:11.04                      
+ 
+ 
+Event 3 Heat 14 Race 14 started at 02:24:47.54
+ 
+ 
+Event #3   Heat 14    Race 14      Open 100 SC Meter Freestyle    (Start: 14:24:47)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      3  Bea Nobody (AFL) (90923)         1:44.35  1:44.35                      
+   2      0  Pip Notreal (AFL) (90779)           0.00                               
+   3      4  Lou Sample (90858)               1:44.48  1:44.48                      
+   4      1  Cleo Imaginary (90313)           1:26.71  1:26.71                      
+   5      2  Quin Madeup (90588)              1:33.72  1:33.72                      
+   6      0  Uma Pretend (90821)                 0.00                               
+ 
+ 
+Event 3 Heat 15 Race 15 started at 02:26:01.42
+ 
+ 
+Event #3   Heat 15    Race 15      Open 100 SC Meter Freestyle    (Start: 14:26:01)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      1  Ray Testcase (90598)             1:00.43  1:00.43                      
+   2      4  Uma Fictional (90366)            1:19.10  1:19.10                      
+   3      5  Fay Sample (90407)               1:47.13  1:47.13                      
+   4      2  Sky Pretend (AFL) (90236)        1:02.68  1:02.68                      
+   5      3  Kai Testcase (90809)             1:09.61  1:09.61                      
+   6      6  Gus Notreal (AFL) (90268)        1:58.90  1:58.90                      
+ 
+ 
+Event 3 Heat 16 Race 16 started at 02:27:07.19
+ 
+ 
+Event #3   Heat 16    Race 16      Open 100 SC Meter Freestyle    (Start: 14:27:07)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      1  Lou Sample (90528)                 58.07    58.07                      
+   2      2  Lou Madeup (AFL) (90834)         1:02.96  1:02.96                      
+   3      4  Eli Sample (90901)               1:34.33  1:34.33                      
+   4      3  Eli Pretend (90239)              1:20.83  1:20.83                      
+   5      0  Kai Example (AFL) (90494)           0.00                               
+   6      0  NS                                  0.00                               
+ 
+ 
+ 
+ 
+User pressed 'PREV HEAT', now using Event 3 Heat 16 Race 17    02:27:23.20
+ 
+ 
+User pressed 'NEXT HEAT', now using Event 3 Heat 17 Race 17    02:27:41.35
+Event 3 Heat 17 Race 17 started at 02:28:59.61
+ 
+ 
+(REVISED FROM EARLIER - USE WITH CAUTION)
+Event #3   Heat 17    Race 17      Open 100 SC Meter Freestyle    (Start: 14:28:59)
+ 
+LANE  PLACE  NAME                                TIME        A         B         C        
+ 
+   1      3  Jem Fictional (90727)            2:31.40  1:42.15   3:20.15            
+   2      2  Hal Placeholder (AFL) (90276)    1:44.43  1:44.43                      
+   3      1  Fay Nobody (AFL) (90885)         1:07.27  1:07.27                      
+   4      0  Vic Invented (AFL) (90959)          0.00                               
+   5      0  Tess Testcase (AFL) (90255)         0.00                               
+   6      0  NS                                  0.00                               
+ 
+ 
+ 
