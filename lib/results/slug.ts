@@ -1,5 +1,5 @@
 /**
- * The Results slug (CONTEXT.md): normalising, validating and generating the
+ * The Results slug (GLOSSARY.md): normalising, validating and generating the
  * part of a League's results address that identifies it. The database
  * enforces the same formats with check constraints (league_results_slug_format),
  * so a slug that passes here is one it will accept.
