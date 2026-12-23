@@ -30,15 +30,15 @@ export interface MemberRow {
 }
 
 /**
- * An Organization's Members with their Admin status. An Admin can make a
+ * An Association's Members with their Admin status. An Admin can make a
  * Member an Admin, demote an Admin, or remove a Member. The database
  * refuses to demote or remove the last Admin, and the reason is shown here.
  */
 export function MembersList({
-  organizationId,
+  associationId,
   rows,
 }: {
-  organizationId: number;
+  associationId: number;
   rows: MemberRow[];
 }) {
   const [isPending, startTransition] = useTransition();
@@ -69,7 +69,7 @@ export function MembersList({
               disabled={isPending}
               onClick={() =>
                 run(() =>
-                  setMemberAdmin(organizationId, row.userId, !row.isAdmin),
+                  setMemberAdmin(associationId, row.userId, !row.isAdmin),
                 )
               }
             >
@@ -85,7 +85,7 @@ export function MembersList({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Remove {row.email}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    They lose access to every league of this organization,
+                    They lose access to every league of this association,
                     including the Default team and all league teams.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
@@ -93,7 +93,7 @@ export function MembersList({
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() =>
-                      run(() => removeMember(organizationId, row.userId))
+                      run(() => removeMember(associationId, row.userId))
                     }
                   >
                     Remove

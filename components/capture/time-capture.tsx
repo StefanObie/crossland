@@ -71,7 +71,7 @@ export interface RemoteLeagueRace {
 }
 
 export function TimeCapture({
-  organizationId,
+  associationId,
   leagueId,
   runHeat,
   modes,
@@ -83,7 +83,7 @@ export function TimeCapture({
   remoteLeagueRace,
   remoteHeatClosed,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   runHeat: number;
   /** The heat screens this Member can switch to. */
@@ -472,7 +472,7 @@ export function TimeCapture({
       </AlertDialog>
 
       <HeatContextBar
-        organizationId={organizationId}
+        associationId={associationId}
         leagueId={leagueId}
         mode="timer"
         modes={modes}

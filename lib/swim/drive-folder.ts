@@ -1,5 +1,5 @@
 /**
- * Finding a League's Swim results file in its Organization's Swim folder
+ * Finding a League's Swim results file in its Association's Swim folder
  * (#71). The Swim folder holds one League folder per League, named
  * "<league name> - <league date>", and the League folder holds the Swim
  * results file, its one .txt: the per-heat times-only files Time Drops also

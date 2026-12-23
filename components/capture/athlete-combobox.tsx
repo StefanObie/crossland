@@ -28,7 +28,7 @@ export interface AthleteOption {
 
 /**
  * Athlete number or name search (§4.5's "reassign athlete by number or name
- * search"). Searches every athlete of the Organization, not just this heat's
+ * search"). Searches every athlete of the Association, not just this heat's
  * roster — an athlete can be reassigned in from wherever they actually ran,
  * or from off the Start list.
  */

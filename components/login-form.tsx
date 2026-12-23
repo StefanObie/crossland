@@ -31,7 +31,7 @@ const initialOtpState: RequestOtpState = {};
 
 export function LoginForm({
   className,
-  next = "/organizations",
+  next = "/associations",
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & {
   /** A path on this site to go to once signed in. */

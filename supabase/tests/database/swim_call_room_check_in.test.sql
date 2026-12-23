@@ -2,10 +2,10 @@
 -- undo it, one swim check-in per athlete per League, kept apart from the run
 -- check-in, and never locked: a Closed run heat doesn't stop them.
 --
--- Organization A runs League 1, with athletes 7 and 8 in swim heat 1,
+-- Association A runs League 1, with athletes 7 and 8 in swim heat 1,
 -- athlete 9 in swim heat 2 and athlete 10, a Late entry, with no swim slot.
 -- Run heat 1 is Closed. On its team are a Caller, an Official, a Timekeeper
--- and a Placer; one more Member is on no team at all. Organization B's
+-- and a Placer; one more Member is on no team at all. Association B's
 -- Member is an outsider.
 
 begin;
@@ -14,7 +14,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(16);
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'org-admin@swimcheckin.test'),
+  ('00000000-0000-0000-0000-00000000000a', 'association-admin@swimcheckin.test'),
   ('00000000-0000-0000-0000-0000000000ca', 'caller@swimcheckin.test'),
   ('00000000-0000-0000-0000-0000000000f1', 'official@swimcheckin.test'),
   ('00000000-0000-0000-0000-0000000000e1', 'timekeeper@swimcheckin.test'),
@@ -22,11 +22,11 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000099', 'bystander@swimcheckin.test'),
   ('00000000-0000-0000-0000-0000000000b1', 'outsider@swimcheckin.test');
 
-insert into organization (id, name) overriding system value values
-  (921, 'Organization A'),
-  (922, 'Organization B');
+insert into association (id, name) overriding system value values
+  (921, 'Association A'),
+  (922, 'Association B');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (921, '00000000-0000-0000-0000-00000000000a', true),
   (921, '00000000-0000-0000-0000-0000000000ca', false),
   (921, '00000000-0000-0000-0000-0000000000f1', false),
@@ -35,7 +35,7 @@ insert into organization_member (organization_id, user_id, is_admin) values
   (921, '00000000-0000-0000-0000-000000000099', false),
   (922, '00000000-0000-0000-0000-0000000000b1', false);
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (921, 'League 1', '2026-01-01', 2026, 921);
 
 insert into league_team_member (league_id, user_id, role) values
@@ -44,7 +44,7 @@ insert into league_team_member (league_id, user_id, role) values
   (921, '00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
   (921, '00000000-0000-0000-0000-0000000000d1', 'placer');
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (921, 7, 'Athlete Seven', 'M'),
   (921, 8, 'Athlete Eight', 'F'),
   (921, 9, 'Athlete Nine', 'F'),

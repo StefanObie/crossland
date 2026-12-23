@@ -9,7 +9,7 @@ import {
   headerModel,
   type HeaderLeague,
   type HeaderModel,
-  type HeaderOrganization,
+  type HeaderAssociation,
 } from "@/lib/header/header";
 import { leagueAddress } from "@/lib/leagues/address";
 
@@ -37,13 +37,13 @@ export interface NavScreen {
 
 export interface NavModel {
   header: HeaderModel;
-  organization: { href: string; active: boolean };
+  association: { href: string; active: boolean };
   /** The League the navigation is about: the open one, otherwise the
-   * Organization's nearest. Null when the Member can see no League in it. */
+   * Association's nearest. Null when the Member can see no League in it. */
   league: {
     id: number;
     label: string;
-    organizationId: number;
+    associationId: number;
     options: HeaderLeague[];
     canCreate: boolean;
     home: { href: string; active: boolean };
@@ -55,10 +55,10 @@ export interface NavModel {
   heatScreen: boolean;
 }
 
-const LEAGUE_PATH = /^\/organizations\/(\d+)(?:\/leagues\/(\d+))?(?:\/|$)/;
+const LEAGUE_PATH = /^\/associations\/(\d+)(?:\/leagues\/(\d+))?(?:\/|$)/;
 
 const HEAT_SCREEN_PATH =
-  /^\/organizations\/\d+\/leagues\/\d+\/(?:timer|position|reconcile|call-room|call-room\/swim)\/\d+\/?$/;
+  /^\/associations\/\d+\/leagues\/\d+\/(?:timer|position|reconcile|call-room|call-room\/swim)\/\d+\/?$/;
 
 /** Whether a path is one of the per-heat screens (ADR 0004 addresses). */
 export function isHeatScreen(pathname: string): boolean {
@@ -94,56 +94,56 @@ export function counterpartHeat(heat: number, heats: number[]): number | null {
 /** What the fixed navigation shows for a page, and where each link goes. */
 export function navModel({
   pathname,
-  organizations,
+  associations,
   leagues,
   team,
   remembered,
   today,
 }: {
   pathname: string;
-  organizations: HeaderOrganization[];
+  associations: HeaderAssociation[];
   leagues: HeaderLeague[];
   team: NavTeamEntry[];
   remembered: number | null;
   today: string;
 }): NavModel {
-  const header = headerModel({ pathname, organizations, leagues, remembered });
+  const header = headerModel({ pathname, associations, leagues, remembered });
   const match = pathname.match(LEAGUE_PATH);
-  const organizationId = match ? Number(match[1]) : remembered;
-  const organization = organizations.find((o) => o.id === organizationId);
+  const associationId = match ? Number(match[1]) : remembered;
+  const association = associations.find((a) => a.id === associationId);
   const heatScreen = isHeatScreen(pathname);
 
-  if (!organization) {
+  if (!association) {
     return {
       header,
-      organization: { href: "/organizations", active: false },
+      association: { href: "/associations", active: false },
       league: null,
       heatScreen,
     };
   }
 
   const options = leagues
-    .filter((l) => l.organizationId === organization.id)
+    .filter((l) => l.associationId === association.id)
     .sort((a, b) => b.leagueDate.localeCompare(a.leagueDate));
   const open = match?.[2]
     ? options.find((l) => l.id === Number(match[2]))
     : undefined;
   const chosen = open ?? nearestLeague(options, today);
 
-  const organizationHref = `/organizations/${organization.id}`;
+  const associationHref = `/associations/${association.id}`;
   return {
     header,
-    organization: {
-      href: organizationHref,
-      active: pathname === organizationHref,
+    association: {
+      href: associationHref,
+      active: pathname === associationHref,
     },
     league: chosen && {
       id: chosen.id,
       label: chosen.name,
-      organizationId: organization.id,
+      associationId: association.id,
       options,
-      canCreate: organization.isAdmin,
-      ...leagueLinks(chosen, organization, team, pathname),
+      canCreate: association.isAdmin,
+      ...leagueLinks(chosen, association, team, pathname),
     },
     heatScreen,
   };
@@ -151,13 +151,13 @@ export function navModel({
 
 function leagueLinks(
   league: HeaderLeague,
-  organization: HeaderOrganization,
+  association: HeaderAssociation,
   team: NavTeamEntry[],
   pathname: string,
 ) {
-  const ref = { organizationId: organization.id, leagueId: league.id };
+  const ref = { associationId: association.id, leagueId: league.id };
   const access: LeagueAccess = {
-    isAdmin: organization.isAdmin,
+    isAdmin: association.isAdmin,
     roles: team.filter((e) => e.leagueId === league.id).map((e) => e.role),
   };
   const within = (href: string) =>

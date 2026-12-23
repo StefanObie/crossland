@@ -13,24 +13,24 @@
 --           athlete 90021 from heat 3, so the Position screen reads 11 / 10.
 --   Heat 3: start list only, not started, for trying the capture screens.
 --
--- League 1 belongs to Gauteng North Biathlon, which the organizations
--- migration creates. Sign in locally with one of these emails (the code
+-- League 1 belongs to Gauteng North Biathlon, which a migration
+-- creates. Sign in locally with one of these emails (the code
 -- arrives in Mailpit), or open a signed-in browser with `npm run sign-in
 -- <role>`, to see League 1 as that Role:
 --
---   admin@example.com       Admin of the Organization
+--   admin@example.com       Admin of the Association
 --   timekeeper@example.com  Timekeeper on League 1's team
 --   placer@example.com      Placer on League 1's team
 --   caller@example.com      Caller on League 1's team
 --
--- The same three make up the Organization's Default team, so a League
+-- The same three make up the Association's Default team, so a League
 -- created locally starts with them on its team.
 --
--- Any other email signs in to an account with no Organization and sees no
+-- Any other email signs in to an account with no Association and sees no
 -- leagues.
 
-insert into athlete (organization_id, athlete_no, full_name, gender)
-select (select id from organization where name = 'Gauteng North Biathlon'), athlete_no, full_name, gender::gender from (values
+insert into athlete (association_id, athlete_no, full_name, gender)
+select (select id from association where name = 'Gauteng North Biathlon'), athlete_no, full_name, gender::gender from (values
   (90001, 'Adam Fictional', 'M'),
   (90002, 'Bella Madeup', 'F'),
   (90003, 'Caleb Pretend', 'M'),
@@ -67,7 +67,7 @@ select (select id from organization where name = 'Gauteng North Biathlon'), athl
 update athlete set birth_year = v.birth_year
 from (values (90021, 1990), (90023, 1979), (90024, 1988), (90025, 1970), (90026, 1975)) as v (athlete_no, birth_year)
 where athlete.athlete_no = v.athlete_no
-  and athlete.organization_id = (select id from organization where name = 'Gauteng North Biathlon');
+  and athlete.association_id = (select id from association where name = 'Gauteng North Biathlon');
 
 -- The token columns are empty strings, not null: GoTrue fails to load a user
 -- whose token columns are null.
@@ -125,9 +125,9 @@ insert into auth.identities (
     'email', now(), now(), now()
   );
 
-insert into organization_member (organization_id, user_id, is_admin)
+insert into association_member (association_id, user_id, is_admin)
 select id, user_id::uuid, is_admin
-from organization, (values
+from association, (values
   ('00000000-0000-0000-0000-0000000000a1', true),
   ('00000000-0000-0000-0000-0000000000a2', false),
   ('00000000-0000-0000-0000-0000000000a3', false),
@@ -135,9 +135,9 @@ from organization, (values
 ) as v (user_id, is_admin)
 where name = 'Gauteng North Biathlon';
 
-insert into league (id, name, league_date, season, organization_id) overriding system value
+insert into league (id, name, league_date, season, association_id) overriding system value
 select 1, 'League 1', '2026-08-25', 2026, id
-from organization where name = 'Gauteng North Biathlon';
+from association where name = 'Gauteng North Biathlon';
 
 select setval(pg_get_serial_sequence('league', 'id'), (select max(id) from league));
 
@@ -147,9 +147,9 @@ insert into league_team_member (league_id, user_id, role) values
   (1, '00000000-0000-0000-0000-0000000000a4', 'caller');
 
 -- After League 1, so it isn't copied onto League 1's team a second time.
-insert into default_team_member (organization_id, user_id, role)
+insert into default_team_member (association_id, user_id, role)
 select id, user_id::uuid, role::league_role
-from organization, (values
+from association, (values
   ('00000000-0000-0000-0000-0000000000a2', 'timekeeper'),
   ('00000000-0000-0000-0000-0000000000a3', 'placer'),
   ('00000000-0000-0000-0000-0000000000a4', 'caller')
@@ -245,9 +245,9 @@ insert into position_capture (id, league_id, run_heat, position, athlete_no, dev
 -- show the age bonus: 90023's
 -- bonus puts 90023 ahead of 90029, who is faster but has no birth year, and 90021 has
 -- a birth year but only a swim, so no bonus.
-insert into league (id, name, league_date, season, organization_id) overriding system value
+insert into league (id, name, league_date, season, association_id) overriding system value
 select 2, 'Results Demo', '2026-09-26', 2026, id
-from organization where name = 'Gauteng North Biathlon';
+from association where name = 'Gauteng North Biathlon';
 
 select setval(pg_get_serial_sequence('league', 'id'), (select max(id) from league));
 

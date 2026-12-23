@@ -16,21 +16,21 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { LEAGUE_ROLES, ROLE_LABEL, type LeagueRole } from "@/lib/access/roles";
-import type { TeamChangeResult } from "@/lib/organizations/team-rows";
+import type { TeamChangeResult } from "@/lib/associations/team-rows";
 
 /**
- * Adds someone to one League's team: a Member of the Organization who isn't on
+ * Adds someone to one League's team: a Member of the Association who isn't on
  * it yet, or anyone else by invitation to this League.
  */
 export function AddTeamMember({
-  organizationId,
+  associationId,
   league,
   candidates,
   setRole,
 }: {
-  organizationId: number;
+  associationId: number;
   league: { id: number; name: string };
-  /** The Organization's Members not on this League's team. */
+  /** The Association's Members not on this League's team. */
   candidates: { userId: string; email: string }[];
   setRole: (
     userId: string,
@@ -131,7 +131,7 @@ export function AddTeamMember({
           }
         >
           <h3 className="text-sm font-medium">Invite someone new</h3>
-          <InviteForm organizationId={organizationId} league={league} />
+          <InviteForm associationId={associationId} league={league} />
         </section>
       </DialogContent>
     </Dialog>

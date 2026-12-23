@@ -88,7 +88,7 @@ async function main() {
     writeFileSync(file, JSON.stringify(state), { mode: 0o600 });
     browser("open", "--browser=chromium", "--mobile");
     browser("state-load", file);
-    browser("goto", new URL("/organizations", appUrl).href);
+    browser("goto", new URL("/associations", appUrl).href);
   } finally {
     rmSync(dir, { recursive: true });
   }

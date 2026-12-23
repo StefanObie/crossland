@@ -2,25 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { headerModel } from "@/lib/header/header";
 
-const organizations = [
+const associations = [
   { id: 1, name: "Gauteng North", isAdmin: true },
   { id: 2, name: "Western Cape", isAdmin: false },
 ];
 const leagues = [
-  { id: 10, name: "Round 1", leagueDate: "2026-03-01", organizationId: 1 },
-  { id: 11, name: "Round 2", leagueDate: "2026-05-01", organizationId: 1 },
-  { id: 20, name: "Cape Cup", leagueDate: "2026-04-01", organizationId: 2 },
+  { id: 10, name: "Round 1", leagueDate: "2026-03-01", associationId: 1 },
+  { id: 11, name: "Round 2", leagueDate: "2026-05-01", associationId: 1 },
+  { id: 20, name: "Cape Cup", leagueDate: "2026-04-01", associationId: 2 },
 ];
 
 describe("headerModel", () => {
-  it("shows the Organization and no League switcher on an Organization page", () => {
+  it("shows the Association and no League switcher on an Association page", () => {
     const model = headerModel({
-      pathname: "/organizations/1",
-      organizations,
+      pathname: "/associations/1",
+      associations,
       leagues,
       remembered: null,
     });
-    expect(model.organization).toEqual({
+    expect(model.association).toEqual({
       kind: "switcher",
       label: "Gauteng North",
     });
@@ -29,8 +29,8 @@ describe("headerModel", () => {
 
   it("shows the League switcher inside a League, newest date first", () => {
     const model = headerModel({
-      pathname: "/organizations/1/leagues/10/timer/2",
-      organizations,
+      pathname: "/associations/1/leagues/10/timer/2",
+      associations,
       leagues,
       remembered: null,
     });
@@ -40,14 +40,14 @@ describe("headerModel", () => {
 
   it("offers New league only to Admins", () => {
     const admin = headerModel({
-      pathname: "/organizations/1/leagues/10",
-      organizations,
+      pathname: "/associations/1/leagues/10",
+      associations,
       leagues,
       remembered: null,
     });
     const member = headerModel({
-      pathname: "/organizations/2/leagues/20",
-      organizations,
+      pathname: "/associations/2/leagues/20",
+      associations,
       leagues,
       remembered: null,
     });
@@ -55,56 +55,56 @@ describe("headerModel", () => {
     expect(member.league?.canCreate).toBe(false);
   });
 
-  it("falls back to the remembered Organization on Profile", () => {
+  it("falls back to the remembered Association on Profile", () => {
     const model = headerModel({
       pathname: "/profile",
-      organizations,
+      associations,
       leagues,
       remembered: 2,
     });
-    expect(model.organization).toEqual({
+    expect(model.association).toEqual({
       kind: "switcher",
       label: "Western Cape",
     });
     expect(model.league).toBeNull();
   });
 
-  it("says Select organization when nothing is remembered or it's stale", () => {
+  it("says Select association when nothing is remembered or it's stale", () => {
     for (const remembered of [null, 99]) {
       const model = headerModel({
-        pathname: "/organizations/pending-invitation",
-        organizations,
+        pathname: "/associations/pending-invitation",
+        associations,
         leagues,
         remembered,
       });
-      expect(model.organization).toEqual({
+      expect(model.association).toEqual({
         kind: "switcher",
-        label: "Select organization",
+        label: "Select association",
       });
     }
   });
 
-  it("shows plain New organization text on the create page", () => {
+  it("shows plain New association text on the create page", () => {
     const model = headerModel({
-      pathname: "/organizations/new",
-      organizations: [],
+      pathname: "/associations/new",
+      associations: [],
       leagues: [],
       remembered: null,
     });
-    expect(model.organization).toEqual({
+    expect(model.association).toEqual({
       kind: "text",
-      label: "New organization",
+      label: "New association",
     });
   });
 
-  it("treats an Organization the user isn't in as the fallback", () => {
+  it("treats an Association the user isn't in as the fallback", () => {
     const model = headerModel({
-      pathname: "/organizations/99/leagues/5",
-      organizations,
+      pathname: "/associations/99/leagues/5",
+      associations,
       leagues,
       remembered: null,
     });
-    expect(model.organization.label).toBe("Select organization");
+    expect(model.association.label).toBe("Select association");
     expect(model.league).toBeNull();
   });
 });

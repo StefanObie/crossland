@@ -1,18 +1,18 @@
 import { updateSession } from "@/lib/supabase/proxy";
-import { ORGANIZATION_COOKIE } from "@/lib/organizations/landing";
+import { ASSOCIATION_COOKIE } from "@/lib/associations/landing";
 import { type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
   const response = await updateSession(request);
 
-  // Visiting any page of an Organization remembers it, for where bare
-  // /organizations and /leagues land next time. Server Components can't set
+  // Visiting any page of an Association remembers it, for where bare
+  // /associations and /leagues land next time. Server Components can't set
   // cookies, so it's done here.
   const visited = request.nextUrl.pathname.match(
-    /^\/organizations\/(\d+)(?:\/|$)/,
+    /^\/associations\/(\d+)(?:\/|$)/,
   );
   if (visited && !response.headers.has("location")) {
-    response.cookies.set(ORGANIZATION_COOKIE, visited[1], {
+    response.cookies.set(ASSOCIATION_COOKIE, visited[1], {
       path: "/",
       maxAge: 60 * 60 * 24 * 365,
       sameSite: "lax",

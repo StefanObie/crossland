@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 // The old League list is gone: bare /leagues lands the same place bare
-// /organizations does.
+// /associations does.
 export default function LeaguesPage() {
-  redirect("/organizations");
+  redirect("/associations");
 }

@@ -34,7 +34,7 @@ function clockTime(iso: string): string {
 }
 
 /**
- * Fetching the Swim results file from the Organization's Swim folder (#71):
+ * Fetching the Swim results file from the Association's Swim folder (#71):
  * the button, and whatever the last fetch needs from the Official next.
  */
 export function SwimDriveFetch({
@@ -82,8 +82,8 @@ export function SwimDriveFetch({
 
       {state?.status === "no-swim-folder" && (
         <p className="text-sm text-muted-foreground">
-          No Swim folder is set for this organization yet. An Admin sets it on
-          the organization&apos;s Swim folder tab.
+          No Swim folder is set for this association yet. An Admin sets it on
+          the association&apos;s Swim folder tab.
         </p>
       )}
 

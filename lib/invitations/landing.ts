@@ -10,23 +10,23 @@ const SCREEN: Partial<Record<LeagueRole, LeagueScreenAddress>> = {
 /**
  * Where an invitee lands once their Invitation is accepted: the League
  * screen for their Role (Caller, Timekeeper, Placer), the League page
- * (Official), or the Organization address (Default team, no Role, or a League
+ * (Official), or the Association address (Default team, no Role, or a League
  * that has since gone, which comes back with no league).
  */
 export function landingPath(landing: {
-  organizationId: number;
+  associationId: number;
   role: LeagueRole | null;
   leagueId: number | null;
 }): string {
   if (landing.role !== null && landing.leagueId !== null) {
     const league = {
-      organizationId: landing.organizationId,
+      associationId: landing.associationId,
       leagueId: landing.leagueId,
     };
     const screen = SCREEN[landing.role];
     return screen ? leagueAddress(league, screen) : leagueAddress(league);
   }
-  return `/organizations/${landing.organizationId}`;
+  return `/associations/${landing.associationId}`;
 }
 
 export type AcceptDecision =

@@ -4,11 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { resultsLink } from "@/lib/results/link";
 
 export async function ResultsLink({
-  organizationId,
+  associationId,
   leagueId,
   isAdmin,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   isAdmin: boolean;
 }) {
@@ -25,7 +25,7 @@ export async function ResultsLink({
     visibility: league.visibility,
     slug: league.results_slug,
     isAdmin,
-    organizationId,
+    associationId,
     leagueId,
   });
 

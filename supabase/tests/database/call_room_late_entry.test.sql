@@ -1,10 +1,10 @@
--- A Caller adds an athlete of the Organization to the Start list on
+-- A Caller adds an athlete of the Association to the Start list on
 -- check-in (#68): public.check_in_late_entry adds a Late entry in the heat
 -- being called, with no swim slot and the age group of the athlete's latest
 -- entry, and checks them in. It opens nothing else to Callers: they still
 -- can't write entries or athletes themselves.
 --
--- Organization 971 runs League 971, with athletes 7 and 8 in heat 1 and
+-- Association 971 runs League 971, with athletes 7 and 8 in heat 1 and
 -- heat 2 Closed with athlete 9 in it. Athlete 90104 raced in League 972 in
 -- U15 and athlete 90105 was never entered. On League 971's team are a Caller
 -- and a Placer; another Caller is only on League 972's team.
@@ -19,16 +19,16 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000001d1', 'placer@late-check-in.test'),
   ('00000000-0000-0000-0000-0000000001cb', 'other-caller@late-check-in.test');
 
-insert into organization (id, name) overriding system value values
-  (971, 'Late Check-in Org'),
-  (972, 'Other Org');
+insert into association (id, name) overriding system value values
+  (971, 'Late Check-in Association'),
+  (972, 'Other Association');
 
-insert into organization_member (organization_id, user_id) values
+insert into association_member (association_id, user_id) values
   (971, '00000000-0000-0000-0000-0000000001ca'),
   (971, '00000000-0000-0000-0000-0000000001d1'),
   (971, '00000000-0000-0000-0000-0000000001cb');
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (971, 'League 1', '2027-02-07', 2027, 971),
   (972, 'League 0', '2027-01-31', 2027, 971);
 
@@ -37,13 +37,13 @@ insert into league_team_member (league_id, user_id, role) values
   (971, '00000000-0000-0000-0000-0000000001d1', 'placer'),
   (972, '00000000-0000-0000-0000-0000000001cb', 'caller');
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (971, 7, 'Athlete Seven', 'M'),
   (971, 8, 'Athlete Eight', 'F'),
   (971, 9, 'Athlete Nine', 'F'),
   (971, 90104, 'Raced Before', 'M'),
   (971, 90105, 'Never Entered', 'F'),
-  (972, 5000, 'Other Org Athlete', 'M');
+  (972, 5000, 'Other Association Athlete', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
   (971, 7, 1, 1, 1, 'U13'),
@@ -64,7 +64,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000001ca", 
 
 select lives_ok(
   $$ select public.check_in_late_entry(971, 90104, 1) $$,
-  'a Caller can add an athlete of the Organization not on the Start list'
+  'a Caller can add an athlete of the Association not on the Start list'
 );
 select results_eq(
   $$ select run_heat, swim_heat, swim_lane, age_group_code
@@ -101,7 +101,7 @@ select results_eq(
 select throws_ok(
   $$ select public.check_in_late_entry(971, 5000, 1) $$,
   '22023', null,
-  'a number that belongs to no athlete of the Organization is refused'
+  'a number that belongs to no athlete of the Association is refused'
 );
 select throws_ok(
   $$ select public.check_in_late_entry(971, 90105, 1) $$,
@@ -144,7 +144,7 @@ select results_eq(
   'a Caller still can''t change an existing entry'
 );
 select throws_ok(
-  $$ insert into athlete (organization_id, athlete_no, full_name, gender)
+  $$ insert into athlete (association_id, athlete_no, full_name, gender)
      values (971, 7777, 'Brand New', 'M') $$,
   '42501', null,
   'a Caller still can''t create an athlete'

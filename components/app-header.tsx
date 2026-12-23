@@ -3,10 +3,10 @@ import { cookies } from "next/headers";
 import { AppNavigation } from "@/components/app-navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
-  ORGANIZATION_COOKIE,
-  rememberedOrganizationId,
+  ASSOCIATION_COOKIE,
+  rememberedAssociationId,
   resolveLanding,
-} from "@/lib/organizations/landing";
+} from "@/lib/associations/landing";
 import { leagueToday } from "@/lib/leagues/today";
 
 /** Loads what the fixed navigation lists, for the signed-in user. */
@@ -23,10 +23,10 @@ export async function AppHeader() {
     cookieStore,
   ] = await Promise.all([
     supabase
-      .from("organization_member")
-      .select("is_admin, organization(id, name)")
+      .from("association_member")
+      .select("is_admin, association(id, name)")
       .eq("user_id", userId),
-    supabase.from("league").select("id, name, league_date, organization_id"),
+    supabase.from("league").select("id, name, league_date, association_id"),
     supabase
       .from("league_team_member")
       .select("league_id, role")
@@ -38,28 +38,28 @@ export async function AppHeader() {
   if (leaguesError) throw new Error(leaguesError.message);
   if (teamError) throw new Error(teamError.message);
 
-  const organizations = (memberships ?? [])
+  const associations = (memberships ?? [])
     .map((m) => ({
-      id: m.organization.id,
-      name: m.organization.name,
+      id: m.association.id,
+      name: m.association.name,
       isAdmin: m.is_admin,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  // The remembered Organization, or a Member's only one.
+  // The remembered Association, or a Member's only one.
   const landing = resolveLanding(
-    organizations.map((o) => o.id),
-    rememberedOrganizationId(cookieStore.get(ORGANIZATION_COOKIE)?.value),
+    associations.map((a) => a.id),
+    rememberedAssociationId(cookieStore.get(ASSOCIATION_COOKIE)?.value),
   );
 
   return (
     <AppNavigation
-      organizations={organizations}
+      associations={associations}
       leagues={(leagues ?? []).map((l) => ({
         id: l.id,
         name: l.name,
         leagueDate: l.league_date,
-        organizationId: l.organization_id,
+        associationId: l.association_id,
       }))}
       team={(team ?? []).map((t) => ({ leagueId: t.league_id, role: t.role }))}
       remembered={landing === "picker" ? null : landing}

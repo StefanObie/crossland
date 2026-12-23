@@ -11,7 +11,7 @@ import type { ResultsAthleteRow, ResultsPointsRow } from "./shape";
 export interface LeagueResults {
   league_id: number;
   name: string;
-  organization_name: string;
+  association_name: string;
   league_date: string;
   season: number;
   visibility: "public" | "protected";

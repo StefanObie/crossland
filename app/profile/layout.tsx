@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
 
-// Auth-gated like /organizations, and for the same reason blocks on the
+// Auth-gated like /associations, and for the same reason blocks on the
 // session.
 export const instant = false;
 

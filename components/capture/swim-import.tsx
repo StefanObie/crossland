@@ -171,13 +171,13 @@ type Polling = PollingStatus & {
 type Change = "new" | "updated" | "unchanged" | "overrides-manual";
 
 export function SwimImport({
-  organizationId,
+  associationId,
   leagueId,
   leagueName,
   roster,
   existing,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   leagueName: string;
   roster: RosterEntry[];
@@ -277,7 +277,7 @@ export function SwimImport({
   }
 
   const fetchLatest = () =>
-    runFetch(() => fetchSwimResultsFile({ organizationId, leagueId }));
+    runFetch(() => fetchSwimResultsFile({ associationId, leagueId }));
 
   function updateRow(localId: string, patch: Partial<ResolvedSwimRow>) {
     setRows((prev) =>
@@ -367,7 +367,7 @@ export function SwimImport({
     setSaveError(null);
     startSaving(async () => {
       const result = await saveSwimResults(
-        { organizationId, leagueId },
+        { associationId, leagueId },
         stage.name === "review" ? stage.fileName : "",
         savableRows.map(toInput),
         {
@@ -412,7 +412,7 @@ export function SwimImport({
     if (!polling || isSaving || isFetching) return;
 
     const result = await pollSwimResultsFile(
-      { organizationId, leagueId },
+      { associationId, leagueId },
       polling.lastRead,
     );
     const checkedAt = new Date().toISOString();
@@ -455,7 +455,7 @@ export function SwimImport({
     let heldCount = plan.held.length;
     if (plan.autoSave.length > 0) {
       const saveResult = await autoSaveSwimResults(
-        { organizationId, leagueId },
+        { associationId, leagueId },
         result.file.name,
         plan.autoSave.map(toInput),
         drive,
@@ -575,7 +575,7 @@ export function SwimImport({
       onFetch={requestFetch}
       onChooseFolder={(folderId) =>
         runFetch(() =>
-          chooseLeagueFolder({ organizationId, leagueId }, folderId),
+          chooseLeagueFolder({ associationId, leagueId }, folderId),
         )
       }
     />

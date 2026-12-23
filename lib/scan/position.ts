@@ -48,14 +48,14 @@ export function positionRowAction(
   return filledSkip ? "undo-fill" : null;
 }
 
-/** An athlete of the League's Organization, on the Start list or not. */
-export interface OrganizationAthlete {
+/** An athlete of the League's Association, on the Start list or not. */
+export interface AssociationAthlete {
   athleteNo: number;
   fullName: string;
 }
 
 /** An athlete on this League's Start list, and the heat they're rostered in. */
-export interface LeagueRosterAthlete extends OrganizationAthlete {
+export interface LeagueRosterAthlete extends AssociationAthlete {
   runHeat: number;
 }
 
@@ -63,27 +63,27 @@ export type ScanOutcome =
   /** Record the Capture. */
   | { kind: "record"; athlete: LeagueRosterAthlete }
   /** Already has an active Capture in this heat; record nothing. */
-  | { kind: "already-captured"; athlete: OrganizationAthlete }
+  | { kind: "already-captured"; athlete: AssociationAthlete }
   /** Rostered in another heat. Confirm, then record. */
   | { kind: "other-heat"; athlete: LeagueRosterAthlete }
   /**
-   * An athlete of the Organization who isn't on the Start list. Confirm,
+   * An athlete of the Association who isn't on the Start list. Confirm,
    * then record; Reconcile turns them into a Late entry.
    */
-  | { kind: "not-on-start-list"; athlete: OrganizationAthlete }
-  /** No athlete of the Organization has this number. */
+  | { kind: "not-on-start-list"; athlete: AssociationAthlete }
+  /** No athlete of the Association has this number. */
   | { kind: "unknown"; athleteNo: number };
 
 /**
  * What scanning or typing `athleteNo` on heat `runHeat`'s Position screen
  * should do. The finishing order is never lost, so any athlete of the
- * Organization can be captured; mismatches are resolved in Reconcile.
+ * Association can be captured; mismatches are resolved in Reconcile.
  */
 export function scanOutcome(
   athleteNo: number,
   runHeat: number,
   leagueRoster: readonly LeagueRosterAthlete[],
-  athletes: readonly OrganizationAthlete[],
+  athletes: readonly AssociationAthlete[],
   captures: readonly PositionCaptureFacts[],
 ): ScanOutcome {
   const entered = leagueRoster.find((a) => a.athleteNo === athleteNo);
@@ -118,7 +118,7 @@ export function scanOutcomeMessage(outcome: ScanOutcome): string | null {
     case "already-captured":
       return `Athlete ${outcome.athlete.athleteNo} ${outcome.athlete.fullName} is already captured in this heat.`;
     case "unknown":
-      return `Athlete ${outcome.athleteNo} is not an athlete of this organization.`;
+      return `Athlete ${outcome.athleteNo} is not an athlete of this association.`;
     default:
       return null;
   }

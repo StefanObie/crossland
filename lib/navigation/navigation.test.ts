@@ -7,17 +7,17 @@ import {
   nearestLeague,
 } from "@/lib/navigation/navigation";
 
-const organizations = [
+const associations = [
   { id: 1, name: "Gauteng North", isAdmin: false },
   { id: 2, name: "Western Cape", isAdmin: true },
 ];
 const leagues = [
-  { id: 10, name: "Round 1", leagueDate: "2026-03-01", organizationId: 1 },
-  { id: 11, name: "Round 2", leagueDate: "2026-05-01", organizationId: 1 },
-  { id: 12, name: "Round 3", leagueDate: "2026-07-01", organizationId: 1 },
-  { id: 20, name: "Cape Cup", leagueDate: "2026-04-01", organizationId: 2 },
+  { id: 10, name: "Round 1", leagueDate: "2026-03-01", associationId: 1 },
+  { id: 11, name: "Round 2", leagueDate: "2026-05-01", associationId: 1 },
+  { id: 12, name: "Round 3", leagueDate: "2026-07-01", associationId: 1 },
+  { id: 20, name: "Cape Cup", leagueDate: "2026-04-01", associationId: 2 },
 ];
-const home = "/organizations/1/leagues/11";
+const home = "/associations/1/leagues/11";
 
 const model = (
   pathname: string,
@@ -25,7 +25,7 @@ const model = (
 ) =>
   navModel({
     pathname,
-    organizations,
+    associations,
     leagues,
     team: [{ leagueId: 11, role: "official" }],
     remembered: 1,
@@ -79,7 +79,7 @@ describe("isHeatScreen", () => {
     expect(isHeatScreen(`${home}/call-room`)).toBe(false);
     expect(isHeatScreen(`${home}/call-room/swim`)).toBe(false);
     expect(isHeatScreen(`${home}/medals`)).toBe(false);
-    expect(isHeatScreen("/organizations/1")).toBe(false);
+    expect(isHeatScreen("/associations/1")).toBe(false);
   });
 });
 
@@ -108,13 +108,13 @@ describe("navModel", () => {
   });
 
   it("uses the nearest League outside one, so League settings always leads somewhere", () => {
-    const { league, organization } = model("/organizations/1", {
+    const { league, association } = model("/associations/1", {
       today: "2026-06-01",
       team: [{ leagueId: 12, role: "official" }],
     });
-    expect(organization).toEqual({ href: "/organizations/1", active: true });
+    expect(association).toEqual({ href: "/associations/1", active: true });
     expect(league?.id).toBe(12);
-    expect(league?.settings?.href).toBe("/organizations/1/leagues/12/settings");
+    expect(league?.settings?.href).toBe("/associations/1/leagues/12/settings");
     expect(league?.settings?.active).toBe(false);
   });
 
@@ -130,19 +130,19 @@ describe("navModel", () => {
   });
 
   it("gives an Admin every destination with no team entry", () => {
-    const { league } = model("/organizations/2", { team: [] });
+    const { league } = model("/associations/2", { team: [] });
     expect(league?.id).toBe(20);
     expect(league?.screens).toHaveLength(6);
     expect(league?.settings).not.toBeNull();
   });
 
   it("has no League when the Member can see none", () => {
-    expect(model("/organizations/1", { leagues: [] }).league).toBeNull();
+    expect(model("/associations/1", { leagues: [] }).league).toBeNull();
   });
 
-  it("has no League or Organization to link to without one", () => {
+  it("has no League or Association to link to without one", () => {
     const nav = model("/profile", { remembered: null });
-    expect(nav.organization.href).toBe("/organizations");
+    expect(nav.association.href).toBe("/associations");
     expect(nav.league).toBeNull();
   });
 

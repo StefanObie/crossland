@@ -23,13 +23,13 @@ import {
 const initialState: CreateLeagueState = {};
 
 /**
- * `organizations` are the ones the user is an Admin of, so it's never empty
+ * `associations` are the ones the user is an Admin of, so it's never empty
  * here. With only one there's nothing to choose, so it's sent hidden.
  */
 export function CreateLeagueForm({
-  organizations,
+  associations,
 }: {
-  organizations: { id: number; name: string }[];
+  associations: { id: number; name: string }[];
 }) {
   const [state, formAction, pending] = useActionState(
     createLeague,
@@ -40,26 +40,26 @@ export function CreateLeagueForm({
   return (
     <form action={formAction} className="max-w-sm">
       <FieldGroup>
-        {organizations.length === 1 ? (
+        {associations.length === 1 ? (
           <input
             type="hidden"
-            name="organizationId"
-            value={organizations[0].id}
+            name="associationId"
+            value={associations[0].id}
           />
         ) : (
           <Field>
-            <FieldLabel htmlFor="organizationId">Organization</FieldLabel>
-            <Select name="organizationId" required>
-              <SelectTrigger id="organizationId" className="w-full">
-                <SelectValue placeholder="Select an organization" />
+            <FieldLabel htmlFor="associationId">Association</FieldLabel>
+            <Select name="associationId" required>
+              <SelectTrigger id="associationId" className="w-full">
+                <SelectValue placeholder="Select an association" />
               </SelectTrigger>
               <SelectContent>
-                {organizations.map((organization) => (
+                {associations.map((association) => (
                   <SelectItem
-                    key={organization.id}
-                    value={String(organization.id)}
+                    key={association.id}
+                    value={String(association.id)}
                   >
-                    {organization.name}
+                    {association.name}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -12,22 +12,22 @@ import { SCREEN_ICON } from "@/components/leagues/screen-icons";
 import { Logo } from "@/components/logo";
 import {
   LeagueSwitcher,
-  OrganizationSwitcher,
+  AssociationSwitcher,
 } from "@/components/nav-switchers";
-import type { HeaderOrganization } from "@/lib/header/header";
+import type { HeaderAssociation } from "@/lib/header/header";
 import type { NavModel } from "@/lib/navigation/navigation";
 import { cn } from "@/lib/utils";
 
 /** The fixed navigation on a laptop: every page but the home page. */
 export function AppSidebar({
   model,
-  organizations,
+  associations,
   email,
   profileActive,
   onCreateLeague,
 }: {
   model: NavModel;
-  organizations: HeaderOrganization[];
+  associations: HeaderAssociation[];
   email: string | null;
   profileActive: boolean;
   onCreateLeague: () => void;
@@ -45,22 +45,22 @@ export function AppSidebar({
         aria-label="Main"
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3"
       >
-        {header.organization.kind === "text" ? (
+        {header.association.kind === "text" ? (
           <span className="flex min-h-10 items-center truncate px-2 font-medium">
-            {header.organization.label}
+            {header.association.label}
           </span>
         ) : (
-          <OrganizationSwitcher
-            label={header.organization.label}
-            organizations={organizations}
+          <AssociationSwitcher
+            label={header.association.label}
+            associations={associations}
             className="w-full"
           />
         )}
         <NavRow
-          href={model.organization.href}
-          active={model.organization.active}
+          href={model.association.href}
+          active={model.association.active}
           icon={Building2Icon}
-          label="Organization"
+          label="Association"
         />
 
         {league && (

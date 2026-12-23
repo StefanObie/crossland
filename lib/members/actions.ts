@@ -8,9 +8,9 @@ export interface MemberChangeResult {
   error?: string;
 }
 
-// 23514: the database refused to leave the Organization without an Admin.
+// 23514: the database refused to leave the Association without an Admin.
 const LAST_ADMIN_MESSAGE =
-  "An organization must keep at least one Admin. Make someone else an Admin first.";
+  "An association must keep at least one Admin. Make someone else an Admin first.";
 
 function describe(error: { code?: string; message: string }): string {
   return error.code === "23514" ? LAST_ADMIN_MESSAGE : error.message;
@@ -22,38 +22,38 @@ function describe(error: { code?: string; message: string }): string {
  * and writes the change to the audit log.
  */
 export async function setMemberAdmin(
-  organizationId: number,
+  associationId: number,
   userId: string,
   makeAdmin: boolean,
 ): Promise<MemberChangeResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_member_admin", {
-    org_id: organizationId,
+    target_association_id: associationId,
     member_user_id: userId,
     make_admin: makeAdmin,
   });
   if (error) return { error: describe(error) };
 
-  revalidatePath(`/organizations/${organizationId}`);
+  revalidatePath(`/associations/${associationId}`);
   return {};
 }
 
 /**
- * Removes a Member from the Organization, ending their team entries so they
+ * Removes a Member from the Association, ending their team entries so they
  * lose access to all its Leagues. Like demoting, the database refuses to
  * remove the last Admin.
  */
 export async function removeMember(
-  organizationId: number,
+  associationId: number,
   userId: string,
 ): Promise<MemberChangeResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("remove_member", {
-    org_id: organizationId,
+    target_association_id: associationId,
     member_user_id: userId,
   });
   if (error) return { error: describe(error) };
 
-  revalidatePath(`/organizations/${organizationId}`);
+  revalidatePath(`/associations/${associationId}`);
   return {};
 }

@@ -1,4 +1,4 @@
--- Correcting one athlete's age (#81): an Official of the Organization gives an
+-- Correcting one athlete's age (#81): an Official of the Association gives an
 -- age and birth_year becomes the current year minus it, with an audit row.
 -- correct_athlete_age is the only way anyone signed in can write birth_year.
 
@@ -7,16 +7,16 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(16);
 
-insert into organization (id, name) overriding system value values
-  (971, 'Age Org'),
-  (972, 'Other Org');
+insert into association (id, name) overriding system value values
+  (971, 'Age Association'),
+  (972, 'Other Association');
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (971, 'League 1', '2027-01-10', 2027, 971),
   (972, 'League 2', '2027-01-17', 2027, 971),
   (973, 'Other League', '2027-01-10', 2027, 972);
 
-insert into athlete (organization_id, athlete_no, full_name, gender, birth_year) values
+insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
   (971, 1, 'Has Birth Year', 'F', 1980),
   (971, 2, 'No Birth Year', 'M', null),
   (972, 1, 'Other Athlete', 'F', 1990);
@@ -30,7 +30,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000d1', 'official@age.test'),
   ('00000000-0000-0000-0000-0000000000d2', 'timekeeper@age.test'),
   ('00000000-0000-0000-0000-0000000000d3', 'admin@age.test');
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (971, '00000000-0000-0000-0000-0000000000d1', false),
   (971, '00000000-0000-0000-0000-0000000000d2', false),
   (971, '00000000-0000-0000-0000-0000000000d3', true);
@@ -61,19 +61,19 @@ create temporary table this_year as
 grant select on this_year to authenticated;
 
 select is(
-  (select birth_year from athlete where organization_id = 971 and athlete_no = 1),
+  (select birth_year from athlete where association_id = 971 and athlete_no = 1),
   (select y - 45 from this_year),
   'the age is stored as the current year minus the age'
 );
 select is(
-  (select birth_year from athlete where organization_id = 972 and athlete_no = 1),
+  (select birth_year from athlete where association_id = 972 and athlete_no = 1),
   1990,
-  'an athlete with the same number in another Organization is untouched'
+  'an athlete with the same number in another Association is untouched'
 );
 select results_eq(
-  $$ select organization_id, league_id, actor, entity, action,
+  $$ select association_id, league_id, actor, entity, action,
             before, after - 'age', (after ->> 'age')::integer
-     from audit_log where entity = 'athlete' and organization_id = 971 $$,
+     from audit_log where entity = 'athlete' and association_id = 971 $$,
   $$ select 971, null::integer, 'official@age.test', 'athlete', 'athlete.age-corrected',
             '{"athlete_no": 1, "birth_year": 1980}'::jsonb,
             jsonb_build_object('athlete_no', 1, 'birth_year', y - 45),
@@ -98,7 +98,7 @@ reset role;
 
 select is(
   (select before ->> 'birth_year' from audit_log
-   where entity = 'athlete' and organization_id = 971 and after ->> 'athlete_no' = '2'),
+   where entity = 'athlete' and association_id = 971 and after ->> 'athlete_no' = '2'),
   null,
   'the audit row of a first age has an empty before value'
 );
@@ -126,7 +126,7 @@ select lives_ok(
 );
 select throws_ok(
   $$ select public.correct_athlete_age(971, 999, 40) $$,
-  '22023', 'Athlete 999 is not an athlete of this organization',
+  '22023', 'Athlete 999 is not an athlete of this association',
   'an unknown athlete number is rejected'
 );
 
@@ -137,7 +137,7 @@ select throws_ok(
 select throws_ok(
   $$ select public.correct_athlete_age(972, 1, 40) $$,
   '42501', null,
-  'an Official of another Organization cannot correct an age'
+  'an Official of another Association cannot correct an age'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d2", "email": "timekeeper@age.test", "role": "authenticated"}';
@@ -164,12 +164,12 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000d1", 
 
 -- Direct writes would skip the audit log, so not even an Official can make one.
 select throws_ok(
-  $$ update athlete set birth_year = 2000 where organization_id = 971 and athlete_no = 1 $$,
+  $$ update athlete set birth_year = 2000 where association_id = 971 and athlete_no = 1 $$,
   '42501', null,
   'an Official cannot update a birth year directly'
 );
 select throws_ok(
-  $$ insert into athlete (organization_id, athlete_no, full_name, gender, birth_year)
+  $$ insert into athlete (association_id, athlete_no, full_name, gender, birth_year)
      values (971, 3, 'New Athlete', 'M', 2000) $$,
   '42501', null,
   'an Official cannot insert a birth year directly'
@@ -178,10 +178,10 @@ select throws_ok(
 -- The start list import still upserts the other columns. PostgREST sets every
 -- column it was sent, the primary key included.
 select lives_ok(
-  $$ insert into athlete (organization_id, athlete_no, full_name, gender)
+  $$ insert into athlete (association_id, athlete_no, full_name, gender)
      values (971, 2, 'Renamed Athlete', 'M')
-     on conflict (organization_id, athlete_no)
-     do update set organization_id = excluded.organization_id,
+     on conflict (association_id, athlete_no)
+     do update set association_id = excluded.association_id,
                    athlete_no = excluded.athlete_no,
                    full_name = excluded.full_name,
                    gender = excluded.gender $$,

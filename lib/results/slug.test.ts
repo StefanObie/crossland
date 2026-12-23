@@ -45,7 +45,7 @@ describe("isCustomSlug", () => {
 });
 
 describe("defaultSlug", () => {
-  it("joins the Organization and League names", () => {
+  it("joins the Association and League names", () => {
     expect(defaultSlug("Crossland GNB", "League 1", 1)).toBe(
       "crossland-gnb-league-1",
     );

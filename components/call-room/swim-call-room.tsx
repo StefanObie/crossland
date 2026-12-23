@@ -38,7 +38,7 @@ import { parseBibPayload } from "@/lib/scan/payload";
  * Closed heat and nothing for reconciliation to read.
  */
 export function SwimCallRoom({
-  organizationId,
+  associationId,
   leagueId,
   swimHeat,
   modes,
@@ -47,7 +47,7 @@ export function SwimCallRoom({
   entries,
   remoteCheckIns,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   swimHeat: number;
   /** The heat screens this Member can switch to. */
@@ -277,7 +277,7 @@ export function SwimCallRoom({
       </AlertDialog>
 
       <HeatContextBar
-        organizationId={organizationId}
+        associationId={associationId}
         leagueId={leagueId}
         mode="call-room"
         modes={modes}

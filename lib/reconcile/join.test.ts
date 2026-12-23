@@ -578,7 +578,7 @@ describe("lateEntriesToConfirm", () => {
     ).toEqual([90104]);
   });
 
-  it("lists no one for a number that is no athlete of the Organization", () => {
+  it("lists no one for a number that is no athlete of the Association", () => {
     expect(
       lateEntriesToConfirm({
         rows: [row(1234)],

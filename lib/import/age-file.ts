@@ -101,7 +101,7 @@ export function parseAgeFile(text: string, yearTaken: number): ParsedAgeFile {
   return { rows, skipped, warnings };
 }
 
-/** What's stored for an athlete number in the Organization. */
+/** What's stored for an athlete number in the Association. */
 export interface StoredAthlete {
   athleteNo: number;
   gender: Gender;

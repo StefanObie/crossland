@@ -39,7 +39,7 @@ const MODE_LABEL: Record<HeatMode, string> = {
  * own persistent control. Corner arrows jump directly to the adjacent heat.
  */
 export function HeatContextBar({
-  organizationId,
+  associationId,
   leagueId,
   mode,
   modes,
@@ -48,7 +48,7 @@ export function HeatContextBar({
   otherCallRoomHeats = [],
   swim = false,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   mode: HeatMode;
   /** The modes this Member can use; the others aren't offered. */
@@ -64,7 +64,7 @@ export function HeatContextBar({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const league = { organizationId, leagueId };
+  const league = { associationId, leagueId };
   const otherSideHeat = counterpartHeat(runHeat, otherCallRoomHeats);
   // Reconcile and League settings are both from Official up, and modes is
   // what every heat screen already knows about the Member.
@@ -214,11 +214,11 @@ export function HeatContextBar({
             <div className="grid auto-cols-fr grid-flow-col gap-2 border-t pt-4">
               <Button asChild variant="ghost" className="h-11">
                 <Link
-                  href={`/organizations/${organizationId}`}
+                  href={`/associations/${associationId}`}
                   onClick={() => setOpen(false)}
                 >
                   <Building2Icon aria-hidden />
-                  Organization
+                  Association
                 </Link>
               </Button>
               {canOpenSettings && (

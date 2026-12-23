@@ -10,14 +10,14 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(1);
 
-insert into organization (id, name) overriding system value values
-  (971, 'Off-roster Org');
+insert into association (id, name) overriding system value values
+  (971, 'Off-roster Association');
 
-insert into league (id, name, league_date, season, organization_id, visibility, results_slug)
+insert into league (id, name, league_date, season, association_id, visibility, results_slug)
 overriding system value values
   (971, 'Off-roster League', '2027-03-01', 2027, 971, 'public', 'off-roster-league');
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (971, 1, 'Roster Heat Wins', 'F'),
   (971, 2, 'Ok Beats DNS', 'F'),
   (971, 3, 'Lowest Heat Wins', 'F'),

@@ -20,7 +20,7 @@ export default function Page({
 }
 
 // Where to go once signed in: back to an Invitation link, say, or by
-// default the Organizations page.
+// default the Associations page.
 async function Form({
   searchParams,
 }: {

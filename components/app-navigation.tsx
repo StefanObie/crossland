@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { HeaderLeague, HeaderOrganization } from "@/lib/header/header";
+import type { HeaderLeague, HeaderAssociation } from "@/lib/header/header";
 import {
   isHeatScreen,
   navModel,
@@ -23,14 +23,14 @@ import {
 /** Every signed-in page's fixed navigation: top header and bottom bar on a
  * phone, sidebar from `lg`. */
 export function AppNavigation({
-  organizations,
+  associations,
   leagues,
   team,
   remembered,
   today,
   email,
 }: {
-  organizations: HeaderOrganization[];
+  associations: HeaderAssociation[];
   leagues: HeaderLeague[];
   team: NavTeamEntry[];
   remembered: number | null;
@@ -41,14 +41,14 @@ export function AppNavigation({
   const [creating, setCreating] = useState(false);
   const model = navModel({
     pathname,
-    organizations,
+    associations,
     leagues,
     team,
     remembered,
     today,
   });
-  const createFor = organizations.find(
-    (o) => o.id === model.league?.organizationId,
+  const createFor = associations.find(
+    (a) => a.id === model.league?.associationId,
   );
   const onCreateLeague = () => setCreating(true);
 
@@ -56,13 +56,13 @@ export function AppNavigation({
     <>
       <AppHeaderNav
         model={model}
-        organizations={organizations}
+        associations={associations}
         email={email}
         onCreateLeague={onCreateLeague}
       />
       <AppSidebar
         model={model}
-        organizations={organizations}
+        associations={associations}
         email={email}
         profileActive={pathname === "/profile"}
         onCreateLeague={onCreateLeague}
@@ -75,7 +75,7 @@ export function AppNavigation({
             <DialogHeader>
               <DialogTitle>New league in {createFor.name}</DialogTitle>
             </DialogHeader>
-            <CreateLeagueForm organizations={[createFor]} />
+            <CreateLeagueForm associations={[createFor]} />
           </DialogContent>
         </Dialog>
       )}

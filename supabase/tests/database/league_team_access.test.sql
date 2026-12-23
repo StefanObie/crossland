@@ -1,6 +1,6 @@
 -- League teams and Roles decide who can use a League (#32).
 --
--- Organization A runs League 1 and League 2. Its Admin is on no team. On
+-- Association A runs League 1 and League 2. Its Admin is on no team. On
 -- League 1's team are an Official, a Timekeeper, a Placer, someone who holds
 -- both Timekeeper and Placer, and a Placer who was removed. A second
 -- Timekeeper is on League 2's team only, and one more Member of A is on no
@@ -14,7 +14,7 @@ select plan(80);
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'org-admin@team.test'),
+  ('00000000-0000-0000-0000-00000000000a', 'association-admin@team.test'),
   ('00000000-0000-0000-0000-0000000000f1', 'official@team.test'),
   ('00000000-0000-0000-0000-0000000000e1', 'timekeeper@team.test'),
   ('00000000-0000-0000-0000-0000000000d1', 'placer@team.test'),
@@ -24,10 +24,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000099', 'bystander@team.test'),
   ('00000000-0000-0000-0000-000000000088', 'outsider@team.test');
 
-insert into organization (id, name) overriding system value values
-  (901, 'Organization A');
+insert into association (id, name) overriding system value values
+  (901, 'Association A');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-00000000000a', true),
   (901, '00000000-0000-0000-0000-0000000000f1', false),
   (901, '00000000-0000-0000-0000-0000000000e1', false),
@@ -37,7 +37,7 @@ insert into organization_member (organization_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-0000000000e2', false),
   (901, '00000000-0000-0000-0000-000000000099', false);
 
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (901, 'League 1', '2026-01-01', 2026, 901),
   (902, 'League 2', '2026-02-01', 2026, 901);
 
@@ -53,7 +53,7 @@ insert into league_team_member (league_id, user_id, role) values
 update league_team_member set ended_at = now()
 where user_id = '00000000-0000-0000-0000-0000000000c1';
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (901, 7, 'Test Athlete', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_group_code) values
@@ -82,10 +82,10 @@ insert into swim_result (league_id, athlete_no, event_no, heat, lane, swim_time,
 insert into audit_log (league_id, actor, entity, action) values
   (901, 'someone', 'league_race', 'close');
 
--- A League team entry names a Member of the League's Organization.
+-- A League team entry names a Member of the League's Association.
 select throws_ok(
   $$ insert into league_team_member (league_id, user_id, role) values (901, '00000000-0000-0000-0000-000000000088', 'placer') $$,
-  '23503', null, 'someone outside the organization can''t be put on a league team'
+  '23503', null, 'someone outside the association can''t be put on a league team'
 );
 
 ---------------------------------------------------------------------------
@@ -97,7 +97,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000e1", 
 
 select results_eq($$ select id from league $$, $$ values (901) $$, 'a Timekeeper sees only the league they''re on');
 select isnt_empty($$ select 1 from entry where league_id = 901 $$, 'a Timekeeper reads the heat list');
-select isnt_empty($$ select 1 from athlete $$, 'a Timekeeper reads the organization''s athletes');
+select isnt_empty($$ select 1 from athlete $$, 'a Timekeeper reads the association''s athletes');
 select isnt_empty($$ select 1 from time_capture where league_id = 901 $$, 'a Timekeeper reads time captures');
 select isnt_empty($$ select 1 from league_race where league_id = 901 $$, 'a Timekeeper reads heat starts');
 select lives_ok(
@@ -153,7 +153,7 @@ select throws_ok(
   '42501', null, 'a Timekeeper can''t import entries'
 );
 select throws_ok(
-  $$ insert into athlete (organization_id, athlete_no, full_name, gender) values (901, 8, 'New', 'M') $$,
+  $$ insert into athlete (association_id, athlete_no, full_name, gender) values (901, 8, 'New', 'M') $$,
   '42501', null, 'a Timekeeper can''t add athletes'
 );
 select is_empty($$ select 1 from run_result $$, 'a Timekeeper can''t read run results');
@@ -250,7 +250,7 @@ select throws_ok(
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000000099", "role": "authenticated", "email": "bystander@team.test"}';
 
-select results_eq($$ select name from organization $$, $$ values ('Organization A') $$, 'a Member on no team still sees their organization');
+select results_eq($$ select name from association $$, $$ values ('Association A') $$, 'a Member on no team still sees their association');
 select is_empty($$ select 1 from league $$, 'a Member on no team sees no leagues');
 select is_empty($$ select 1 from entry $$, 'a Member on no team reads no entries');
 select is_empty($$ select 1 from athlete $$, 'a Member on no team reads no athletes');
@@ -262,7 +262,7 @@ select is_empty($$ select 1 from athlete $$, 'a Member on no team reads no athle
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f1", "role": "authenticated", "email": "official@team.test"}';
 
 select lives_ok(
-  $$ insert into athlete (organization_id, athlete_no, full_name, gender) values (901, 8, 'Late Entry', 'F') $$,
+  $$ insert into athlete (association_id, athlete_no, full_name, gender) values (901, 8, 'Late Entry', 'F') $$,
   'an Official adds an athlete'
 );
 select lives_ok(
@@ -310,14 +310,14 @@ select throws_ok(
   $$ insert into league_team_member (league_id, user_id, role) values (901, '00000000-0000-0000-0000-000000000099', 'placer') $$,
   '42501', null, 'an Official can''t change the team'
 );
-select is_empty($$ select 1 from organization_members(901) $$, 'an Official can''t list the organization''s Members');
+select is_empty($$ select 1 from association_members(901) $$, 'an Official can''t list the association''s Members');
 
 ---------------------------------------------------------------------------
--- An Admin runs every League of the Organization without being on a team,
+-- An Admin runs every League of the Association without being on a team,
 -- and manages each League's team.
 ---------------------------------------------------------------------------
 
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "org-admin@team.test"}';
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@team.test"}';
 
 select results_eq($$ select id from league order by id $$, $$ values (901), (902) $$, 'an Admin sees every league');
 select lives_ok(
@@ -331,14 +331,14 @@ select results_eq(
 );
 select isnt_empty($$ select 1 from audit_log where league_id = 901 $$, 'an Admin reads the audit log');
 select results_eq(
-  $$ insert into league (name, league_date, season, organization_id) values ('League 3', '2026-03-01', 2026, 901) returning name $$,
+  $$ insert into league (name, league_date, season, association_id) values ('League 3', '2026-03-01', 2026, 901) returning name $$,
   $$ values ('League 3') $$,
   'an Admin creates a league and reads it back in the same statement'
 );
 select results_eq(
-  $$ select count(*)::int from organization_members(901) where email is not null $$,
+  $$ select count(*)::int from association_members(901) where email is not null $$,
   $$ values (8) $$,
-  'an Admin lists the organization''s Members with their emails'
+  'an Admin lists the association''s Members with their emails'
 );
 
 select lives_ok(
@@ -360,7 +360,7 @@ select throws_ok(
   '42501', null, 'team entries are ended, never deleted'
 );
 select results_eq(
-  $$ select action, coalesce(after, before) ->> 'role', coalesce(after, before) ->> 'email' from audit_log where entity = 'league_team' and actor = 'org-admin@team.test' order by at, action $$,
+  $$ select action, coalesce(after, before) ->> 'role', coalesce(after, before) ->> 'email' from audit_log where entity = 'league_team' and actor = 'association-admin@team.test' order by at, action $$,
   $$ values ('add-role', 'placer', 'bystander@team.test'), ('add-role', 'timekeeper', 'bystander@team.test'), ('remove-role', 'placer', 'bystander@team.test') $$,
   'team changes are written to the audit log'
 );

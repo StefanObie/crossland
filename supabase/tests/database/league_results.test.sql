@@ -1,7 +1,7 @@
 -- League Visibility, the Results slug and anonymous results (#28).
 --
--- Organization A (Admin, Official) runs Leagues 951-956 with heats 1 (Closed)
--- and 2 (open, or reopened). Organization B has one Admin. League 956 is the
+-- Association A (Admin, Official) runs Leagues 951-956 with heats 1 (Closed)
+-- and 2 (open, or reopened). Association B has one Admin. League 956 is the
 -- age bonus League, with a hand-typed season that doesn't match its table.
 
 begin;
@@ -16,25 +16,25 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000f1', 'official@results.test'),
   ('00000000-0000-0000-0000-00000000000b', 'other-admin@results.test');
 
-insert into organization (id, name) overriding system value values
+insert into association (id, name) overriding system value values
   (951, 'Crossland GNB'),
-  (952, 'Organization B');
+  (952, 'Association B');
 
-insert into organization_member (organization_id, user_id, is_admin) values
+insert into association_member (association_id, user_id, is_admin) values
   (951, '00000000-0000-0000-0000-00000000000a', true),
   (951, '00000000-0000-0000-0000-0000000000f1', false),
   (952, '00000000-0000-0000-0000-00000000000b', true);
 
 -- A League inserted without a slug gets the default Public one.
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (951, 'League 1', '2027-01-10', 2027, 951);
-insert into league (id, name, league_date, season, organization_id) overriding system value values
+insert into league (id, name, league_date, season, association_id) overriding system value values
   (952, 'League 1', '2027-01-17', 2027, 951);
 
 select is(
   (select results_slug from league where id = 951),
   'crossland-gnb-league-1',
-  'a new League defaults to Public with the Organization and League names as its slug'
+  'a new League defaults to Public with the Association and League names as its slug'
 );
 select is(
   (select results_slug from league where id = 952),
@@ -42,14 +42,14 @@ select is(
   'a colliding default slug gets a counter'
 );
 
-insert into league (id, name, league_date, season, organization_id, visibility, results_slug, pool_length_m)
+insert into league (id, name, league_date, season, association_id, visibility, results_slug, pool_length_m)
 overriding system value values
   (953, 'Protected One', '2027-02-01', 2027, 951, 'protected', 'Abcdefghijklmnopqrstuv_-XYZ', 50),
   (954, 'Private One', '2027-02-08', 2027, 951, 'private', null, 25),
-  (955, 'Org B League', '2027-02-15', 2027, 952, 'public', 'org-b-league', 25),
+  (955, 'Association B League', '2027-02-15', 2027, 952, 'public', 'association-b-league', 25),
   (956, 'Bonus League', '2026-09-01', 1999, 951, 'public', 'bonus-league', 50);
 
-insert into athlete (organization_id, athlete_no, full_name, gender) values
+insert into athlete (association_id, athlete_no, full_name, gender) values
   (951, 1, 'Closed Athlete', 'M'),
   (951, 2, 'Open Athlete', 'F'),
   (951, 3, 'No Show', 'M'),
@@ -57,7 +57,7 @@ insert into athlete (organization_id, athlete_no, full_name, gender) values
 
 -- Birth years stay on the athlete; the 2027 table has M40 at 5 and SEN at 3
 -- points a year, and U13 at 0.
-insert into athlete (organization_id, athlete_no, full_name, gender, birth_year) values
+insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
   (951, 11, 'Master Example', 'M', 1981),
   (951, 12, 'Master Band Bottom', 'M', 1987),
   (951, 13, 'Master Too Young', 'M', 1995),
@@ -371,7 +371,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000b", 
 
 select is_empty(
   $$ update league set results_slug = 'hijacked' where id = 951 returning 1 $$,
-  'an Admin of another Organization can''t change the slug'
+  'an Admin of another Association can''t change the slug'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "admin@results.test"}';

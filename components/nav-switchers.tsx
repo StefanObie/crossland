@@ -10,21 +10,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { HeaderLeague, HeaderOrganization } from "@/lib/header/header";
+import type { HeaderLeague, HeaderAssociation } from "@/lib/header/header";
 import { leagueAddress } from "@/lib/leagues/address";
 import { cn } from "@/lib/utils";
 
 const TRIGGER =
   "flex min-h-11 min-w-0 items-center gap-1 rounded-md px-2 font-medium hover:bg-accent lg:min-h-10";
 
-/** Switches Organization, and leads to creating one or to the home page. */
-export function OrganizationSwitcher({
+/** Switches Association, and leads to creating one or to the home page. */
+export function AssociationSwitcher({
   label,
-  organizations,
+  associations,
   className,
 }: {
   label: string;
-  organizations: HeaderOrganization[];
+  associations: HeaderAssociation[];
   className?: string;
 }) {
   return (
@@ -34,16 +34,16 @@ export function OrganizationSwitcher({
         <ChevronDownIcon className="ml-auto size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-[90vw]">
-        {organizations.map((organization) => (
-          <DropdownMenuItem key={organization.id} asChild>
-            <Link href={`/organizations/${organization.id}`}>
-              <span className="truncate">{organization.name}</span>
+        {associations.map((association) => (
+          <DropdownMenuItem key={association.id} asChild>
+            <Link href={`/associations/${association.id}`}>
+              <span className="truncate">{association.name}</span>
             </Link>
           </DropdownMenuItem>
         ))}
-        {organizations.length > 0 && <DropdownMenuSeparator />}
+        {associations.length > 0 && <DropdownMenuSeparator />}
         <DropdownMenuItem asChild>
-          <Link href="/organizations/new">Create organization</Link>
+          <Link href="/associations/new">Create association</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/">Home</Link>
@@ -53,7 +53,7 @@ export function OrganizationSwitcher({
   );
 }
 
-/** Switches League within an Organization, and offers an Admin a new one. */
+/** Switches League within an Association, and offers an Admin a new one. */
 export function LeagueSwitcher({
   label,
   options,
@@ -78,7 +78,7 @@ export function LeagueSwitcher({
           <DropdownMenuItem key={league.id} asChild>
             <Link
               href={leagueAddress({
-                organizationId: league.organizationId,
+                associationId: league.associationId,
                 leagueId: league.id,
               })}
             >

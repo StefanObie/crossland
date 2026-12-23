@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/empty";
 
 export function ExportPreview({
-  organizationId,
+  associationId,
   leagueId,
   leagueName,
   rows,
@@ -30,7 +30,7 @@ export function ExportPreview({
   openHeatAthleteCount,
   openHeats,
 }: {
-  organizationId: number;
+  associationId: number;
   leagueId: number;
   leagueName: string;
   rows: ExportPreviewRow[];
@@ -114,15 +114,13 @@ export function ExportPreview({
 
         <div className="flex gap-2">
           <Button asChild>
-            <a href={leagueAddress({ organizationId, leagueId }, "export-xml")}>
+            <a href={leagueAddress({ associationId, leagueId }, "export-xml")}>
               <DownloadIcon />
               Download XML
             </a>
           </Button>
           <Button asChild variant="outline">
-            <a
-              href={leagueAddress({ organizationId, leagueId }, "export-xlsx")}
-            >
+            <a href={leagueAddress({ associationId, leagueId }, "export-xlsx")}>
               <DownloadIcon />
               Download Excel
             </a>

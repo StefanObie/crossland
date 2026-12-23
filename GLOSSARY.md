@@ -2,7 +2,7 @@
 
 Captures finishing order and times live at a League, reconciles them per Race, and publishes the results. In biathlon it also merges them with swim times for export.
 
-Some of these terms are decided but not built yet: see [Spec: cross-country and biathlon in one app](https://github.com/StefanObie/crossland/issues/51). Until the two rename tickets there are merged, the code still says "organization" for an Association and "age group" for an Age category.
+Some of these terms are decided but not built yet: see [Spec: cross-country and biathlon in one app](https://github.com/StefanObie/crossland/issues/51). Until the rename ticket for it is merged, the code still says "age group" for an Age category.
 
 ## Language
 
