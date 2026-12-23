@@ -55,6 +55,7 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 | `npm run sign-in <role>`          | Open a phone-sized browser signed in as a seeded user                              |
 | `npm run env:local`               | Write `.env.local` from the running local Supabase; never replaces an existing one |
 | `npm run db:start`                | Start local Supabase without Studio, the mail inbox and other extras               |
+| `npm run typecheck:fast`          | Quick type check with TypeScript 7. Runs before each commit; CI uses TypeScript 6  |
 
 CI runs each of these checks with the same command:
 

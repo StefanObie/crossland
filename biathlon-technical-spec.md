@@ -331,7 +331,7 @@ npm i -D husky lint-staged @commitlint/cli @commitlint/config-conventional
 npx husky init
 ```
 
-- **`.husky/pre-commit`** → `lint-staged` (ESLint --fix + Prettier on staged files only — fast, doesn't lint the whole repo every commit).
+- **`.husky/pre-commit`** → `lint-staged` (ESLint --fix + Prettier on staged files only — fast, doesn't lint the whole repo every commit), then `npm run typecheck:fast`, which checks the whole project in under a second.
 - **`.husky/commit-msg`** → `commitlint --edit "$1"`, enforcing `@commitlint/config-conventional` (`feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, with scope, e.g. `feat(reconciliation): add gap-insert action`).
 - Commit types should map to this doc's phases where practical (`feat(phase-1-timer): ...`) so `git log` reads as a phase-ordered changelog, useful given the shadow-run acceptance gate in §10.
 
