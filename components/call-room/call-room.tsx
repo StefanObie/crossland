@@ -36,7 +36,7 @@ import {
 import { checkInLateEntry } from "@/lib/leagues/actions";
 import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { createClient } from "@/lib/supabase/client";
-import { parseBibPayload } from "@/lib/scan/payload";
+import { parseAthleteNo, parseBibPayload } from "@/lib/scan/payload";
 
 const CLOSED_MESSAGE = "This heat is closed. Check-ins can't be changed.";
 
@@ -217,8 +217,8 @@ export function CallRoom({
 
   async function handleManualSubmit() {
     setInputError(null);
-    const athleteNo = Number(athleteNoInput.trim());
-    if (!athleteNoInput.trim() || !Number.isInteger(athleteNo)) {
+    const athleteNo = parseAthleteNo(athleteNoInput);
+    if (athleteNo === null) {
       setInputError("Enter a valid athlete number.");
       return;
     }

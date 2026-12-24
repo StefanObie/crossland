@@ -28,7 +28,7 @@ import { HeatContextBar } from "@/components/leagues/heat-context-bar";
 import type { HeatMode } from "@/lib/access/roles";
 import { captureScreenState, heatRosterSize } from "@/lib/capture/screen-state";
 import { getDeviceId } from "@/lib/offline/device-id";
-import { parseBibPayload } from "@/lib/scan/payload";
+import { parseAthleteNo, parseBibPayload } from "@/lib/scan/payload";
 import {
   FILLED,
   needsConfirm,
@@ -276,8 +276,8 @@ export function PositionCapture({
 
   async function handleManualSubmit() {
     setInputError(null);
-    const athleteNo = Number(athleteNoInput.trim());
-    if (!Number.isInteger(athleteNo)) {
+    const athleteNo = parseAthleteNo(athleteNoInput);
+    if (athleteNo === null) {
       setInputError("Enter a valid athlete number.");
       return;
     }
