@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(30);
 
 -- Before the fixtures: rows that were there already, such as the seeded ones.
 -- Counts rows that don't point at the athlete with their number in their
@@ -125,8 +125,17 @@ select results_eq(
   $$ values ('Ada Fictional') $$,
   'the swim result points at the athlete with its Athlete number'
 );
+select lives_ok(
+  $$ update swim_result set athlete_id = (select id from other_athlete) where league_id = 971 $$,
+  'an Official updates the swim result with another athlete''s internal number'
+);
+select results_eq(
+  $$ select a.full_name from swim_result s join athlete a on a.id = s.athlete_id where s.league_id = 971 $$,
+  $$ values ('Ada Fictional') $$,
+  'and the swim result still points at its own athlete'
+);
 
--- 90002 has no entry in this League, so this is an Off-roster athlete.
+-- 90002 has no entry in this League, so theirs is an Off-roster run.
 select lives_ok(
   $$ select public.save_reconciliation(971, 1, '[
        {"athlete_no": 90002, "run_time": "03:00.00"},
