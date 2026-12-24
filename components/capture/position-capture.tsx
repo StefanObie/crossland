@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ulid } from "ulid";
+import { useMemo, useState } from "react";
 import { CheckIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,12 +26,10 @@ import {
 import { HeatContextBar } from "@/components/leagues/heat-context-bar";
 import type { HeatMode } from "@/lib/access/roles";
 import { captureScreenState, heatRosterSize } from "@/lib/capture/screen-state";
-import { getDeviceId } from "@/lib/offline/device-id";
 import { parseAthleteNo, parseBibPayload } from "@/lib/scan/payload";
 import {
   FILLED,
   needsConfirm,
-  nextPosition,
   positionRowAction,
   scanOutcome,
   scanOutcomeMessage,
@@ -50,27 +47,14 @@ import { OperatorNotes } from "@/components/capture/operator-notes";
 import { HeatBanner } from "@/components/capture/heat-banner";
 import { HeatClosedNotice } from "@/components/capture/heat-closed-notice";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
+import {
+  positionCaptures,
+  useRaceCaptures,
+} from "@/components/capture/use-race-captures";
 import { useCameraSleep } from "@/components/capture/use-camera-sleep";
 import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { noteAnchor } from "@/lib/capture/operator-note";
-import {
-  getCapturesForHeat,
-  putCapture,
-  startSyncSweep,
-  syncPendingCaptures,
-  voidCapture,
-  type LocalPositionCapture,
-} from "@/lib/offline/position-capture-queue";
-
-export interface RemoteCapture {
-  id: string;
-  position: number;
-  athlete_no: number | null;
-  voided: boolean;
-  void_reason: string | null;
-  scanned_at: string;
-  device_id: string;
-}
+import type { PositionCapture as Capture } from "@/lib/offline/race-captures";
 
 export function PositionCapture({
   associationId,
@@ -93,25 +77,30 @@ export function PositionCapture({
   leagueRoster: LeagueRosterAthlete[];
   /** Every athlete of the Association, so any of them can be captured. */
   athletes: AssociationAthlete[];
-  remoteCaptures: RemoteCapture[];
+  remoteCaptures: Capture[];
   /** The League's run check-ins, shown as advice: they never limit a capture. */
   remoteCheckIns: CheckInFacts[];
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
 }) {
-  const [captures, setCaptures] = useState<LocalPositionCapture[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const race = useRaceCaptures(
+    positionCaptures,
+    leagueId,
+    runHeat,
+    remoteCaptures,
+  );
+  const { captures, loaded } = race;
   const [athleteNoInput, setAthleteNoInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [pendingConfirm, setPendingConfirm] =
     useState<ConfirmScanOutcome | null>(null);
   const [pendingUndo, setPendingUndo] = useState<{
-    capture: LocalPositionCapture;
+    capture: Capture;
     fill: boolean;
   } | null>(null);
   // The Skip being filled: the next athlete is captured at its position
   // instead of the next one.
-  const [armedSkip, setArmedSkip] = useState<LocalPositionCapture | null>(null);
+  const [armedSkip, setArmedSkip] = useState<Capture | null>(null);
   const { closed } = useHeatClosed(leagueId, runHeat, remoteHeatClosed);
   const { checkIns } = useCheckIns(leagueId, remoteCheckIns);
   const camera = useCameraSleep();
@@ -124,46 +113,9 @@ export function PositionCapture({
     return map;
   }, [athletes, leagueRoster]);
 
-  // Load Dexie rows first (unsynced local state wins on conflict with the
-  // server snapshot passed down from the page — same id, local is either
-  // identical or a not-yet-synced edit), merging in any remote-only rows.
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const local = await getCapturesForHeat(leagueId, runHeat);
-      const localIds = new Set(local.map((c) => c.id));
-      const remoteOnly: LocalPositionCapture[] = remoteCaptures
-        .filter((c) => !localIds.has(c.id))
-        .map((c) => ({
-          ...c,
-          league_id: leagueId,
-          run_heat: runHeat,
-          synced: true,
-        }));
-
-      for (const row of remoteOnly) {
-        await putCapture(row);
-      }
-
-      if (cancelled) return;
-      setCaptures([...local, ...remoteOnly]);
-      setLoaded(true);
-    }
-
-    void load();
-    const stopSweep = startSyncSweep();
-    return () => {
-      cancelled = true;
-      stopSweep();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leagueId, runHeat]);
-
   const activePositions = captures
     .filter((c) => !c.voided)
     .map((c) => c.position);
-  const position = nextPosition(activePositions);
   const allCaptures = [...captures]
     .filter((c) => !c.voided)
     .sort((a, b) => b.position - a.position);
@@ -191,59 +143,29 @@ export function PositionCapture({
   // A heat closing disarms a Fill, so a later reopen can't silently send
   // the next scan to an old position.
   if (locked && armedSkip) setArmedSkip(null);
-  const filling = locked ? null : armedSkip;
-
-  function newCapture(
-    atPosition: number,
-    athleteNo: number | null,
-  ): LocalPositionCapture {
-    return {
-      id: ulid(),
-      league_id: leagueId,
-      run_heat: runHeat,
-      position: atPosition,
-      athlete_no: athleteNo,
-      device_id: getDeviceId(),
-      scanned_at: new Date().toISOString(),
-      voided: false,
-      void_reason: null,
-      synced: false,
-    };
-  }
-
-  // Voids one capture and records another at the same position, as a Fill
-  // or an Undo fill does. Captures are never edited.
-  async function replaceCapture(
-    old: LocalPositionCapture,
-    voidReason: string,
-    athleteNo: number | null,
-  ) {
-    const row = newCapture(old.position, athleteNo);
-    await voidCapture(old.id, voidReason);
-    await putCapture(row);
-    setCaptures((prev) => [
-      ...prev.map((c) =>
-        c.id === old.id
-          ? { ...c, voided: true, void_reason: voidReason, synced: false }
-          : c,
-      ),
-      row,
-    ]);
-    void syncPendingCaptures();
-  }
+  // Nor may a scan go to a Skip that turns out to be voided on another phone.
+  const filling = locked
+    ? null
+    : (captures.find((c) => c.id === armedSkip?.id && !c.voided) ?? null);
 
   async function recordCapture(athleteNo: number | null) {
     if (locked) return;
     if (filling && athleteNo !== null) {
       setArmedSkip(null);
-      await replaceCapture(filling, FILLED, athleteNo);
-      toast.success(`Position #${filling.position} filled`);
+      // Captures are never edited: the Skip is voided and the athlete is
+      // recorded at its position.
+      const filled = await race.replace(filling.id, FILLED, {
+        athlete_no: athleteNo,
+      });
+      if (filled) toast.success(`Position #${filling.position} filled`);
+      else {
+        toast.error(
+          `Position #${filling.position} is no longer a Skip. Scan the athlete again.`,
+        );
+      }
       return;
     }
-    const row = newCapture(position, athleteNo);
-    await putCapture(row);
-    setCaptures((prev) => [...prev, row]);
-    void syncPendingCaptures();
+    await race.record({ athlete_no: athleteNo });
   }
 
   // Shared by manual entry and QR scan: records the capture, routes it
@@ -314,28 +236,22 @@ export function PositionCapture({
   // middle position while later ones stay active would break the
   // contiguous counter. Undoing the top one makes the next-highest
   // available, one at a time (deliberate friction against careless undo).
-  async function handleUndoTop(capture: LocalPositionCapture) {
+  async function handleUndoTop(capture: Capture) {
     if (locked) return;
-    await voidCapture(capture.id, "operator undo");
-    setCaptures((prev) =>
-      prev.map((c) =>
-        c.id === capture.id
-          ? { ...c, voided: true, void_reason: "operator undo", synced: false }
-          : c,
-      ),
-    );
-    void syncPendingCaptures();
+    await race.voidCapture(capture.id, "operator undo");
     setPendingUndo(null);
     toast.success("Capture undone");
   }
 
   // Turns a Fill back into a Skip, so a wrongly filled athlete can be
   // scanned where they belong.
-  async function handleUndoFill(capture: LocalPositionCapture) {
+  async function handleUndoFill(capture: Capture) {
     if (locked) return;
-    await replaceCapture(capture, "fill undone", null);
+    const undone = await race.replace(capture.id, "fill undone", {
+      athlete_no: null,
+    });
     setPendingUndo(null);
-    toast.success(`Position #${capture.position} is a Skip again`);
+    if (undone) toast.success(`Position #${capture.position} is a Skip again`);
   }
 
   return (
@@ -349,7 +265,7 @@ export function PositionCapture({
         <p
           className={`text-8xl font-bold tabular-nums ${filling ? "text-amber-600" : ""}`}
         >
-          {!loaded ? "—" : filling ? `#${filling.position}` : position}
+          {!loaded ? "—" : filling ? `#${filling.position}` : race.next}
         </p>
       </div>
 

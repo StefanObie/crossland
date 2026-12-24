@@ -64,7 +64,7 @@ async function TimerHeatSection({
     supabase
       .from("time_capture")
       .select(
-        "id, seq, elapsed_time, is_placeholder, voided, void_reason, captured_at, device_id",
+        "id, league_id, run_heat, seq, elapsed_time, is_placeholder, voided, void_reason, captured_at, device_id",
       )
       .eq("league_id", leagueIdNum)
       .eq("run_heat", runHeatNum)
