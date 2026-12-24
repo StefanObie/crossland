@@ -13,6 +13,7 @@ import {
 } from "@/lib/associations/default-team-actions";
 import { getMyAssociations } from "@/lib/associations/my-associations";
 import { teamRows } from "@/lib/associations/team-rows";
+import type { OrganizationRef } from "@/lib/members/actions";
 import { serviceAccountEmail } from "@/lib/swim/drive";
 import { driveFolderLink } from "@/lib/swim/drive-folder";
 import { InviteForm } from "@/components/invitations/invite-form";
@@ -205,8 +206,10 @@ function LeagueGroup({
 }
 
 // Every Association has exactly one Organization for now, so its tabs show that
-// one's Members.
-async function onlyOrganizationId(associationId: number): Promise<number> {
+// one's Members, Invitations and Default team.
+async function onlyOrganization(
+  associationId: number,
+): Promise<OrganizationRef> {
   const supabase = await createClient();
   const { data: organization, error } = await supabase
     .from("organization")
@@ -214,7 +217,7 @@ async function onlyOrganizationId(associationId: number): Promise<number> {
     .eq("association_id", associationId)
     .single();
   if (error) throw new Error(error.message);
-  return organization.id;
+  return { id: organization.id, associationId };
 }
 
 // Members, pending Invitations and the invite form in one place.
@@ -226,24 +229,24 @@ async function MembersTab({
   userId: string;
 }) {
   const supabase = await createClient();
-  const organizationId = await onlyOrganizationId(associationId);
+  const organization = await onlyOrganization(associationId);
   const [
     { data: members, error: membersError },
     { data: leagues, error: leaguesError },
     { data: invitations, error },
   ] = await Promise.all([
     supabase.rpc("organization_members", {
-      target_organization_id: organizationId,
+      target_organization_id: organization.id,
     }),
     supabase
       .from("league")
       .select("id, name")
-      .eq("association_id", associationId)
+      .eq("organization_id", organization.id)
       .order("league_date", { ascending: false }),
     supabase
       .from("invitation")
       .select("id, email, role, league_id, expires_at, invited_by_email")
-      .eq("association_id", associationId)
+      .eq("organization_id", organization.id)
       .is("accepted_at", null)
       .is("cancelled_at", null)
       .gt("expires_at", new Date().toISOString())
@@ -282,7 +285,7 @@ async function MembersTab({
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <MembersList
-        organization={{ id: organizationId, associationId }}
+        organization={organization}
         rows={(members ?? []).map((member) => ({
           userId: member.user_id,
           email: member.email,
@@ -299,7 +302,7 @@ async function MembersTab({
           <CardTitle>New invitation</CardTitle>
         </CardHeader>
         <CardContent>
-          <InviteForm associationId={associationId} leagues={leagues ?? []} />
+          <InviteForm organization={organization} leagues={leagues ?? []} />
         </CardContent>
       </Card>
     </div>
@@ -308,16 +311,16 @@ async function MembersTab({
 
 async function TeamTab({ associationId }: { associationId: number }) {
   const supabase = await createClient();
-  const organizationId = await onlyOrganizationId(associationId);
+  const organization = await onlyOrganization(associationId);
   const [{ data: members, error }, { data: team, error: teamError }] =
     await Promise.all([
       supabase.rpc("organization_members", {
-        target_organization_id: organizationId,
+        target_organization_id: organization.id,
       }),
       supabase
         .from("default_team_member")
         .select("user_id, role")
-        .eq("association_id", associationId),
+        .eq("organization_id", organization.id),
     ]);
   if (teamError) throw new Error(teamError.message);
   if (error) {
@@ -335,8 +338,8 @@ async function TeamTab({ associationId }: { associationId: number }) {
         </>
       }
       rows={teamRows(members ?? [], team ?? [])}
-      setRole={setDefaultTeamRole.bind(null, associationId)}
-      remove={removeFromDefaultTeam.bind(null, associationId)}
+      setRole={setDefaultTeamRole.bind(null, organization)}
+      remove={removeFromDefaultTeam.bind(null, organization)}
     />
   );
 }

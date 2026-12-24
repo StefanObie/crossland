@@ -7,6 +7,7 @@ import { ROLE_LABEL, LEAGUE_ROLES, type LeagueRole } from "@/lib/access/roles";
 import { invitationEmail } from "@/lib/invitations/email";
 import { createInvitationSecret } from "@/lib/invitations/secret";
 import { sendEmail } from "@/lib/invitations/send-email";
+import type { OrganizationRef } from "@/lib/members/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,17 +17,18 @@ export interface SendInvitationState {
 }
 
 /**
- * Invites an email to an Association, optionally with one Role on its
- * Default team or one League's team. The database checks the sender is an
- * Admin, replaces an open Invitation for the email and refuses an existing
- * Member. The secret in the link is made here and only its hash is stored.
- * The browser can't send an Invitation itself: whoever picks the secret can
- * follow the link and sign in as the invitee, so only this server may.
+ * Invites an email to an Organization, optionally with one Role on its
+ * Default team or the team of one League it hosts. The database checks the
+ * sender is an Admin, replaces an open Invitation for the email and refuses
+ * an existing Member. The secret in the link is made here and only its hash
+ * is stored. The browser can't send an Invitation itself: whoever picks the
+ * secret can follow the link and sign in as the invitee, so only this server
+ * may.
  * If the email can't be sent, the Invitation is cancelled again so no
  * unsent link sits open.
  */
 export async function sendInvitation(
-  associationId: number,
+  organization: OrganizationRef,
   _prevState: SendInvitationState,
   formData: FormData,
 ): Promise<SendInvitationState> {
@@ -52,7 +54,7 @@ export async function sendInvitation(
   const { data: invitationId, error } = await createAdminClient().rpc(
     "send_invitation",
     {
-      target_association_id: associationId,
+      target_organization_id: organization.id,
       invitee_email: email,
       invitee_role: role as LeagueRole,
       invitee_league_id: leagueId as number,
@@ -65,14 +67,14 @@ export async function sendInvitation(
   }
 
   try {
-    // The names only dress the email, which falls back to "an association"
+    // The names only dress the email, which falls back to "an organization"
     // and "the default team" without them.
     // eslint-disable-next-line biathlon/no-unchecked-supabase-error
-    const [{ data: association }, { data: league }] = await Promise.all([
+    const [{ data: named }, { data: league }] = await Promise.all([
       supabase
-        .from("association")
+        .from("organization")
         .select("name")
-        .eq("id", associationId)
+        .eq("id", organization.id)
         .single(),
       leagueId === null
         ? { data: null }
@@ -80,7 +82,7 @@ export async function sendInvitation(
     ]);
 
     const message = invitationEmail({
-      associationName: association?.name ?? "an association",
+      organizationName: named?.name ?? "an organization",
       inviterEmail,
       link: `${await origin()}/auth/invitation?token=${secret}`,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
@@ -91,7 +93,7 @@ export async function sendInvitation(
     await sendEmail({ to: email, replyTo: inviterEmail, ...message });
   } catch (sendError) {
     await supabase.rpc("cancel_invitation", { invitation_id: invitationId });
-    revalidatePath(`/associations/${associationId}`);
+    revalidatePath(`/associations/${organization.associationId}`);
     return {
       error:
         sendError instanceof Error
@@ -100,7 +102,7 @@ export async function sendInvitation(
     };
   }
 
-  revalidatePath(`/associations/${associationId}`);
+  revalidatePath(`/associations/${organization.associationId}`);
   return { sentTo: email.toLowerCase() };
 }
 
