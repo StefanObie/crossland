@@ -762,6 +762,81 @@ describe("inserting and removing a time or an athlete", () => {
         expect(removeAthlete(insertAthlete(opened, 1), 1)).toEqual(opened);
       },
     );
+
+    it("removeAthlete on that row takes out the whole row", () => {
+      const opened = openWith("dnf", null);
+
+      expect(removeAthlete(opened, 2)).toEqual(opened.toSpliced(2, 1));
+    });
+
+    it("insertAthlete above that row puts the empty athlete in the row after it", () => {
+      const opened = openWith("dnf", null);
+
+      const rows = insertAthlete(opened, 2);
+
+      expect(athletesAndTimes(rows)).toEqual([
+        [90001, "05:00.00"],
+        [90002, "05:10.00"],
+        [90003, null],
+        [null, "05:20.00"],
+        [90004, "05:30.00"],
+        [90005, null],
+      ]);
+      expect(rows[2]).toEqual(opened[2]);
+    });
+
+    it("insertAthlete and insertTime above that row change nothing when no row below takes part", () => {
+      const opened = openWith("dnf", null).slice(0, 3);
+      opened.push({ ...opened[2], localId: "last", athleteNo: 90006 });
+
+      expect(insertAthlete(opened, 2)).toEqual(opened);
+      expect(insertTime(opened, 2)).toEqual(opened);
+    });
+
+    it("moves a DNF that has a time capture with the other athletes", () => {
+      const opened = openWith("dnf", "t3");
+
+      const inserted = insertAthlete(opened, 1);
+      expect(pairs(inserted)).toEqual([
+        [90001, "p1", "05:00.00", "t1"],
+        [null, null, "05:10.00", "t2"],
+        [90002, "p2", "05:20.00", "t3"],
+        [90003, "p3", "05:30.00", "t4"],
+        [90004, "p4", null, null],
+        [90005, "p5", null, null],
+      ]);
+      expect(inserted[3].status).toBe("dnf");
+
+      const removed = removeAthlete(opened, 1);
+      expect(pairs(removed)).toEqual([
+        [90001, "p1", "05:00.00", "t1"],
+        [90003, "p3", "05:10.00", "t2"],
+        [90004, "p4", "05:20.00", "t3"],
+        [90005, "p5", "05:30.00", "t4"],
+      ]);
+      expect(removed[1].status).toBe("dnf");
+    });
+
+    it("moves a DNF that has a typed time with the other athletes", () => {
+      const opened = openWith("dnf", null);
+      opened[2] = { ...opened[2], runTime: "05:15.00" };
+
+      const inserted = insertAthlete(opened, 1);
+      expect(athletesAndTimes(inserted).slice(1, 4)).toEqual([
+        [null, "05:10.00"],
+        [90002, "05:15.00"],
+        [90003, "05:20.00"],
+      ]);
+      expect(inserted[3].status).toBe("dnf");
+
+      const removed = removeAthlete(opened, 1);
+      expect(athletesAndTimes(removed).slice(1, 4)).toEqual([
+        [90003, "05:10.00"],
+        [90004, "05:15.00"],
+        [90005, "05:20.00"],
+      ]);
+      expect(removed[1].status).toBe("dnf");
+    });
   });
 
   it("keeps an Operator note with the Capture it was written after", () => {

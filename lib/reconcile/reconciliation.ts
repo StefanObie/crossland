@@ -383,38 +383,43 @@ function movingRows(rows: WorkingRow[], index: number): WorkingRow[] {
 }
 
 /**
- * Gives `times` to the rows from row `index` down, in order, except the rows
- * that are passed over. Times left over get rows of their own at the end.
+ * Lines `moving` times or athletes up with the rows `below`, in order. A row
+ * that is passed over keeps its `own`, a row they don't reach gets `none`, and
+ * those left over come after the last row.
  */
+function lineUp<T>(
+  below: WorkingRow[],
+  moving: T[],
+  own: (row: WorkingRow) => T,
+  none: T,
+): T[] {
+  const left = [...moving];
+  const placed = below.map((r) =>
+    isPassedOver(r) ? own(r) : (left.shift() ?? none),
+  );
+  return [...placed, ...left];
+}
+
+/** Gives `times` to the rows from row `index` down that take part, in order. */
 function placeTimes(
   rows: WorkingRow[],
   index: number,
   times: RowTime[],
 ): WorkingRow[] {
   const below = rows.slice(index);
-  const left = [...times];
-  const placed = below.map((r) =>
-    isPassedOver(r) ? NO_TIME : (left.shift() ?? NO_TIME),
-  );
-  return pairFrom(rows, index, below.map(athleteOf), [...placed, ...left]);
+  const linedUp = lineUp(below, times, timeOf, NO_TIME);
+  return pairFrom(rows, index, below.map(athleteOf), linedUp);
 }
 
-/**
- * Gives `athletes` to the rows from row `index` down, in order, except the
- * rows that are passed over, which keep their own. Athletes left over get rows
- * of their own at the end.
- */
+/** Gives `athletes` to the rows from row `index` down that take part, in order. */
 function placeAthletes(
   rows: WorkingRow[],
   index: number,
   athletes: RowAthlete[],
 ): WorkingRow[] {
   const below = rows.slice(index);
-  const left = [...athletes];
-  const placed = below.map((r) =>
-    isPassedOver(r) ? athleteOf(r) : (left.shift() ?? NO_ATHLETE),
-  );
-  return pairFrom(rows, index, [...placed, ...left], below.map(timeOf));
+  const linedUp = lineUp(below, athletes, athleteOf, NO_ATHLETE);
+  return pairFrom(rows, index, linedUp, below.map(timeOf));
 }
 
 /**
@@ -452,11 +457,14 @@ export function removeTime(rows: WorkingRow[], index: number): WorkingRow[] {
   return dropEmptyEnd(placeTimes(rows, index, times));
 }
 
-/** Takes the athlete out of row `index`: the athletes below move up one row. */
+/**
+ * Takes the athlete out of row `index`: the athletes below move up one row. A
+ * row that athletes pass over goes as a whole, as it has no time to leave.
+ */
 export function removeAthlete(rows: WorkingRow[], index: number): WorkingRow[] {
-  const below = rows.slice(index);
-  const athletes = below.slice(1).map(athleteOf);
-  return dropEmptyEnd(pairFrom(rows, index, athletes, below.map(timeOf)));
+  if (isPassedOver(rows[index])) return removeRow(rows, index);
+  const athletes = movingRows(rows, index + 1).map(athleteOf);
+  return dropEmptyEnd(placeAthletes(rows, index, athletes));
 }
 
 /** Takes out row `index`, its time and athlete together. */
