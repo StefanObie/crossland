@@ -7,8 +7,8 @@ import { shapeResults } from "@/lib/results/shape";
 import { ResultsView } from "@/components/results/results-view";
 
 // Anyone can open this page, signed in or not. A slug that matches no
-// Public or Protected League, including a Private League's former address,
-// is not-found, so a League's existence is never revealed.
+// Public or Protected League, including a Private League's former address, or
+// one of an Association whose results are hidden, is not-found, so a League's existence is never revealed.
 
 export async function generateMetadata({
   params,

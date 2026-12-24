@@ -17,10 +17,11 @@ export interface FeaturedLeague {
 
 /**
  * The Featured league, or null when none qualifies. Read with no session, as
- * a visitor would. It changes when a League is added or its date arrives, so
- * it is read again every minute that someone visits. After a quiet time the
- * stored home page is up to `expire` old, and a change to who may be featured
- * has to show within an hour (#93): see getLeagueResults for the sum.
+ * a visitor would. Most changes, such as a League whose date arrives, show
+ * after the minute of `revalidate`. When nobody has visited for a while, the
+ * stored home page can be 30 minutes old (`expire`). The times together stay
+ * under an hour, as in getLeagueResults, because a change to who may be
+ * featured has to show by then (#93).
  */
 export async function getFeaturedLeague(): Promise<FeaturedLeague | null> {
   "use cache";

@@ -36,7 +36,7 @@ export function leagueResultsTag(leagueId: number): string {
 
 /**
  * A League's published results by slug, or null when no Public or Protected
- * League has that slug. Read with no session at all, as a spectator would,
+ * League has that slug or its Association's results are hidden. Read with no session at all, as a spectator would,
  * so nothing here can see more than the anonymous function returns. Cached
  * until a heat is closed or reopened, the League's Visibility or slug
  * changes (see lib/results/actions.ts), or an entered athlete's age is
@@ -45,8 +45,8 @@ export function leagueResultsTag(leagueId: number): string {
  * Nothing expires it when the maintainer hides the Association's results or
  * shows them again (#93), and that has to show within an hour. An answer can
  * be kept three times over, so the times together stay under the hour: here
- * (`revalidate`), in a stored page made from it (`expire`), and then in the
- * visitor's browser (`stale`).
+ * for 15 minutes (`revalidate`), in a stored page made from it for 30
+ * (`expire`), and then in the visitor's browser for 5 (`stale`).
  */
 export async function getLeagueResults(
   slug: string,

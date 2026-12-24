@@ -246,7 +246,7 @@ select throws_ok(
 ---------------------------------------------------------------------------
 
 reset role;
--- The change the Official made above.
+-- Undo what the Official changed above.
 update league set pool_length_m = 25 where id = 911;
 delete from league_race where league_id = 911;
 
