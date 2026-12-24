@@ -110,9 +110,16 @@ export async function syncPendingCaptures(): Promise<void> {
       supabase.from("time_capture").upsert(batch),
     );
 
-    await db.time_captures.bulkUpdate(
-      [...landed].map((id) => ({ key: id, changes: { synced: 1 } })),
-    );
+    // A row undone while the push was in flight must stay unsynced, or its
+    // void is never sent.
+    await db.transaction("rw", db.time_captures, async () => {
+      for (const row of pending.filter((r) => landed.has(r.id))) {
+        const current = await db.time_captures.get(row.id);
+        if (current?.voided === row.voided) {
+          await db.time_captures.update(row.id, { synced: 1 });
+        }
+      }
+    });
   } finally {
     syncing = false;
   }
