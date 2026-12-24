@@ -8,7 +8,7 @@ You test what you are building. CI runs the full checks once the PR is open, so 
    - `npx vitest run lib/results/slug.test.ts`
    - `npx supabase test db supabase/tests/database/medals.test.sql`
 2. Run `npm run typecheck`.
-3. If you changed `supabase/schemas/`, write the migration with `npm run db:diff <name>` and read it. Then run `npm run db:migrate`, `npm run db:types` and `npm run db:check`.
+3. If you changed `supabase/schemas/`, write the migration with `npm run db:diff <name>` and read it. Then run `npm run db:migrate`, `npm run db:types` and `npm run db:check`. Commit `database.types.ts` exactly as `db:types` writes it: CI writes it again and fails on any difference. Read its diff first: worktrees share the local database, so another branch's migration can show up in it, and that part doesn't belong in your commit.
 4. If a screen changed, look at it in a browser, as below.
 
 Fix what these find before you finish.

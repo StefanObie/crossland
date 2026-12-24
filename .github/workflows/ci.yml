@@ -75,6 +75,15 @@ jobs:
       # Local Supabase runs on its default keys, so no secrets are needed.
       - run: npm run db:start
       - run: npm run db:test
+      # The database has every migration, so the types it gives must be the
+      # committed ones.
+      - run: npm run db:types
+      - name: The committed types are up to date
+        run: |
+          git diff --exit-code lib/supabase/database.types.ts || {
+            echo "::error::database.types.ts differs from what the migrations give, as shown above. See step 3 of docs/agents/proving-work.md."
+            exit 1
+          }
 
   schema:
     name: Schema matches migrations
@@ -107,9 +116,11 @@ jobs:
       - run: npm run env:local
       - run: npm run build
 
-  race-day:
-    name: Race day
+  browser-tests:
+    name: Browser tests
     runs-on: ubuntu-latest
+    # Over this, split it with Playwright's --shard, which still picks up new
+    # files by itself.
     timeout-minutes: 5
     steps:
       - name: Keep Supabase's ports free
@@ -123,8 +134,8 @@ jobs:
       - run: npx playwright install --only-shell chromium
       - run: npm run db:start
       - run: npm run env:local
-      # It builds the app itself.
-      - run: npm run test:race-day -- --reporter=list,html
+      # Every *.spec.ts in e2e/. It builds the app itself, once.
+      - run: npm run test:browser -- --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
       # Anyone can download it. It holds only invented athletes and the default
@@ -132,36 +143,32 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: race-day-report
+          name: browser-tests-report
           path: playwright-report
           retention-days: 7
           if-no-files-found: ignore
 
-  offline-capture:
-    name: Offline capture
+  # The only check that the ruleset for main requires. It needs every other job:
+  # scripts/ci-workflow.test.ts fails when one is missing from the list.
+  ci-passed:
+    name: CI passed
+    # Without this it is skipped when a job fails, and GitHub counts a skipped
+    # check as passed.
+    if: always()
+    needs:
+      - personal-data
+      - lint
+      - typecheck
+      - vitest
+      - pgtap
+      - schema
+      - build
+      - browser-tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
-      - name: Keep Supabase's ports free
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --only-shell chromium
-      - run: npm run db:start
-      - run: npm run env:local
-      # It builds the app itself.
-      - run: npm run test:offline-capture -- --reporter=list,html
+      - name: Every job succeeded
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
         env:
-          PLAYWRIGHT_HTML_OPEN: never
-      # Anyone can download it: see the race-day job.
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: offline-capture-report
-          path: playwright-report
-          retention-days: 7
-          if-no-files-found: ignore
+          NEEDS: ${{ toJSON(needs) }}

@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: "e2e",
   // Not `.test.ts`, which `npm test` picks up.
   testMatch: "*.spec.ts",
+  // One file after another, because they share a database.
+  workers: 1,
   timeout: 120_000,
   expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
