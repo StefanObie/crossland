@@ -16,6 +16,8 @@ export interface MedalAthleteRow extends ResultsAthleteRow {
   athlete_no: number;
   /** In an age category with a bonus, and no birth year to calculate it from. */
   missing_age: boolean;
+  /** The run heat on their Start list entry is Closed. */
+  roster_heat_closed: boolean;
 }
 
 export interface PodiumAthlete {
@@ -51,12 +53,22 @@ export interface MedalGroup {
   gender: Gender;
   age_category_code: string;
   podium: PodiumAthlete[];
-  /** Athletes entered in the group without both times, no-shows included. */
+  /** Athletes entered in the group still missing a time, without the no-shows. */
   missing: number;
   /** Athletes entered in the group whose bonus can't be calculated. */
   athletes_missing_age: MissingAgeAthlete[];
   /** "changed" when the podium is no longer the one presented. */
   presentation: PresentationState;
+}
+
+/**
+ * Without both published times. Someone with neither is still to race only
+ * while their roster heat isn't Closed: after that they are a no-show, and
+ * nobody has to wait for them.
+ */
+function isMissingTime(a: MedalAthleteRow): boolean {
+  if (a.run_time === null && a.swim_time === null) return !a.roster_heat_closed;
+  return a.run_time === null || a.swim_time === null;
 }
 
 const medalKey = (m: SavedMedal) => `${m.athlete_no}:${m.medal_place}`;
@@ -128,7 +140,7 @@ export function medalBoard(
         { athlete_no: a.athlete_no, full_name: a.full_name },
       ]);
     }
-    if (a.run_time === null || a.swim_time === null) {
+    if (isMissingTime(a)) {
       missing.set(key, (missing.get(key) ?? 0) + 1);
     }
   }

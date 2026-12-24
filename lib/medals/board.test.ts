@@ -38,6 +38,7 @@ function athlete(
     run_time,
     swim_time,
     missing_age: false,
+    roster_heat_closed: true,
     ...over,
   };
 }
@@ -211,14 +212,39 @@ describe("medalBoard — who can't get a medal", () => {
 });
 
 describe("medalBoard — athletes still missing a time", () => {
-  it("counts each athlete in the group without both times, no-shows included", () => {
+  /** How many of the group miss a time, next to an athlete with both. */
+  const missing = (...athletes: MedalAthleteRow[]) =>
+    medalBoard(
+      [athlete(1, "02:40.00", "01:10.00"), ...athletes],
+      table,
+      50,
+      [],
+    )[0].missing;
+  const open = { roster_heat_closed: false };
+
+  it("doesn't count an athlete with no times whose heat is Closed", () => {
+    expect(missing(athlete(2, null, null))).toBe(0);
+  });
+
+  it("counts an athlete with no times whose heat is open", () => {
+    expect(missing(athlete(2, null, null, open))).toBe(1);
+  });
+
+  it("counts an athlete with only one of the times, whether their heat is Closed or open", () => {
+    expect(missing(athlete(2, "02:40.00", null))).toBe(1);
+    expect(missing(athlete(2, null, "01:10.00"))).toBe(1);
+    expect(missing(athlete(2, "02:40.00", null, open))).toBe(1);
+    expect(missing(athlete(2, null, "01:10.00", open))).toBe(1);
+  });
+
+  it("counts each group's own athletes", () => {
     const groups = medalBoard(
       [
         athlete(1, "02:40.00", "01:10.00"),
         athlete(2, "02:40.00", null),
         athlete(3, null, "01:10.00"),
-        athlete(4, null, null),
-        athlete(5, null, null, { gender: "F" }),
+        athlete(4, null, null, open),
+        athlete(5, null, null, { ...open, gender: "F" }),
         athlete(6, "02:50.00", "01:14.00", { gender: "F" }),
       ],
       table,
@@ -292,7 +318,8 @@ describe("medalBoard — Medals presented", () => {
   });
 
   it("still shows a presented group whose athletes all lost their times, as changed", () => {
-    const groups = medalBoard([athlete(1, null, null)], table, 50, [
+    const reopened = athlete(1, null, null, { roster_heat_closed: false });
+    const groups = medalBoard([reopened], table, 50, [
       boys([{ athlete_no: 1, medal_place: 1 }]),
     ]);
     expect(groups).toEqual([
