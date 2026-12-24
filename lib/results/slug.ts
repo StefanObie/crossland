@@ -41,7 +41,8 @@ export function isRandomSlug(slug: string): boolean {
  * The default Public slug: the Organization and League names, hyphenated.
  * `attempt` is 1 for the first try; from 2 a counter is appended
  * (`-2`, `-3`, …), so a caller that hits a collision asks again with the
- * next attempt.
+ * next attempt. Mirrors private.default_results_slug in
+ * supabase/schemas/core.sql.
  */
 export function defaultSlug(
   organizationName: string,

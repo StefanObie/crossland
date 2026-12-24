@@ -18,8 +18,8 @@ create type gender as enum ('M', 'F');
 
 create type league_visibility as enum ('public', 'protected', 'private');
 
--- Associations (#10, #29). An Association runs Leagues; its Members are
--- users, and the Admin flag lives on the membership rather than being a
+-- Associations (#10, #29). Its Organizations host its Leagues; its
+-- Members are users, and the Admin flag lives on the membership rather than being a
 -- per-League Role. Signing up creates an Association (see
 -- create_association below); inviting Members comes in a later ticket.
 create table association (
@@ -448,10 +448,10 @@ grant execute on function public.association_members(integer) to authenticated;
 
 -- Signing up creates an Association (#30): any signed-in user can create
 -- one and becomes its only Admin. Its Organization is made by
--- association_create_organization in the same transaction. There are no insert policies on
--- association or association_member, so this security definer RPC is the
--- only way in, and it only ever adds the caller to the Association it
--- just made.
+-- association_create_organization in the same transaction. There are no
+-- insert policies on association or association_member, so this security
+-- definer RPC is the only way in, and it only ever adds the caller to the
+-- Association it just made.
 create function public.create_association(association_name text)
 returns integer
 language plpgsql
