@@ -77,19 +77,21 @@ test.describe("Timer screen", () => {
   test("a time undone while it is being sent is voided", async ({
     page: phone,
   }) => {
-    await openHeat(phone, "timer");
-    await phone.context().setOffline(true);
-    await phone.getByRole("button", { name: "Start heat" }).click();
+    const start = phone.getByRole("button", { name: "Start heat" });
     const press = phone.getByRole("button", { name: "Record finish" });
+    await openHeat(phone, "timer");
+    await expect(start).toBeEnabled();
+    await phone.context().setOffline(true);
+    await start.click();
     await press.click();
     const kept = await timeOf(row(phone, "#1 "));
     await press.click();
     const undone = await timeOf(row(phone, "#2 "));
 
-    const sent = recordSent(phone);
-    const letThrough = await holdBackNext(phone, "time_capture");
+    const sent = recordSentTimes(phone);
+    const { held, letThrough } = await holdBackNext(phone, "time_capture");
     await phone.context().setOffline(false);
-    await expect.poll(() => sent).toEqual([[kept, undone]]);
+    await held;
     await undo(phone, "#2 ");
     expect(timeCaptures()).toEqual([]);
     letThrough();
@@ -107,7 +109,7 @@ test.describe("Timer screen", () => {
       [2, undone, "finish", "operator undo"],
       [2, next, "finish", "active"],
     ]);
-    expect(sent).toEqual([[kept, undone], [undone], [next]]);
+    await expect.poll(() => sent).toEqual([[kept, undone], [undone], [next]]);
   });
 });
 
@@ -217,26 +219,29 @@ async function reconnect(phone: Page, table: CaptureTable) {
 
 /**
  * Holds back the next request that sends captures, like a slow signal does.
- * Returns the function that lets it through.
+ * `held` resolves once the phone has sent it, and `letThrough` lets it go on.
  */
 async function holdBackNext(phone: Page, table: CaptureTable) {
+  let isHeld = () => {};
+  const held = new Promise<void>((resolve) => (isHeld = resolve));
   let letThrough = () => {};
   const released = new Promise<void>((resolve) => (letThrough = resolve));
   await phone.route(
     `**/rest/v1/${table}*`,
     async (route) => {
+      isHeld();
       await released;
       await route.continue();
     },
     { times: 1 },
   );
-  return letThrough;
+  return { held, letThrough };
 }
 
-/** The times in each request the phone sends from now on. */
-function recordSent(phone: Page): string[][] {
+/** The times in each request that reaches the server from now on. */
+function recordSentTimes(phone: Page): string[][] {
   const sent: string[][] = [];
-  phone.on("request", (request) => {
+  phone.on("requestfinished", (request) => {
     if (request.method() !== "POST") return;
     if (!request.url().includes("/rest/v1/time_capture")) return;
     const times: { elapsed_time: string }[] = request.postDataJSON();
