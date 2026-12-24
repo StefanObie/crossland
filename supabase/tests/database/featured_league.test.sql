@@ -12,6 +12,9 @@ insert into association (id, name) overriding system value values
   (961, 'Featured Association A'),
   (962, 'Featured Association B');
 
+-- The Organization's name is shown, so it can't be the Association's here.
+update organization set name = 'Featured Host B' where association_id = 962;
+
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 
@@ -47,9 +50,9 @@ set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 
 select results_eq(
-  $$ select name, association_name, league_date, results_slug from public.featured_league() $$,
-  $$ select 'Latest'::text, 'Featured Association B'::text, current_date - 10, 'featured-latest'::text $$,
-  'the Public League with the latest date wins, with its Association and slug'
+  $$ select name, organization_name, league_date, results_slug from public.featured_league() $$,
+  $$ select 'Latest'::text, 'Featured Host B'::text, current_date - 10, 'featured-latest'::text $$,
+  'the Public League with the latest date wins, with its Organization and slug'
 );
 
 reset role;
