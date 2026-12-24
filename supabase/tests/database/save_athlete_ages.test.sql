@@ -1,4 +1,4 @@
--- Uploading the age file (#82): an Admin of the Association saves birth years
+-- Uploading the age file (#82): an Association Admin saves birth years
 -- by athlete number, with one audit row for the upload.
 --
 -- Association 981 has an Admin and an Official, athletes 1 to 3, and League
@@ -17,6 +17,10 @@ insert into auth.users (id, email) values
 insert into association (id, name, sport) overriding system value values
   (981, 'Ages Association', 'biathlon'),
   (982, 'Other Association', 'biathlon');
+
+insert into association_admin (association_id, user_id) values
+  (981, '00000000-0000-0000-0000-000000098101'),
+  (982, '00000000-0000-0000-0000-000000098103');
 
 insert into organization_member (organization_id, user_id, is_admin)
 select o.id, m.user_id::uuid, m.is_admin
@@ -47,14 +51,14 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000098102", "email": "official@ages.test", "role": "authenticated"}';
 select throws_ok(
   $$ select public.save_athlete_ages(981, 2026, '[{"athlete_no": 1, "birth_year": 1990}]') $$,
-  '42501', 'Only an Admin of the Association can upload ages',
+  '42501', 'Only an Association Admin can upload ages',
   'an Official cannot upload'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000098103", "email": "other-admin@ages.test", "role": "authenticated"}';
 select throws_ok(
   $$ select public.save_athlete_ages(981, 2026, '[{"athlete_no": 1, "birth_year": 1990}]') $$,
-  '42501', 'Only an Admin of the Association can upload ages',
+  '42501', 'Only an Association Admin can upload ages',
   'an Admin of another Association cannot upload'
 );
 

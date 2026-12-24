@@ -87,21 +87,21 @@ create policy "Officials can read their association's swim folder"
   to authenticated
   using (private.has_association_role(association_id, 'official'));
 
-create policy "Admins can set their association's swim folder"
+create policy "Association Admins can set their association's swim folder"
   on swim_folder for insert
   to authenticated
-  with check (private.is_association_member(association_id, as_admin => true));
+  with check (private.is_association_admin(association_id));
 
-create policy "Admins can change their association's swim folder"
+create policy "Association Admins can change their association's swim folder"
   on swim_folder for update
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true))
-  with check (private.is_association_member(association_id, as_admin => true));
+  using (private.is_association_admin(association_id))
+  with check (private.is_association_admin(association_id));
 
-create policy "Admins can remove their association's swim folder"
+create policy "Association Admins can remove their association's swim folder"
   on swim_folder for delete
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true));
+  using (private.is_association_admin(association_id));
 
 -- A League's League folder (#71), remembered by id once found by name or
 -- picked by an Official, so renaming the folder later doesn't lose it. The

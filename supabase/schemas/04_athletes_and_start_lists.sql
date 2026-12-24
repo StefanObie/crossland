@@ -145,16 +145,16 @@ create policy "Officials can add athletes"
   to authenticated
   with check (private.has_association_role(association_id, 'official'));
 
-create policy "Admins can update athletes"
+create policy "Association Admins can update athletes"
   on athlete for update
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true))
-  with check (private.is_association_member(association_id, as_admin => true));
+  using (private.is_association_admin(association_id))
+  with check (private.is_association_admin(association_id));
 
-create policy "Admins can delete athletes"
+create policy "Association Admins can delete athletes"
   on athlete for delete
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true));
+  using (private.is_association_admin(association_id));
 
 -- public.correct_athlete_age, public.save_athlete_ages and
 -- public.set_late_entry_age are the only ways anyone signed in can write
@@ -267,7 +267,7 @@ $$;
 revoke execute on function public.correct_athlete_age(integer, integer, integer) from public, anon;
 grant execute on function public.correct_athlete_age(integer, integer, integer) to authenticated;
 
--- Uploading the age file (#82). An Admin saves birth years for the athletes the
+-- Uploading the age file (#82). An Association Admin saves birth years for the athletes the
 -- file names, matched by athlete number. Nothing else on the athlete changes,
 -- an unknown number is left out rather than created, and the one audit row
 -- holds counts: no athlete's details.
@@ -281,8 +281,8 @@ declare
   updated integer;
   submitted integer := jsonb_array_length(ages);
 begin
-  if not private.is_association_member(target_association_id, as_admin => true) then
-    raise exception 'Only an Admin of the Association can upload ages'
+  if not private.is_association_admin(target_association_id) then
+    raise exception 'Only an Association Admin can upload ages'
       using errcode = '42501';
   end if;
   if year_taken > extract(year from now()) then

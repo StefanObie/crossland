@@ -37,6 +37,26 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"association_admin": {
+                  Row: {
+                    "association_id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "association_id": number,"user_id": string
+                  }
+                  Update: {
+                    "association_id"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "association_admin_association_id_fkey"
+      columns: ["association_id"]
+isOneToOne: false
+      referencedRelation: "association"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"athlete": {
                   Row: {
                     "association_id": number,"athlete_no": number,"birth_year": number | null,"first_name": string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id": number,"last_name": string

@@ -1,4 +1,4 @@
--- Swim folders (#71): an Admin sets their Association's Swim folder, no two
+-- Swim folders (#71): an Association Admin sets their Association's Swim folder, no two
 -- Associations share one, and an Official of a League remembers its League
 -- folder.
 
@@ -29,6 +29,9 @@ from (values
   (971, '00000000-0000-0000-0000-0000000000f4', false)
 ) as m (association_id, user_id, is_admin)
 join organization o using (association_id);
+insert into association_admin (association_id, user_id) values
+  (971, '00000000-0000-0000-0000-0000000000f1'),
+  (972, '00000000-0000-0000-0000-0000000000f3');
 insert into league_team_member (league_id, user_id, role) values
   (971, '00000000-0000-0000-0000-0000000000f2', 'official');
 

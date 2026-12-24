@@ -206,8 +206,9 @@ create trigger association_create_organization
   for each row execute function private.create_organization_for_association();
 
 -- Members (#95). A Member is a user who belongs to an Organization, and can
--- belong to several. The Admin flag lives on the membership rather than being
--- a per-League Role, so someone can be Admin of only some of them.
+-- belong to several. The Organization Admin flag lives on the membership
+-- rather than being a per-League Role, so someone can be Admin of only some of
+-- them.
 create table organization_member (
   organization_id integer not null references organization (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -220,11 +221,44 @@ grant select on organization_member to authenticated;
 
 create index organization_member_user_idx on organization_member (user_id);
 
--- Whether the current user is a Member of the Association, or with
--- as_admin, an Admin of it: they are when they are one in any of its
--- Organizations. Who is a Member follows from Member in GLOSSARY.md. That an
--- Organization Admin is also Association Admin only holds until those are two
--- Roles (#97). associationsOf in lib/associations/memberships.ts repeats this
+-- Association Admins (#97). The Role covers everything in every Organization
+-- of the Association without being a Member there, so it isn't held on a
+-- membership. Nobody writes this table from the browser: create_association
+-- adds the creator, and until there is a screen for it the maintainer changes
+-- it in the Supabase dashboard.
+create table association_admin (
+  association_id integer not null references association (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  primary key (association_id, user_id)
+);
+
+alter table association_admin enable row level security;
+grant select on association_admin to authenticated;
+
+create index association_admin_user_idx on association_admin (user_id);
+
+-- Whether the current user is an Association Admin of the Association. What
+-- only they may do asks this: changing and deleting stored athletes, uploading
+-- ages and setting the Swim folder.
+create function private.is_association_admin(target_association_id integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.association_admin a
+    where a.association_id = target_association_id
+      and a.user_id = (select auth.uid())
+  );
+$$;
+
+-- Whether the current user belongs to the Association, or with as_admin, is an
+-- Admin of it of either kind: an Association Admin, who need not be a Member,
+-- or an Organization Admin of any of its Organizations (keeping one
+-- Organization's Admin out of another isn't built). Role in GLOSSARY.md names
+-- the Roles. associationsOf in lib/associations/memberships.ts repeats this
 -- rule, and both are tested with the same cases.
 create function private.is_association_member(target_association_id integer, as_admin boolean default false)
 returns boolean
@@ -233,20 +267,21 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (
-    select 1
-    from public.organization_member m
-    join public.organization o on o.id = m.organization_id
-    where o.association_id = target_association_id
-      and m.user_id = (select auth.uid())
-      and (m.is_admin or not as_admin)
-  );
+  select private.is_association_admin(target_association_id)
+    or exists (
+      select 1
+      from public.organization_member m
+      join public.organization o on o.id = m.organization_id
+      where o.association_id = target_association_id
+        and m.user_id = (select auth.uid())
+        and (m.is_admin or not as_admin)
+    );
 $$;
 
 -- Whether the current user may manage the Organization's Members, Invitations
--- and Default team: any Admin of its Association may, whichever of its
--- Organizations they are Admin of. False for an Organization that doesn't
--- exist.
+-- and Default team: an Association Admin of its Association may, and so may an
+-- Organization Admin of any of the Association's Organizations. False for an
+-- Organization that doesn't exist.
 create function private.can_manage_members(target_organization_id integer)
 returns boolean
 language sql
@@ -284,12 +319,13 @@ revoke execute on function public.organization_members(integer) from public, ano
 grant execute on function public.organization_members(integer) to authenticated;
 
 -- Signing up creates an Association (#30): any signed-in user can create
--- one and becomes the only Admin of its Organization, once they choose its
--- Sport and accept responsibility for its athletes' personal information. The
--- Organization is made by association_create_organization in the same
--- transaction. There are no insert policies on association or
--- organization_member, so this security definer RPC is the only way in, and it
--- only ever adds the caller to the Association it just made.
+-- one and becomes its only Association Admin and the only Organization Admin
+-- of its Organization, once they choose its Sport and accept responsibility
+-- for its athletes' personal information. The Organization is made by
+-- association_create_organization in the same transaction. There are no insert
+-- policies on association, association_admin or organization_member, so this
+-- security definer RPC is the only way in, and it only ever adds the caller to
+-- the Association it just made.
 --
 -- What it refuses is the rule. The createAssociation server action repeats it
 -- only to say what is missing next to each field.
@@ -325,6 +361,9 @@ begin
   values (trim(association_name), association_sport, (select auth.uid()), now())
   returning id into new_id;
 
+  insert into public.association_admin (association_id, user_id)
+  values (new_id, (select auth.uid()));
+
   insert into public.organization_member (organization_id, user_id, is_admin)
   select o.id, (select auth.uid()), true
   from public.organization o
@@ -344,6 +383,11 @@ create policy "Members can read their associations"
 
 create policy "Members can read their associations' organizations"
   on organization for select
+  to authenticated
+  using (private.is_association_member(association_id));
+
+create policy "Members can read their associations' Association Admins"
+  on association_admin for select
   to authenticated
   using (private.is_association_member(association_id));
 
@@ -394,3 +438,45 @@ $$;
 create trigger organization_member_keep_last_admin
   before update or delete on organization_member
   for each row execute function private.keep_last_admin();
+
+-- An Association never loses its last Association Admin: the database refuses
+-- to remove or replace the only one, however the change is made, including by
+-- deleting their account. A Role going because the Association itself is being
+-- deleted is not a loss. It locks the Association first, so that two removals
+-- at the same moment take turns and the second one sees the first.
+create function private.keep_last_association_admin()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'TRUNCATE' then
+    if exists (select 1 from public.association_admin) then
+      raise exception 'An association must keep at least one Association Admin'
+        using errcode = '23514';
+    end if;
+    return null;
+  end if;
+
+  perform 1 from public.association a
+  where a.id = old.association_id
+  for no key update;
+  if found and not exists (
+    select 1 from public.association_admin a
+    where a.association_id = old.association_id and a.user_id <> old.user_id
+  ) then
+    raise exception 'An association must keep at least one Association Admin'
+      using errcode = '23514';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+create trigger association_admin_keep_last
+  before update or delete on association_admin
+  for each row execute function private.keep_last_association_admin();
+
+create trigger association_admin_refuse_truncate
+  before truncate on association_admin
+  for each statement execute function private.keep_last_association_admin();

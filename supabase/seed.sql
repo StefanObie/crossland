@@ -18,7 +18,7 @@
 -- arrives in Mailpit), or open a signed-in browser with `npm run sign-in
 -- <role>`, to see League 1 as that Role:
 --
---   admin@example.com       Admin of the Association
+--   admin@example.com       Association Admin and Organization Admin
 --   timekeeper@example.com  Timekeeper on League 1's team
 --   placer@example.com      Placer on League 1's team
 --   caller@example.com      Caller on League 1's team
@@ -124,6 +124,10 @@ insert into auth.identities (
     '{"sub": "00000000-0000-0000-0000-0000000000a4", "email": "caller@example.com", "email_verified": true}',
     'email', now(), now(), now()
   );
+
+insert into association_admin (association_id, user_id)
+select id, '00000000-0000-0000-0000-0000000000a1'
+from association where name = 'Gauteng North Biathlon';
 
 insert into organization_member (organization_id, user_id, is_admin)
 select id, user_id::uuid, is_admin
