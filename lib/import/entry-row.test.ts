@@ -104,6 +104,8 @@ describe("parseEntryRows", () => {
           swimHeat: 4,
           swimLane: 6,
         },
+        firstName: "Ada",
+        lastName: "Fictional",
         ageCategoryCode: "U09",
         gender: "F",
       },
@@ -116,6 +118,8 @@ describe("parseEntryRows", () => {
           swimHeat: 2,
           swimLane: 6,
         },
+        firstName: "Bea Invented",
+        lastName: "(AFL)",
         ageCategoryCode: "M60",
         gender: "F",
       },
@@ -169,6 +173,22 @@ describe("parseEntryRows", () => {
     ];
     const { errors } = parseEntryRows(rows, columns);
     expect(errors[0].reason).toMatch(/missing athlete name/);
+  });
+
+  it("keeps a name of one word, without a last name", () => {
+    const rows = [
+      {
+        "Age Category": "U/09 GIRLS",
+        "Athlete name": "Ada",
+        "Athlete No": "90106",
+        "Run Heat": "1",
+        "Swim Heat": "4",
+        "Swim Lane": "6",
+      },
+    ];
+    const { parsed, errors } = parseEntryRows(rows, columns);
+    expect(errors).toEqual([]);
+    expect(parsed[0]).toMatchObject({ firstName: "Ada", lastName: "" });
   });
 
   it("flags an unrecognised age category instead of guessing", () => {

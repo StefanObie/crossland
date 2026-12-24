@@ -292,9 +292,10 @@ function CommittedTable({
       )}
 
       <EntryTable
+        nameHeadings={["Name"]}
         rows={entries.map((e) => ({
           athleteNo: e.athleteNo,
-          fullName: e.fullName,
+          names: [e.fullName],
           ageCategoryCode: e.ageCategoryCode,
           gender: e.gender,
           runHeat: e.runHeat,
@@ -365,9 +366,10 @@ function PreviewTable({
         <FieldDescription>No valid rows to save.</FieldDescription>
       ) : (
         <EntryTable
+          nameHeadings={["First name", "Last name"]}
           rows={parsed.map((p) => ({
             athleteNo: p.row.athleteNo,
-            fullName: p.row.fullName,
+            names: [p.firstName, p.lastName],
             ageCategoryCode: p.ageCategoryCode,
             gender: p.gender,
             runHeat: p.row.runHeat,
@@ -381,11 +383,14 @@ function PreviewTable({
 }
 
 function EntryTable({
+  nameHeadings,
   rows,
 }: {
+  nameHeadings: string[];
   rows: {
     athleteNo: number;
-    fullName: string;
+    /** One for each of nameHeadings. */
+    names: string[];
     ageCategoryCode: string;
     gender: string;
     runHeat: number;
@@ -398,7 +403,9 @@ function EntryTable({
       <TableHeader>
         <TableRow>
           <TableHead>No.</TableHead>
-          <TableHead>Name</TableHead>
+          {nameHeadings.map((heading) => (
+            <TableHead key={heading}>{heading}</TableHead>
+          ))}
           <TableHead>Age category</TableHead>
           <TableHead>Run heat</TableHead>
           <TableHead>Swim heat</TableHead>
@@ -411,7 +418,9 @@ function EntryTable({
             <TableCell className="font-mono tabular-nums">
               {row.athleteNo}
             </TableCell>
-            <TableCell>{row.fullName}</TableCell>
+            {nameHeadings.map((heading, i) => (
+              <TableCell key={heading}>{row.names[i]}</TableCell>
+            ))}
             <TableCell>
               <Badge variant="outline">
                 {row.ageCategoryCode} {row.gender}

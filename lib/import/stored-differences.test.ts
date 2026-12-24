@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ParsedEntryRow } from "./entry-row";
+import { splitFullName } from "./full-name";
 import { storedDifferences } from "./stored-differences";
 
 function row(
@@ -17,6 +18,7 @@ function row(
       swimHeat: 1,
       swimLane: 1,
     },
+    ...splitFullName(fullName),
     ageCategoryCode: "U13",
     gender,
   };

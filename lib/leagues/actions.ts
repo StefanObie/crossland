@@ -13,6 +13,7 @@ import {
   alreadyOnStartListMessage,
   decideLateEntry,
   parseLateEntryAge,
+  parseLateEntryName,
   type LateEntryDecision,
 } from "@/lib/leagues/late-entry";
 import { leagueResultsTag, resultsTag } from "@/lib/results/query";
@@ -157,7 +158,8 @@ export async function saveStartList(
   const athletes = parsed.map((p) => ({
     association_id: associationId,
     athlete_no: p.row.athleteNo,
-    full_name: p.row.fullName,
+    first_name: p.firstName,
+    last_name: p.lastName,
     gender: p.gender,
   }));
   const { error: athleteError } = await supabase
@@ -387,7 +389,6 @@ export async function addLateEntry(
 ): Promise<AddLateEntryState> {
   const { leagueId } = league;
   const athleteNo = Number(formData.get("athleteNo"));
-  const fullName = String(formData.get("fullName") ?? "").trim();
   const ageCategoryLabel = String(
     formData.get("ageCategoryLabel") ?? "",
   ).trim();
@@ -439,13 +440,16 @@ export async function addLateEntry(
       };
     }
   } else {
-    if (!fullName) {
-      return { error: "Athlete name is required." };
-    }
+    const name = parseLateEntryName(
+      formData.get("firstName"),
+      formData.get("lastName"),
+    );
+    if ("error" in name) return name;
     const { error: athleteError } = await supabase.from("athlete").insert({
       association_id: associationId,
       athlete_no: athleteNo,
-      full_name: fullName,
+      first_name: name.firstName,
+      last_name: name.lastName,
       gender: ageCategory.gender,
     });
     if (athleteError) {
