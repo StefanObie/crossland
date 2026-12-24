@@ -544,6 +544,9 @@ grant execute on function public.association_members(integer) to authenticated;
 -- insert policies on association or association_member, so this security
 -- definer RPC is the only way in, and it only ever adds the caller to the
 -- Association it just made.
+--
+-- What it refuses is the rule. The createAssociation server action repeats it
+-- only to say what is missing next to each field.
 create function public.create_association(
   association_name text,
   association_sport sport,

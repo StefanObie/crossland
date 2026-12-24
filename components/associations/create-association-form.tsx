@@ -27,7 +27,7 @@ export function CreateAssociationForm() {
     createAssociation,
     initialState,
   );
-  const { missing } = state;
+  const { fieldErrors } = state;
 
   // React empties a form after its `action` has run. Calling the action from
   // here instead keeps what was filled in when the attempt is refused.
@@ -42,25 +42,25 @@ export function CreateAssociationForm() {
   return (
     <form action={formAction} onSubmit={submit} noValidate>
       <FieldGroup>
-        <Field data-invalid={missing?.name ? true : undefined}>
+        <Field data-invalid={fieldErrors?.name ? true : undefined}>
           <FieldLabel htmlFor="name">Association name</FieldLabel>
           <Input
             id="name"
             name="name"
             required
             placeholder="Gauteng North Biathlon"
-            aria-invalid={missing?.name ? true : undefined}
-            aria-describedby={missing?.name ? "name-error" : undefined}
+            aria-invalid={fieldErrors?.name ? true : undefined}
+            aria-describedby={fieldErrors?.name ? "name-error" : undefined}
           />
-          <FieldError id="name-error">{missing?.name}</FieldError>
+          <FieldError id="name-error">{fieldErrors?.name}</FieldError>
         </Field>
         <FieldSet
           className="gap-3"
-          aria-describedby={missing?.sport ? "sport-error" : undefined}
+          aria-describedby={fieldErrors?.sport ? "sport-error" : undefined}
         >
           <FieldLegend
             variant="label"
-            className={missing?.sport ? "text-destructive" : undefined}
+            className={fieldErrors?.sport ? "text-destructive" : undefined}
           >
             Sport
           </FieldLegend>
@@ -76,19 +76,19 @@ export function CreateAssociationForm() {
               {label}
             </FieldLabel>
           ))}
-          <FieldError id="sport-error">{missing?.sport}</FieldError>
+          <FieldError id="sport-error">{fieldErrors?.sport}</FieldError>
         </FieldSet>
         <Field
           orientation="horizontal"
-          data-invalid={missing?.responsibility ? true : undefined}
+          data-invalid={fieldErrors?.responsibility ? true : undefined}
         >
           <Checkbox
             id="responsibility"
             name="responsibility"
             required
-            aria-invalid={missing?.responsibility ? true : undefined}
+            aria-invalid={fieldErrors?.responsibility ? true : undefined}
             aria-describedby={
-              missing?.responsibility ? "responsibility-error" : undefined
+              fieldErrors?.responsibility ? "responsibility-error" : undefined
             }
           />
           <FieldContent>
@@ -97,7 +97,7 @@ export function CreateAssociationForm() {
               association&apos;s athletes.
             </FieldLabel>
             <FieldError id="responsibility-error">
-              {missing?.responsibility}
+              {fieldErrors?.responsibility}
             </FieldError>
           </FieldContent>
         </Field>

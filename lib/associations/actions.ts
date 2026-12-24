@@ -6,8 +6,8 @@ import { isSport } from "@/lib/associations/sport";
 import { createClient } from "@/lib/supabase/server";
 
 export interface CreateAssociationState {
-  /** What is missing, by the field it belongs to. */
-  missing?: { name?: string; sport?: string; responsibility?: string };
+  /** What to say at each field that is missing. */
+  fieldErrors?: { name?: string; sport?: string; responsibility?: string };
   error?: string;
 }
 
@@ -23,9 +23,11 @@ export async function createAssociation(
   const name = String(formData.get("name") ?? "").trim();
   const sport = formData.get("sport");
   const responsible = formData.has("responsibility");
+  // The rule is create_association's, in supabase/schemas/core.sql. Checking it
+  // here too says everything that is missing at once, next to its field.
   if (!name || !isSport(sport) || !responsible) {
     return {
-      missing: {
+      fieldErrors: {
         name: name ? undefined : "Enter a name for the association.",
         sport: isSport(sport) ? undefined : "Choose a sport.",
         responsibility: responsible
