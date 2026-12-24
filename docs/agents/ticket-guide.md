@@ -96,7 +96,7 @@ Sonnet is the default. Suggest `agent:opus`, which the maintainer decides on, fo
 - [ ] What it says happens now is what the code does now. For a bug, the steps reproduce it.
 - [ ] Every choice a user would notice is made.
 - [ ] Every acceptance criterion can pass or fail.
-- [ ] A rule that decides a result has an example table with before and after, including a DNF, DNS or DQ without a time and an Off-roster athlete.
+- [ ] A rule that decides a result has an example table with before and after, including a DNF, DNS or DQ without a time and, in biathlon, an Off-roster run.
 - [ ] It contradicts no ADR, and its terms are the ones in `GLOSSARY.md`.
 - [ ] Every ticket it depends on is set as a blocker.
 - [ ] Every athlete in it is invented.
