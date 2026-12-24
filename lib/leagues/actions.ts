@@ -43,22 +43,31 @@ export async function createLeague(
   }
 
   const supabase = await createClient();
-  const { data: association, error: associationError } = await supabase
-    .from("association")
-    .select("name")
-    .eq("id", associationId)
-    .maybeSingle();
-  if (associationError) return { error: associationError.message };
-  if (!association) return { error: "Choose an association." };
+  const { data: organizations, error: organizationsError } = await supabase
+    .from("organization")
+    .select("id, name")
+    .eq("association_id", associationId);
+  if (organizationsError) return { error: organizationsError.message };
+  // None are visible to someone who isn't a Member of the association.
+  const [organization] = organizations;
+  if (!organization) return { error: "Choose an association." };
+  // Choosing one isn't built yet, and the database refuses to guess as well
+  // (private.choose_league_organization).
+  if (organizations.length > 1) {
+    return {
+      error:
+        "This association has more than one organization, so the league needs to name one. That isn't possible here yet.",
+    };
+  }
 
-  // New Leagues are Public, with the Association and League names as their
+  // New Leagues are Public, with the Organization and League names as their
   // slug. If another League has it, the unique constraint refuses the
   // insert and the next attempt adds a counter.
   let data: { id: number } | null = null;
   let slug = "";
   let lastError: string | undefined;
   for (let attempt = 1; attempt <= 25 && !data; attempt++) {
-    slug = defaultSlug(association.name, name, attempt);
+    slug = defaultSlug(organization.name, name, attempt);
     const result = await supabase
       .from("league")
       // RLS only lets an Admin of the association insert this.
@@ -67,6 +76,7 @@ export async function createLeague(
         league_date: leagueDate,
         season,
         association_id: associationId,
+        organization_id: organization.id,
         visibility: "public",
         results_slug: slug,
         pool_length_m: poolLength,

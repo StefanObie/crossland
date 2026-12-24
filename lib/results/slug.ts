@@ -38,17 +38,17 @@ export function isRandomSlug(slug: string): boolean {
 }
 
 /**
- * The default Public slug: the Association and League names, hyphenated.
+ * The default Public slug: the Organization and League names, hyphenated.
  * `attempt` is 1 for the first try; from 2 a counter is appended
  * (`-2`, `-3`, …), so a caller that hits a collision asks again with the
  * next attempt.
  */
 export function defaultSlug(
-  associationName: string,
+  organizationName: string,
   leagueName: string,
   attempt: number,
 ): string {
-  let base = normaliseSlug(`${associationName} ${leagueName}`)
+  let base = normaliseSlug(`${organizationName} ${leagueName}`)
     .slice(0, MAX_LENGTH)
     .replace(/-+$/, "");
   if (base.length < MIN_LENGTH) base = FALLBACK;

@@ -320,6 +320,7 @@ export type Database = {
           id: number;
           league_date: string;
           name: string;
+          organization_id: number;
           pool_length_m: number;
           results_slug: string | null;
           season: number;
@@ -331,6 +332,7 @@ export type Database = {
           id?: never;
           league_date: string;
           name: string;
+          organization_id?: number;
           pool_length_m?: number;
           results_slug?: string | null;
           season: number;
@@ -341,6 +343,7 @@ export type Database = {
           id?: never;
           league_date?: string;
           name?: string;
+          organization_id?: number;
           pool_length_m?: number;
           results_slug?: string | null;
           season?: number;
@@ -353,6 +356,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "association";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "league_organization_fkey";
+            columns: ["organization_id", "association_id"];
+            isOneToOne: false;
+            referencedRelation: "organization";
+            referencedColumns: ["id", "association_id"];
           },
         ];
       };
@@ -532,6 +542,33 @@ export type Database = {
             columns: ["league_id"];
             isOneToOne: false;
             referencedRelation: "league";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      organization: {
+        Row: {
+          association_id: number;
+          id: number;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          association_id: number;
+          id?: never;
+          name: string;
+        };
+        Update: {
+          association_id?: number;
+          id?: never;
+          name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "organization_association_id_fkey";
+            columns: ["association_id"];
+            isOneToOne: false;
+            referencedRelation: "association";
             referencedColumns: ["id"];
           },
         ];
@@ -978,9 +1015,9 @@ export type Database = {
       featured_league: {
         Args: Record<PropertyKey, never>;
         Returns: {
-          association_name: string;
           league_date: string;
           name: string;
+          organization_name: string;
           results_slug: string;
         }[];
       };

@@ -49,7 +49,7 @@ async function FeaturedLeagueCard() {
         </span>
         <span className="text-xl font-medium leading-snug">{league.name}</span>
         <span className="text-sm text-muted-foreground">
-          {league.association_name}
+          {league.organization_name}
         </span>
         <span className="text-sm text-muted-foreground">{date}</span>
       </span>
