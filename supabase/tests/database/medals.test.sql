@@ -40,7 +40,8 @@ insert into athlete (association_id, athlete_no, full_name, gender) values
   (961, 2, 'Open Heat', 'M'),
   (961, 3, 'No Show', 'M'),
   (961, 8, 'Heat Not Started', 'M'),
-  (961, 9, 'Off Roster', 'M');
+  (961, 9, 'Off Roster', 'M'),
+  (961, 10, 'Off Roster Open Heat', 'M');
 
 -- The 2027 table has M40 at 5 and SEN at 3 points a year, and U13 at 0.
 insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
@@ -58,7 +59,8 @@ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_ca
   (961, 6, 1, 1, 6, 'SEN'),
   (961, 7, 1, 1, 7, 'NOPE'),
   (961, 8, 3, 1, 8, 'U13'),
-  (961, 9, 2, 2, 1, 'U13');
+  (961, 9, 2, 2, 1, 'U13'),
+  (961, 10, 1, 2, 2, 'U13');
 
 insert into league_race (league_id, run_heat, started_at, device_id, closed_at, closed_by) values
   (961, 1, now(), 'dev', now(), 'official'),
@@ -67,7 +69,8 @@ insert into league_race (league_id, run_heat, started_at, device_id, closed_at, 
 insert into run_result (league_id, athlete_no, run_heat, run_time, source) values
   (961, 1, 1, '03:00.00', 'reconcile'),
   (961, 2, 2, '03:10.00', 'reconcile'),
-  (961, 9, 1, '03:20.00', 'reconcile');
+  (961, 9, 1, '03:20.00', 'reconcile'),
+  (961, 10, 2, '03:30.00', 'reconcile');
 insert into swim_result (league_id, athlete_no, event_no, heat, lane, swim_time, status, source) values
   (961, 1, 1, 1, 1, '00:40.00', 'ok', 'import'),
   (961, 2, 1, 1, 2, '00:41.00', 'ok', 'import');
@@ -80,7 +83,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f1", "role": "authenticated", "email": "official@medals.test"}';
 
 select is(
-  (select jsonb_agg(a order by a ->> 'athlete_no')
+  (select jsonb_agg(a order by (a ->> 'athlete_no')::int)
    from jsonb_array_elements(public.league_medals(961) -> 'athletes') a),
   '[
     {"athlete_no": 1, "full_name": "Both Times", "gender": "M", "age_category_code": "U13", "run_time": "03:00.00", "swim_time": "00:40.00", "bonus_points": 0, "missing_age": false, "roster_heat_closed": true},
@@ -91,7 +94,8 @@ select is(
     {"athlete_no": 6, "full_name": "Senior No Age", "gender": "M", "age_category_code": "SEN", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true, "roster_heat_closed": true},
     {"athlete_no": 7, "full_name": "Unclassified No Age", "gender": "M", "age_category_code": "NOPE", "run_time": null, "swim_time": null, "bonus_points": null, "missing_age": false, "roster_heat_closed": true},
     {"athlete_no": 8, "full_name": "Heat Not Started", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": false, "roster_heat_closed": false},
-    {"athlete_no": 9, "full_name": "Off Roster", "gender": "M", "age_category_code": "U13", "run_time": "03:20.00", "swim_time": null, "bonus_points": 0, "missing_age": false, "roster_heat_closed": false}
+    {"athlete_no": 9, "full_name": "Off Roster", "gender": "M", "age_category_code": "U13", "run_time": "03:20.00", "swim_time": null, "bonus_points": 0, "missing_age": false, "roster_heat_closed": false},
+    {"athlete_no": 10, "full_name": "Off Roster Open Heat", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": false, "roster_heat_closed": true}
   ]'::jsonb,
   'an Official sees every entered athlete with their published times, age bonus, missing age flag and whether their roster heat is Closed, even in a Private League'
 );

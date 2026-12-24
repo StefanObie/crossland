@@ -295,7 +295,7 @@ An Official's mark that a group's medals have been handed out, saved with each M
 _Avoid_: Awarded, ceremony done
 
 **Medals screen**:
-The Race day screen where an Official sees each group's current podium, in biathlon how many of its athletes are still missing a time and which have no age in an Age category with a bonus, in cross-country the Team results, and whether its Medals are presented. An athlete with neither time stops counting as missing one once the run heat on their Start list entry is Closed, since they are then taken for a no-show. A missing age only warns: the athlete is still ranked and can still get a Medal place. It doesn't update live; the Official refreshes it.
+The Race day screen where an Official sees each group's current podium, in biathlon how many of its athletes are still missing a time and which have no age in an Age category with a bonus, in cross-country the Team results, and whether its Medals are presented. An athlete with neither time stops counting as missing one once the run heat on their Start list entry is Closed. A missing age only warns: the athlete is still ranked and can still get a Medal place. It doesn't update live; the Official refreshes it.
 _Avoid_: Podium page, awards
 
 **Unclassified**:

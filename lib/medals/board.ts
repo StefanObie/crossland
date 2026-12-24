@@ -62,11 +62,11 @@ export interface MedalGroup {
 }
 
 /**
- * Without both published times. Someone with neither is still to race only
- * while their roster heat isn't Closed: after that they are a no-show, and
- * nobody has to wait for them.
+ * Whether an Official should still wait for a time. Someone with neither time
+ * may still race until their roster heat is Closed. After that they didn't
+ * show up or have no time that counts, so nobody waits for them.
  */
-function isMissingTime(a: MedalAthleteRow): boolean {
+function isStillMissingTime(a: MedalAthleteRow): boolean {
   if (a.run_time === null && a.swim_time === null) return !a.roster_heat_closed;
   return a.run_time === null || a.swim_time === null;
 }
@@ -140,7 +140,7 @@ export function medalBoard(
         { athlete_no: a.athlete_no, full_name: a.full_name },
       ]);
     }
-    if (isMissingTime(a)) {
+    if (isStillMissingTime(a)) {
       missing.set(key, (missing.get(key) ?? 0) + 1);
     }
   }

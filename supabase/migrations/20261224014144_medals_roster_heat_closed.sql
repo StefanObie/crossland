@@ -29,14 +29,10 @@ begin
             'swim_time', t.swim_time,
             'bonus_points', t.bonus_points,
             'missing_age', t.missing_age,
-            'roster_heat_closed', exists (
-              select 1
+            'roster_heat_closed', (
+              select private.heat_is_closed(e.league_id, e.run_heat)
               from public.entry e
-              join public.league_race r
-                on r.league_id = e.league_id and r.run_heat = e.run_heat
-              where e.league_id = l.id
-                and e.athlete_no = t.athlete_no
-                and r.closed_at is not null
+              where e.league_id = l.id and e.athlete_no = t.athlete_no
             )
           )
           order by t.full_name, t.athlete_no

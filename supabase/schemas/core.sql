@@ -2510,10 +2510,9 @@ create policy "Officials can clear medals presented"
 -- What the Medals screen ranks (#76): the same published times and points
 -- table as league_results, for any League an Official is on, whatever its
 -- Visibility. Athlete numbers are returned, and athletes with no time are
--- too, so the screen can count who is still missing one. roster_heat_closed is
--- how it knows that one with no time is a no-show and not still to race. Each
--- has their age bonus and whether their age is missing; birth years are never
--- returned.
+-- too, so the screen can count who is still missing one: roster_heat_closed
+-- tells it who with no time may still race. Each has their age bonus and
+-- whether their age is missing; birth years are never returned.
 create function public.league_medals(target_league_id integer)
 returns jsonb
 language plpgsql
@@ -2541,14 +2540,10 @@ begin
             'swim_time', t.swim_time,
             'bonus_points', t.bonus_points,
             'missing_age', t.missing_age,
-            'roster_heat_closed', exists (
-              select 1
+            'roster_heat_closed', (
+              select private.heat_is_closed(e.league_id, e.run_heat)
               from public.entry e
-              join public.league_race r
-                on r.league_id = e.league_id and r.run_heat = e.run_heat
-              where e.league_id = l.id
-                and e.athlete_no = t.athlete_no
-                and r.closed_at is not null
+              where e.league_id = l.id and e.athlete_no = t.athlete_no
             )
           )
           order by t.full_name, t.athlete_no
