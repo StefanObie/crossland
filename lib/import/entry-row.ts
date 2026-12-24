@@ -1,4 +1,5 @@
 import { parseAgeCategory } from "./age-category";
+import { splitFullName } from "./full-name";
 
 export interface EntryRow {
   athleteNo: number;
@@ -11,6 +12,9 @@ export interface EntryRow {
 
 export interface ParsedEntryRow {
   row: EntryRow;
+  firstName: string;
+  /** Empty when the file gives one word as the name. */
+  lastName: string;
   ageCategoryCode: string;
   gender: "M" | "F";
 }
@@ -140,6 +144,7 @@ export function parseEntryRows(
         swimHeat,
         swimLane,
       },
+      ...splitFullName(fullName),
       ageCategoryCode: ageCategory.code,
       gender: ageCategory.gender,
     });

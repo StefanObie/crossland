@@ -82,7 +82,11 @@ create trigger association_create_organization
 create table athlete (
   association_id integer not null references association (id),
   athlete_no integer not null,
-  full_name text not null,
+  first_name text not null,
+  -- Empty for an athlete known by one name.
+  last_name text not null,
+  -- Trimmed for when one of the two is empty.
+  full_name text not null generated always as (trim(first_name || ' ' || last_name)) stored,
   gender gender not null,
   birth_year integer,
   primary key (association_id, athlete_no)
@@ -93,6 +97,46 @@ comment on column athlete.birth_year is
 
 alter table athlete enable row level security;
 grant select, delete on athlete to authenticated;
+
+-- Splits a Full name into a first and a last name, by the rule under "Full
+-- name" in GLOSSARY.md. It split the names stored before #61. Its TypeScript
+-- copy is splitFullName in lib/import/full-name.ts: change and test both
+-- together. The spaces listed are the ones JavaScript's \s means; Postgres' own
+-- \s leaves out some of them, such as a non-breaking one.
+create function private.split_full_name(
+  full_name text,
+  out first_name text,
+  out last_name text
+)
+language sql
+immutable
+set search_path = ''
+as $$
+  select
+    array_to_string(words[:last_name_at - 1], ' '),
+    array_to_string(words[last_name_at:], ' ')
+  from (
+    select array_remove(
+      regexp_split_to_array(
+        full_name,
+        '[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
+      ),
+      ''
+    ) as words
+  ) as split
+  cross join lateral (
+    select coalesce(
+      min(i) filter (
+        where i > 1
+          and lower(words[i]) in ('van', 'von', 'de', 'du', 'da', 'dos', 'le', 'la', 'janse', 'jansen')
+      ),
+      greatest(cardinality(words), 2)
+    ) as last_name_at
+    from generate_subscripts(words, 1) as i
+  ) as found;
+$$;
+
+revoke execute on function private.split_full_name(text) from public;
 
 -- A League's Association and Organization are fixed once it's created (see
 -- league_association_is_fixed and league_organization_is_fixed below). It
@@ -543,8 +587,9 @@ grant select on points_table to authenticated;
 -- Roles that use them (private.has_league_role): Timekeepers the Timer
 -- screen's tables, Placers the Position screen's, and Officials the rest.
 -- The reference points table stays readable by any signed-in user.
--- Athletes belong to the Association, so they follow Roles held on any of
--- its Leagues (private.has_association_role).
+-- Athletes belong to the Association, so reading and adding them follow Roles
+-- held on any of its Leagues (private.has_association_role). Only an Admin of
+-- the Association changes or deletes a stored athlete (ADR 0002).
 
 create policy "Team members can read their associations' athletes"
   on athlete for select
@@ -556,23 +601,23 @@ create policy "Officials can add athletes"
   to authenticated
   with check (private.has_association_role(association_id, 'official'));
 
-create policy "Officials can update athletes"
+create policy "Admins can update athletes"
   on athlete for update
   to authenticated
-  using (private.has_association_role(association_id, 'official'))
-  with check (private.has_association_role(association_id, 'official'));
+  using (private.is_association_member(association_id, as_admin => true))
+  with check (private.is_association_member(association_id, as_admin => true));
 
-create policy "Officials can delete athletes"
+create policy "Admins can delete athletes"
   on athlete for delete
   to authenticated
-  using (private.has_association_role(association_id, 'official'));
+  using (private.is_association_member(association_id, as_admin => true));
 
 -- public.correct_athlete_age, public.save_athlete_ages and
 -- public.set_late_entry_age are the only ways anyone signed in can write
 -- birth_year, so every change has an audit row.
 revoke insert, update on athlete from anon, authenticated;
-grant insert (association_id, athlete_no, full_name, gender) on athlete to authenticated;
-grant update (association_id, athlete_no, full_name, gender) on athlete to authenticated;
+grant insert (association_id, athlete_no, first_name, last_name, gender) on athlete to authenticated;
+grant update (association_id, athlete_no, first_name, last_name, gender) on athlete to authenticated;
 
 create policy "Members can read their associations"
   on association for select

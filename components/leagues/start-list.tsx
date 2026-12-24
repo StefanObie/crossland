@@ -62,6 +62,7 @@ export function StartList({
   const [stage, setStage] = useState<Stage>({ name: "committed" });
   const [parseError, setParseError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [differences, setDifferences] = useState<string[]>([]);
   const [isSaving, startSaving] = useTransition();
 
   async function handleFile(file: File) {
@@ -104,10 +105,11 @@ export function StartList({
     setSaveError(null);
     startSaving(async () => {
       const result = await saveStartList({ associationId, leagueId }, parsed);
-      if (result.fatalError) {
+      if ("fatalError" in result) {
         setSaveError(result.fatalError);
         return;
       }
+      setDifferences(result.differences);
       setStage({ name: "committed" });
     });
   }
@@ -135,6 +137,9 @@ export function StartList({
 
   return (
     <div className="flex flex-col gap-4">
+      {differences.length > 0 && (
+        <StoredDifferences differences={differences} />
+      )}
       {committed.length === 0 ? (
         <Dropzone onFile={handleFile} error={parseError} />
       ) : (
@@ -146,6 +151,23 @@ export function StartList({
           error={parseError}
         />
       )}
+    </div>
+  );
+}
+
+/** Where the file just imported differs from the stored athletes. */
+function StoredDifferences({ differences }: { differences: string[] }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+    >
+      <ul className="flex flex-col gap-1">
+        {differences.map((difference) => (
+          <li key={difference}>{difference}</li>
+        ))}
+      </ul>
+      <p>Stored athletes were not changed. Ask an Admin to correct them.</p>
     </div>
   );
 }
@@ -270,6 +292,7 @@ function CommittedTable({
       )}
 
       <EntryTable
+        nameColumns={[{ heading: "Name", name: (row) => row.fullName }]}
         rows={entries.map((e) => ({
           athleteNo: e.athleteNo,
           fullName: e.fullName,
@@ -343,9 +366,14 @@ function PreviewTable({
         <FieldDescription>No valid rows to save.</FieldDescription>
       ) : (
         <EntryTable
+          nameColumns={[
+            { heading: "First name", name: (row) => row.firstName },
+            { heading: "Last name", name: (row) => row.lastName },
+          ]}
           rows={parsed.map((p) => ({
             athleteNo: p.row.athleteNo,
-            fullName: p.row.fullName,
+            firstName: p.firstName,
+            lastName: p.lastName,
             ageCategoryCode: p.ageCategoryCode,
             gender: p.gender,
             runHeat: p.row.runHeat,
@@ -358,25 +386,30 @@ function PreviewTable({
   );
 }
 
-function EntryTable({
+interface EntryTableRow {
+  athleteNo: number;
+  ageCategoryCode: string;
+  gender: string;
+  runHeat: number;
+  swimHeat: number | null;
+  swimLane: number | null;
+}
+
+function EntryTable<Row extends EntryTableRow>({
+  nameColumns,
   rows,
 }: {
-  rows: {
-    athleteNo: number;
-    fullName: string;
-    ageCategoryCode: string;
-    gender: string;
-    runHeat: number;
-    swimHeat: number | null;
-    swimLane: number | null;
-  }[];
+  nameColumns: { heading: string; name: (row: Row) => string }[];
+  rows: Row[];
 }) {
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>No.</TableHead>
-          <TableHead>Name</TableHead>
+          {nameColumns.map(({ heading }) => (
+            <TableHead key={heading}>{heading}</TableHead>
+          ))}
           <TableHead>Age category</TableHead>
           <TableHead>Run heat</TableHead>
           <TableHead>Swim heat</TableHead>
@@ -389,7 +422,9 @@ function EntryTable({
             <TableCell className="font-mono tabular-nums">
               {row.athleteNo}
             </TableCell>
-            <TableCell>{row.fullName}</TableCell>
+            {nameColumns.map(({ heading, name }) => (
+              <TableCell key={heading}>{name(row)}</TableCell>
+            ))}
             <TableCell>
               <Badge variant="outline">
                 {row.ageCategoryCode} {row.gender}

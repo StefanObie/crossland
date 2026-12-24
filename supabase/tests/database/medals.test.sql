@@ -35,20 +35,20 @@ insert into league_team_member (league_id, user_id, role) values
   (961, '00000000-0000-0000-0000-0000000000f1', 'official'),
   (961, '00000000-0000-0000-0000-0000000000d1', 'placer');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (961, 1, 'Both Times', 'M'),
-  (961, 2, 'Open Heat', 'M'),
-  (961, 3, 'No Show', 'M'),
-  (961, 8, 'Heat Not Started', 'M'),
-  (961, 9, 'Off Roster', 'M'),
-  (961, 10, 'Off Roster Open Heat', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (961, 1, 'Both', 'Times', 'M'),
+  (961, 2, 'Open', 'Heat', 'M'),
+  (961, 3, 'No', 'Show', 'M'),
+  (961, 8, 'Heat Not', 'Started', 'M'),
+  (961, 9, 'Off', 'Roster', 'M'),
+  (961, 10, 'Off Roster Open', 'Heat', 'M');
 
 -- The 2027 table has M40 at 5 and SEN at 3 points a year, and U13 at 0.
-insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
-  (961, 4, 'Master Example', 'M', 1981),
-  (961, 5, 'Master No Age', 'M', null),
-  (961, 6, 'Senior No Age', 'M', null),
-  (961, 7, 'Unclassified No Age', 'M', null);
+insert into athlete (association_id, athlete_no, first_name, last_name, gender, birth_year) values
+  (961, 4, 'Master', 'Example', 'M', 1981),
+  (961, 5, 'Master No', 'Age', 'M', null),
+  (961, 6, 'Senior No', 'Age', 'M', null),
+  (961, 7, 'Unclassified No', 'Age', 'M', null);
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (961, 1, 1, 1, 1, 'U13'),

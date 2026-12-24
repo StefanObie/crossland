@@ -185,7 +185,7 @@ Passthrough — no formatting logic needed since times are already canonical:
 </results>
 ```
 
-**Provisional — blocked on §9 item 1.** `athlete.full_name` is stored as one field (§6.1) because the real entry export has a single "Athlete name" column with no reliable split rule (names like "Van Der Merwe" don't split on a fixed word boundary), and matching for import already keys off athlete number / (swim heat, lane), never name (§4.6). The sample above passes `full_name` through as one `<athleteName>` element rather than inventing a `<athleteName>`/`<athleteSurname>` split. If SA Biathlon's actual contract (§9 item 1) requires two separate name elements, that split has to be sourced from somewhere other than this data — resolve the contract question first rather than guessing at a split now.
+**Provisional — blocked on §9 item 1.** The sample above passes `full_name` through as one `<athleteName>` element. First and last names are stored apart (§6.1), but the files don't use them until it is known that SA Biathlon's system accepts them (§9 item 1).
 
 **Only athletes with both times.** SA Biathlon's system refuses a result with only a run time or only a swim time, so the XML leaves those athletes out. The Excel file keeps them, and the export screen shows who is left out.
 
@@ -374,12 +374,12 @@ npx husky init
 
 No date of birth in the source data — age category is taken directly from SA Biathlon's classification per athlete, not derived. No separate `age_category` reference table — the age band is columns on `points_table` directly, and `entry` just carries the code. Verified (§2, Finding 8) that year-born bands are identical across gender, so this duplication is small and static.
 
-**Name storage:** `athlete.full_name` is one column, not `first_name`/`last_name`. The real entry export has a single "Athlete name" column with no reliable split rule (e.g. "Van Der Merwe"), and no import or export path ever keys off name content — resolution is always athlete number or (swim heat, lane) (§4.6), and XML export passes `full_name` through as-is (§4.7). Splitting into two columns would mean inventing a split rule the source data doesn't support.
+**Name storage:** `athlete.first_name` and `athlete.last_name` are stored, and the database works out `full_name` from them. The real entry export has a single "Athlete name" column, which the start list import splits by the rule under Full name in `GLOSSARY.md`. The rule can be wrong for a name of three or more words, so the Official sees the split before saving. No import or export path keys off name content: resolution is always athlete number or (swim heat, lane) (§4.6), and XML export passes `full_name` through as-is (§4.7).
 
 ```sql
 create type gender as enum ('M','F');
 
-athlete      (athlete_no pk, full_name, gender)
+athlete      (athlete_no pk, first_name, last_name, full_name generated, gender)
 
 league       (id pk, name, league_date, season)
 

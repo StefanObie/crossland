@@ -71,23 +71,29 @@ export type Database = {
           association_id: number;
           athlete_no: number;
           birth_year: number | null;
+          first_name: string;
           full_name: string;
           gender: Database["public"]["Enums"]["gender"];
+          last_name: string;
         };
         ComputedFields: never;
         Insert: {
           association_id: number;
           athlete_no: number;
           birth_year?: number | null;
-          full_name: string;
+          first_name: string;
+          full_name?: never;
           gender: Database["public"]["Enums"]["gender"];
+          last_name: string;
         };
         Update: {
           association_id?: number;
           athlete_no?: number;
           birth_year?: number | null;
-          full_name?: string;
+          first_name?: string;
+          full_name?: never;
           gender?: Database["public"]["Enums"]["gender"];
+          last_name?: string;
         };
         Relationships: [
           {

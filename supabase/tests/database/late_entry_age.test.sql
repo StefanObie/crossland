@@ -15,12 +15,12 @@ insert into league (id, name, league_date, season, association_id) overriding sy
   (981, 'League 1', '2031-01-10', 2029, 981),
   (982, 'League 2', '2031-02-10', 2029, 981);
 
-insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
-  (981, 1, 'No Birth Year', 'F', null),
-  (981, 2, 'Has Birth Year', 'M', 1980),
-  (981, 3, 'Left Blank', 'M', null),
-  (981, 4, 'Not Entered', 'M', null),
-  (981, 5, 'Bad Age', 'M', null);
+insert into athlete (association_id, athlete_no, first_name, last_name, gender, birth_year) values
+  (981, 1, 'No Birth', 'Year', 'F', null),
+  (981, 2, 'Has Birth', 'Year', 'M', 1980),
+  (981, 3, 'Left', 'Blank', 'M', null),
+  (981, 4, 'Not', 'Entered', 'M', null),
+  (981, 5, 'Bad', 'Age', 'M', null);
 
 insert into entry (league_id, athlete_no, run_heat, age_category_code) values
   (981, 1, 1, 'M40'),

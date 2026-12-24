@@ -70,7 +70,7 @@ export function AddLateEntryForm({
         <UserPlusIcon />
         Add athlete
       </Button>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add a late entry</DialogTitle>
         </DialogHeader>
@@ -164,20 +164,23 @@ function LateEntryForm({
             </FieldDescription>
           )}
         </Field>
-        <Field>
-          <FieldLabel htmlFor="fullName">Full name</FieldLabel>
-          {existing ? (
-            <Input
-              key="existing"
-              id="fullName"
-              name="fullName"
-              readOnly
-              value={existing.fullName}
-            />
-          ) : (
-            <Input key="new" id="fullName" name="fullName" required />
-          )}
-        </Field>
+        {existing ? (
+          <Field>
+            <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+            <Input id="fullName" readOnly value={existing.fullName} />
+          </Field>
+        ) : (
+          <>
+            <Field>
+              <FieldLabel htmlFor="firstName">First name</FieldLabel>
+              <Input id="firstName" name="firstName" required />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="lastName">Last name</FieldLabel>
+              <Input id="lastName" name="lastName" required />
+            </Field>
+          </>
+        )}
         {existing && (
           <Field>
             <FieldLabel htmlFor="gender">Gender</FieldLabel>

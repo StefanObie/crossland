@@ -16,10 +16,10 @@ insert into league (id, name, league_date, season, association_id) overriding sy
   (972, 'League 2', '2027-01-17', 2027, 971),
   (973, 'Other League', '2027-01-10', 2027, 972);
 
-insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
-  (971, 1, 'Has Birth Year', 'F', 1980),
-  (971, 2, 'No Birth Year', 'M', null),
-  (972, 1, 'Other Athlete', 'F', 1990);
+insert into athlete (association_id, athlete_no, first_name, last_name, gender, birth_year) values
+  (971, 1, 'Has Birth', 'Year', 'F', 1980),
+  (971, 2, 'No Birth', 'Year', 'M', null),
+  (972, 1, 'Other', 'Athlete', 'F', 1990);
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (971, 1, 1, 1, 1, 'M40'),
@@ -169,23 +169,19 @@ select throws_ok(
   'an Official cannot update a birth year directly'
 );
 select throws_ok(
-  $$ insert into athlete (association_id, athlete_no, full_name, gender, birth_year)
-     values (971, 3, 'New Athlete', 'M', 2000) $$,
+  $$ insert into athlete (association_id, athlete_no, first_name, last_name, gender, birth_year)
+     values (971, 3, 'New', 'Athlete', 'M', 2000) $$,
   '42501', null,
   'an Official cannot insert a birth year directly'
 );
 
--- The start list import still upserts the other columns. PostgREST sets every
--- column it was sent, the primary key included.
+-- The start list import still adds athletes with the other columns, passing over
+-- the ones already stored.
 select lives_ok(
-  $$ insert into athlete (association_id, athlete_no, full_name, gender)
-     values (971, 2, 'Renamed Athlete', 'M')
-     on conflict (association_id, athlete_no)
-     do update set association_id = excluded.association_id,
-                   athlete_no = excluded.athlete_no,
-                   full_name = excluded.full_name,
-                   gender = excluded.gender $$,
-  'an Official can still add and update an athlete''s other details'
+  $$ insert into athlete (association_id, athlete_no, first_name, last_name, gender)
+     values (971, 2, 'Renamed', 'Athlete', 'M'), (971, 3, 'New', 'Athlete', 'M')
+     on conflict (association_id, athlete_no) do nothing $$,
+  'an Official can still add an athlete without a birth year'
 );
 
 select * from finish();

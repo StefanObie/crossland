@@ -30,11 +30,11 @@ overriding system value values
 insert into league_team_member (league_id, user_id, role) values
   (981, '00000000-0000-0000-0000-000000098102', 'official');
 
-insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
-  (981, 1, 'First Athlete', 'M', null),
-  (981, 2, 'Second Athlete', 'F', 1980),
-  (981, 3, 'Missing From File', 'M', 1975),
-  (982, 1, 'Other Association Athlete', 'M', 1990);
+insert into athlete (association_id, athlete_no, first_name, last_name, gender, birth_year) values
+  (981, 1, 'First', 'Athlete', 'M', null),
+  (981, 2, 'Second', 'Athlete', 'F', 1980),
+  (981, 3, 'Missing From', 'File', 'M', 1975),
+  (982, 1, 'Other Association', 'Athlete', 'M', 1990);
 
 -- Who may upload.
 
