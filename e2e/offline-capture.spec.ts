@@ -418,23 +418,32 @@ async function openHeat(phone: Page, screen: "timer" | "position") {
 /**
  * Brings the signal back, and drops it once more at the worst moment: the
  * database has the captures, but the phone never hears so and sends them again.
- * Returns when they have arrived for the second time.
+ * Voided captures go in a request of their own, so that happens to each request.
+ * Returns when they have all arrived for the second time.
  */
 async function reconnect(phone: Page, table: CaptureTable) {
   const address = `**/rest/v1/${table}*`;
-  await phone.route(
-    address,
-    async (route) => {
-      const answer = await route.fetch();
-      expect(answer.ok(), await answer.text()).toBe(true);
-      await route.abort();
-    },
-    { times: 1 },
-  );
-  // Well over the 5 seconds between two tries of the phone.
-  const sentAgain = phone.waitForResponse(address, { timeout: 20_000 });
+  const lost = new Set<string>();
+  const sentAgain = new Set<string>();
+  await phone.route(address, async (route) => {
+    const captures = route.request().postData() ?? "";
+    const answer = await route.fetch();
+    expect(answer.ok(), await answer.text()).toBe(true);
+    if (lost.has(captures)) {
+      sentAgain.add(captures);
+      return route.fulfill({ response: answer });
+    }
+    lost.add(captures);
+    await route.abort();
+  });
   await phone.context().setOffline(false);
-  expect((await sentAgain).ok()).toBe(true);
+  // Well over the 5 seconds between two tries of the phone.
+  await expect
+    .poll(() => lost.size > 0 && sentAgain.size === lost.size, {
+      timeout: 20_000,
+    })
+    .toBe(true);
+  await phone.unroute(address);
 }
 
 /** Another phone of the same Timekeeper. */

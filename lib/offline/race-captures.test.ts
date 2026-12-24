@@ -97,7 +97,7 @@ describe("replacing a Position capture", () => {
     );
   });
 
-  it("does nothing the second time", async () => {
+  it("does nothing the second time, and says so", async () => {
     const screen = await openPosition(
       newPhone(),
       fakeServer<PositionCapture>(),
@@ -105,11 +105,12 @@ describe("replacing a Position capture", () => {
     await screen.race.record({ athlete_no: null });
     const { id } = screen.captures()[0];
 
-    await Promise.all([
+    const replaced = await Promise.all([
       screen.race.replace(id, "filled", { athlete_no: 90021 }),
       screen.race.replace(id, "filled", { athlete_no: 90021 }),
     ]);
 
+    expect(replaced).toEqual([true, false]);
     expect(positions(screen.captures())).toEqual([
       "#1 skip filled",
       "#1 90021",

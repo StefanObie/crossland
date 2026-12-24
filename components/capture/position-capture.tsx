@@ -154,8 +154,15 @@ export function PositionCapture({
       setArmedSkip(null);
       // Captures are never edited: the Skip is voided and the athlete is
       // recorded at its position.
-      await race.replace(filling.id, FILLED, { athlete_no: athleteNo });
-      toast.success(`Position #${filling.position} filled`);
+      const filled = await race.replace(filling.id, FILLED, {
+        athlete_no: athleteNo,
+      });
+      if (filled) toast.success(`Position #${filling.position} filled`);
+      else {
+        toast.error(
+          `Position #${filling.position} is no longer a Skip. Scan the athlete again.`,
+        );
+      }
       return;
     }
     await race.record({ athlete_no: athleteNo });
@@ -240,9 +247,11 @@ export function PositionCapture({
   // scanned where they belong.
   async function handleUndoFill(capture: Capture) {
     if (locked) return;
-    await race.replace(capture.id, "fill undone", { athlete_no: null });
+    const undone = await race.replace(capture.id, "fill undone", {
+      athlete_no: null,
+    });
     setPendingUndo(null);
-    toast.success(`Position #${capture.position} is a Skip again`);
+    if (undone) toast.success(`Position #${capture.position} is a Skip again`);
   }
 
   return (

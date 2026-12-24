@@ -10,8 +10,8 @@ function isRefused(code: string): boolean {
 /**
  * Pushes a sync queue's pending rows in one batch and returns the ids that
  * landed. If the database refuses the batch, the rows go again one at a
- * time: a capture its author made after leaving the League team is refused
- * (#36), and it mustn't hold back the ones they made while still on it. A
+ * time, so that one refused row doesn't hold back the others. A capture its
+ * author made after leaving the League team is refused, for example (#36). A
  * batch that fails for any other reason (offline, say) lands nothing and
  * isn't retried here — the next sweep sends it again.
  */

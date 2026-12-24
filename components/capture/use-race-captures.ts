@@ -33,11 +33,11 @@ export function useRaceCaptures<Row extends CaptureRow, Values>(
   serverCaptures: Row[],
 ) {
   const [state, setState] = useState<RaceCaptures<Row> | null>(null);
-  const race = useRef<ReturnType<typeof store.open> | null>(null);
+  const openRace = useRef<ReturnType<typeof store.open> | null>(null);
 
   useEffect(() => {
     const opened = store.open({ leagueId, runHeat }, serverCaptures, setState);
-    race.current = opened;
+    openRace.current = opened;
     return () => opened.close();
     // The server's copy only matters when the Race opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,13 +48,13 @@ export function useRaceCaptures<Row extends CaptureRow, Values>(
     next: state?.next ?? 1,
     loaded: state !== null,
     async record(values: Values) {
-      await race.current?.record(values);
+      await openRace.current?.record(values);
     },
     async voidCapture(id: string, reason: string) {
-      await race.current?.void(id, reason);
+      await openRace.current?.void(id, reason);
     },
     async replace(id: string, reason: string, values: Values) {
-      await race.current?.replace(id, reason, values);
+      return (await openRace.current?.replace(id, reason, values)) ?? false;
     },
   };
 }

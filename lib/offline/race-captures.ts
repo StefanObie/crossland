@@ -159,18 +159,18 @@ export function createCaptureStore<Row extends CaptureRow, Values>(
     serverCaptures: Row[],
     onChange: (race: RaceCaptures<Row>) => void,
   ) {
-    const race = `${leagueId}:${runHeat}`;
+    const raceKey = `${leagueId}:${runHeat}`;
     let closed = false;
 
     async function read(): Promise<RaceCaptures<Row>> {
-      const stored = await db.captures.where({ race }).toArray();
+      const stored = await db.captures.where({ race: raceKey }).toArray();
       const captures = stored.map((s) => s.capture);
       const active = captures.filter((c) => !c.voided).map(kind.numberOf);
       return { captures, next: Math.max(0, ...active) + 1 };
     }
 
     function store(capture: Row, sent: 0 | 1) {
-      return db.captures.put({ id: capture.id, race, sent, capture });
+      return db.captures.put({ id: capture.id, race: raceKey, sent, capture });
     }
 
     /**
@@ -246,15 +246,23 @@ export function createCaptureStore<Row extends CaptureRow, Values>(
       },
 
       /**
-       * Voids a Capture and records another with the same number. Does nothing
-       * if it was already voided, so doing it twice can't record two.
+       * Voids a Capture and records another with the same number. If it was
+       * already voided, it does nothing and returns false.
        */
-      async replace(id: string, reason: string, values: Values): Promise<void> {
+      async replace(
+        id: string,
+        reason: string,
+        values: Values,
+      ): Promise<boolean> {
         const create = newCapture(values);
+        let replaced = false;
         await change(async () => {
           const old = await voidStored(id, reason);
-          if (old) await store(create(kind.numberOf(old)), 0);
+          if (!old) return;
+          await store(create(kind.numberOf(old)), 0);
+          replaced = true;
         });
+        return replaced;
       },
 
       close(): void {
