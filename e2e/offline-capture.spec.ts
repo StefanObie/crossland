@@ -246,17 +246,18 @@ function clearHeat() {
 }
 
 function query<Row>(select: string): Row[] {
-  return JSON.parse(runSql(select)).rows;
+  return JSON.parse(runSql(select));
 }
 
 /**
  * Runs SQL on the local database. The tests can't go through the API: it lets
- * nobody delete a capture.
+ * nobody delete a capture. Without `--agent no`, the output has another shape
+ * when an AI agent runs the tests.
  */
 function runSql(sql: string): string {
   return execFileSync(
     "npx",
-    ["supabase", "db", "query", "--output", "json", sql],
+    ["supabase", "db", "query", "--agent", "no", "--output", "json", sql],
     { stdio: ["ignore", "pipe", "pipe"] },
   ).toString();
 }
