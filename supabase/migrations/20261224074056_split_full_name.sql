@@ -1,6 +1,9 @@
 -- Store first and last names apart (#61). Written by hand, because the
 -- generated migration drops full_name with every name in it. Here each name is
 -- split first, and reads the same afterwards apart from extra spaces.
+--
+-- The split of a name with three or more words is a guess. The data move lists
+-- those for the maintainer to check (ADR 0009).
 
 create function private.split_full_name(
   full_name text,

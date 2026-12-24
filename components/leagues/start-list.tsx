@@ -292,10 +292,10 @@ function CommittedTable({
       )}
 
       <EntryTable
-        nameHeadings={["Name"]}
+        nameColumns={[{ heading: "Name", name: (row) => row.fullName }]}
         rows={entries.map((e) => ({
           athleteNo: e.athleteNo,
-          names: [e.fullName],
+          fullName: e.fullName,
           ageCategoryCode: e.ageCategoryCode,
           gender: e.gender,
           runHeat: e.runHeat,
@@ -366,10 +366,14 @@ function PreviewTable({
         <FieldDescription>No valid rows to save.</FieldDescription>
       ) : (
         <EntryTable
-          nameHeadings={["First name", "Last name"]}
+          nameColumns={[
+            { heading: "First name", name: (row) => row.firstName },
+            { heading: "Last name", name: (row) => row.lastName },
+          ]}
           rows={parsed.map((p) => ({
             athleteNo: p.row.athleteNo,
-            names: [p.firstName, p.lastName],
+            firstName: p.firstName,
+            lastName: p.lastName,
             ageCategoryCode: p.ageCategoryCode,
             gender: p.gender,
             runHeat: p.row.runHeat,
@@ -382,28 +386,28 @@ function PreviewTable({
   );
 }
 
-function EntryTable({
-  nameHeadings,
+interface EntryTableRow {
+  athleteNo: number;
+  ageCategoryCode: string;
+  gender: string;
+  runHeat: number;
+  swimHeat: number | null;
+  swimLane: number | null;
+}
+
+function EntryTable<Row extends EntryTableRow>({
+  nameColumns,
   rows,
 }: {
-  nameHeadings: string[];
-  rows: {
-    athleteNo: number;
-    /** One for each of nameHeadings. */
-    names: string[];
-    ageCategoryCode: string;
-    gender: string;
-    runHeat: number;
-    swimHeat: number | null;
-    swimLane: number | null;
-  }[];
+  nameColumns: { heading: string; name: (row: Row) => string }[];
+  rows: Row[];
 }) {
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>No.</TableHead>
-          {nameHeadings.map((heading) => (
+          {nameColumns.map(({ heading }) => (
             <TableHead key={heading}>{heading}</TableHead>
           ))}
           <TableHead>Age category</TableHead>
@@ -418,8 +422,8 @@ function EntryTable({
             <TableCell className="font-mono tabular-nums">
               {row.athleteNo}
             </TableCell>
-            {nameHeadings.map((heading, i) => (
-              <TableCell key={heading}>{row.names[i]}</TableCell>
+            {nameColumns.map(({ heading, name }) => (
+              <TableCell key={heading}>{name(row)}</TableCell>
             ))}
             <TableCell>
               <Badge variant="outline">
