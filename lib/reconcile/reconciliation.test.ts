@@ -573,6 +573,140 @@ describe("inserting and removing a time or an athlete", () => {
     });
   });
 
+  describe("a DNF, DNS or DQ row in the middle of the heat", () => {
+    const heatTimes = [
+      time("t1", 1, "05:00.00"),
+      time("t2", 2, "05:10.00"),
+      time("t3", 3, "05:20.00"),
+      time("t4", 4, "05:30.00"),
+    ];
+
+    /** Five athletes, of whom 90003 has the status and time capture given. */
+    function openWith(status: RunStatus, timeCaptureId: string | null) {
+      const athlete = (athleteNo: number, captureId: string | null) => ({
+        athleteNo,
+        runTime: heatTimes.find((t) => t.id === captureId)?.elapsedTime ?? null,
+        status: "ok" as RunStatus,
+        positionCaptureId: null,
+        timeCaptureId: captureId,
+      });
+      return openReconciliation({
+        saved: [
+          athlete(90001, "t1"),
+          athlete(90002, "t2"),
+          { ...athlete(90003, timeCaptureId), runTime: null, status },
+          athlete(90004, timeCaptureId ? "t4" : "t3"),
+          athlete(90005, timeCaptureId ? null : "t4"),
+        ],
+        positions: [],
+        times: heatTimes,
+        runResults: [],
+        names: new Map(),
+      });
+    }
+
+    const athletesAndTimes = (rows: WorkingRow[]) =>
+      rows.map((r) => [r.athleteNo, r.runTime]);
+
+    it.each<RunStatus>(["dnf", "dns", "dq"])(
+      "insertTime skips a %s with neither a time nor a time capture",
+      (status) => {
+        const opened = openWith(status, null);
+
+        const rows = insertTime(opened, 1);
+
+        expect(athletesAndTimes(rows)).toEqual([
+          [90001, "05:00.00"],
+          [90002, null],
+          [90003, null],
+          [90004, "05:10.00"],
+          [90005, "05:20.00"],
+          [null, "05:30.00"],
+        ]);
+        expect(rows[2]).toEqual(opened[2]);
+        expect(rows.map((r) => r.time?.id)).toEqual([
+          "t1",
+          undefined,
+          undefined,
+          "t2",
+          "t3",
+          "t4",
+        ]);
+      },
+    );
+
+    it.each<RunStatus>(["dnf", "dns", "dq"])(
+      "removeTime skips a %s with neither a time nor a time capture",
+      (status) => {
+        const opened = openWith(status, null);
+
+        const rows = removeTime(opened, 1);
+
+        expect(athletesAndTimes(rows)).toEqual([
+          [90001, "05:00.00"],
+          [90002, "05:20.00"],
+          [90003, null],
+          [90004, "05:30.00"],
+          [90005, null],
+        ]);
+        expect(rows[2]).toEqual(opened[2]);
+        expect(removeTime(insertTime(opened, 1), 1)).toEqual(opened);
+      },
+    );
+
+    it("insertTime above the skipped row puts the empty time in the row after it", () => {
+      expect(athletesAndTimes(insertTime(openWith("dnf", null), 2))).toEqual([
+        [90001, "05:00.00"],
+        [90002, "05:10.00"],
+        [90003, null],
+        [90004, null],
+        [90005, "05:20.00"],
+        [null, "05:30.00"],
+      ]);
+    });
+
+    it("removeTime on the skipped row changes nothing", () => {
+      const opened = openWith("dnf", null);
+
+      expect(removeTime(opened, 2)).toEqual(opened);
+    });
+
+    it("moves times onto and off a DNF that has a time capture", () => {
+      const opened = openWith("dnf", "t3");
+
+      expect(athletesAndTimes(insertTime(opened, 1))).toEqual([
+        [90001, "05:00.00"],
+        [90002, null],
+        [90003, "05:10.00"],
+        [90004, "05:20.00"],
+        [90005, "05:30.00"],
+      ]);
+      expect(athletesAndTimes(removeTime(opened, 1))).toEqual([
+        [90001, "05:00.00"],
+        [90002, "05:20.00"],
+        [90003, "05:30.00"],
+        [90004, null],
+        [90005, null],
+      ]);
+    });
+
+    it("moves times onto and off a DNF that has a typed time", () => {
+      const opened = openWith("dnf", null);
+      opened[2] = { ...opened[2], runTime: "05:15.00" };
+
+      expect(athletesAndTimes(insertTime(opened, 1)).slice(1, 4)).toEqual([
+        [90002, null],
+        [90003, "05:10.00"],
+        [90004, "05:15.00"],
+      ]);
+      expect(athletesAndTimes(removeTime(opened, 1)).slice(1, 4)).toEqual([
+        [90002, "05:15.00"],
+        [90003, "05:20.00"],
+        [90004, "05:30.00"],
+      ]);
+    });
+  });
+
   it("keeps an Operator note with the Capture it was written after", () => {
     const note = (screen: OperatorNote["screen"]): OperatorNote => ({
       id: screen,

@@ -370,16 +370,46 @@ function dropEmptyEnd(rows: WorkingRow[], keep = 0): WorkingRow[] {
 }
 
 /**
- * Puts an empty time in row `index`: the times from there move down one row,
- * and the athletes stay. After the last row, it adds an empty row.
+ * Whether moving times skip a row: a DNF, DNS or DQ with neither a time nor a
+ * time capture has no place among the times.
+ */
+function skipsTimes(row: WorkingRow): boolean {
+  return row.status !== "ok" && row.runTime === null && row.time === null;
+}
+
+/** The times from row `index` down that move, in order. */
+function movingTimes(rows: WorkingRow[], index: number): RowTime[] {
+  return rows
+    .slice(index)
+    .filter((r) => !skipsTimes(r))
+    .map(timeOf);
+}
+
+/**
+ * Gives `times` to the rows from row `index` down, in order, except the rows
+ * that times skip. Times left over get rows of their own at the end.
+ */
+function placeTimes(
+  rows: WorkingRow[],
+  index: number,
+  times: RowTime[],
+): WorkingRow[] {
+  const below = rows.slice(index);
+  const left = [...times];
+  const placed = below.map((r) =>
+    skipsTimes(r) ? NO_TIME : (left.shift() ?? NO_TIME),
+  );
+  return pairFrom(rows, index, below.map(athleteOf), [...placed, ...left]);
+}
+
+/**
+ * Puts an empty time in row `index`, or in the next row that times don't skip:
+ * the times from there move down one row, and the athletes stay. After the
+ * last row, it adds an empty row.
  */
 export function insertTime(rows: WorkingRow[], index: number): WorkingRow[] {
-  const below = rows.slice(index);
-  const times = [NO_TIME, ...below.map(timeOf)];
-  return dropEmptyEnd(
-    pairFrom(rows, index, below.map(athleteOf), times),
-    index + 1,
-  );
+  const times = [NO_TIME, ...movingTimes(rows, index)];
+  return dropEmptyEnd(placeTimes(rows, index, times), index + 1);
 }
 
 /**
@@ -400,11 +430,13 @@ export function insertRow(rows: WorkingRow[], index: number): WorkingRow[] {
   return rows.toSpliced(index, 0, emptyRow());
 }
 
-/** Takes the time out of row `index`: the times below move up one row. */
+/**
+ * Takes the time out of row `index`: the times below move up one row. A row
+ * that times skip has no time to take out, so nothing changes.
+ */
 export function removeTime(rows: WorkingRow[], index: number): WorkingRow[] {
-  const below = rows.slice(index);
-  const times = below.slice(1).map(timeOf);
-  return dropEmptyEnd(pairFrom(rows, index, below.map(athleteOf), times));
+  if (skipsTimes(rows[index])) return rows;
+  return dropEmptyEnd(placeTimes(rows, index, movingTimes(rows, index + 1)));
 }
 
 /** Takes the athlete out of row `index`: the athletes below move up one row. */
