@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { StickyNote } from "lucide-react";
 import { toast } from "sonner";
-import { ulid } from "ulid";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,13 +18,7 @@ import {
   describeAnchor,
   type CaptureScreen,
 } from "@/lib/capture/operator-note";
-import { getDeviceId } from "@/lib/offline/device-id";
-import {
-  putNote,
-  startNoteSyncSweep,
-  syncPendingNotes,
-  type LocalOperatorNote,
-} from "@/lib/offline/operator-note-queue";
+import { offlineStore } from "@/lib/offline/app-store";
 
 /**
  * The notes control both capture screens carry: a button that opens a
@@ -51,28 +44,20 @@ export function OperatorNotes({
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => startNoteSyncSweep(), []);
-
   async function handleSave() {
     const text = body.trim();
     if (text === "") return;
     setSaving(true);
     try {
-      const row: LocalOperatorNote = {
-        id: ulid(),
-        league_id: leagueId,
-        run_heat: runHeat,
-        anchor,
+      // On the phone first, so a note written with no signal is safe by the
+      // time the dialog closes (ADR 0011).
+      await offlineStore.notes.add({
+        leagueId,
+        runHeat,
         screen,
+        anchor,
         body: text,
-        device_id: getDeviceId(),
-        created_at: new Date().toISOString(),
-        synced: false,
-      };
-      // Dexie first, then the network — a note written with no signal is
-      // already safe by the time the dialog closes (ADR 0011).
-      await putNote(row);
-      void syncPendingNotes();
+      });
       setBody("");
       setOpen(false);
       toast.success(`Note saved at ${describeAnchor(screen, anchor)}`);

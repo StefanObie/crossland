@@ -2,28 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import {
-  createCaptureStore,
-  POSITIONS,
-  TIMES,
-  type CaptureRow,
-  type CaptureStore,
-  type RaceCaptures,
+import type {
+  CaptureRow,
+  CaptureStore,
+  RaceCaptures,
 } from "@/lib/offline/race-captures";
-import { createClient } from "@/lib/supabase/client";
-
-export const timeCaptures = createCaptureStore(TIMES, (captures, options) =>
-  createClient().from("time_capture").upsert(captures, options),
-);
-
-export const positionCaptures = createCaptureStore(
-  POSITIONS,
-  (captures, options) =>
-    createClient().from("position_capture").upsert(captures, options),
-);
 
 /**
- * Keeps a Race open in a capture store while its Capture screen shows.
+ * Keeps a Race open in the offline store while its Capture screen shows.
  * `serverCaptures` is the page's copy of the Race's Captures.
  */
 export function useRaceCaptures<Row extends CaptureRow, Values>(
