@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearGitEnv } from "./clear-git-env";
 import { mainCheckout } from "./worktrees.mjs";
 
 describe("the main checkout", () => {
@@ -17,10 +18,7 @@ describe("the main checkout", () => {
   const git = (...args: string[]) => execFileSync("git", ["-C", main, ...args]);
 
   beforeEach(() => {
-    // Git sets these inside a hook, and they would point at this repo.
-    for (const key of Object.keys(process.env)) {
-      if (key.startsWith("GIT_")) vi.stubEnv(key, undefined);
-    }
+    clearGitEnv();
     main = realpathSync(mkdtempSync(join(tmpdir(), "main checkout-")));
     git("init", "-q", "-b", "main");
     git("config", "user.name", "t");

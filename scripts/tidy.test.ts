@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearGitEnv } from "./clear-git-env";
 import { tidy, whyKept } from "./tidy.mjs";
 
 describe("whyKept", () => {
@@ -21,6 +22,7 @@ describe("whyKept", () => {
     changedFiles: 0,
     programs: [],
     startedHere: false,
+    holdsWorktree: false,
   };
 
   it("lets a finished worktree go", () => {
@@ -54,6 +56,11 @@ describe("whyKept", () => {
       "is where the command was started",
       { startedHere: true, programs: ["npm (12)"] },
       "tidy was started from it",
+    ],
+    [
+      "has another worktree inside it",
+      { holdsWorktree: true },
+      "another worktree is inside it",
     ],
   ])("keeps a worktree that %s", (_, change, reason) => {
     expect(whyKept({ ...finished, ...change })).toEqual([reason]);
@@ -114,10 +121,7 @@ describe("tidy", () => {
     });
 
   beforeEach(() => {
-    // Git sets these inside a hook, and they would point at this repo.
-    for (const key of Object.keys(process.env)) {
-      if (key.startsWith("GIT_")) vi.stubEnv(key, undefined);
-    }
+    clearGitEnv();
     for (const who of ["AUTHOR", "COMMITTER"]) {
       vi.stubEnv(`GIT_${who}_NAME`, "t");
       vi.stubEnv(`GIT_${who}_EMAIL`, "t@example.com");
@@ -206,6 +210,22 @@ describe("tidy", () => {
     expect(existsSync(here)).toBe(true);
     expect(existsSync(other)).toBe(false);
     expect(supabase.migrate).toHaveBeenCalledExactlyOnceWith(main);
+  });
+
+  it("keeps a finished worktree with another worktree inside it", () => {
+    const outer = addFinished("issue-1");
+    const inner = join(outer, ".claude/worktrees/issue-2");
+    git(outer, "worktree", "add", "-q", "-b", "issue-2", inner);
+    writeFileSync(join(inner, "work.md"), "");
+    expect(run().kept).toContain("issue-1: another worktree is inside it");
+    expect(existsSync(join(inner, "work.md"))).toBe(true);
+  });
+
+  it("says when a worktree's folder is gone", () => {
+    rmSync(addWorktree("issue-1"), { recursive: true });
+    expect(run().kept).toEqual([
+      "issue-1: its folder is gone, and `git worktree prune` makes git forget it",
+    ]);
   });
 
   it("keeps a folder that isn't a worktree", () => {

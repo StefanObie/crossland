@@ -23,15 +23,17 @@ import { checkouts, git } from "./worktrees.mjs";
  *   changedFiles: number,
  *   programs: string[],
  *   startedHere: boolean,
+ *   holdsWorktree: boolean,
  * }} worktree
  */
 export function whyKept(worktree) {
-  const { branch, mergedCommits, changedFiles, programs } = worktree;
+  const { branch, lastCommit, mergedCommits, changedFiles, programs } =
+    worktree;
   const reasons = [];
   if (!branch) reasons.push("it isn't on a branch");
   else if (mergedCommits.length === 0) {
     reasons.push(`${branch} has no merged PR`);
-  } else if (!mergedCommits.includes(worktree.lastCommit)) {
+  } else if (!mergedCommits.includes(lastCommit)) {
     reasons.push(`the last commit of ${branch} isn't the one that was merged`);
   }
   if (changedFiles > 0) {
@@ -41,6 +43,8 @@ export function whyKept(worktree) {
   // The command itself runs there too, which says nothing new.
   if (worktree.startedHere) reasons.push("tidy was started from it");
   else if (programs.length) reasons.push(`in use by ${programs.join(", ")}`);
+  // Git ignores that folder, so it would be deleted without a warning.
+  if (worktree.holdsWorktree) reasons.push("another worktree is inside it");
   return reasons;
 }
 
@@ -80,23 +84,27 @@ function updateMain({ path, branch }) {
   if (git(path, "rev-list", "origin/main..HEAD")) {
     throw new Error("main has commits that aren't on GitHub");
   }
-  const news = git(path, "diff", "--name-only", "HEAD", "origin/main");
+  const changedPaths = git(path, "diff", "--name-only", "HEAD", "origin/main");
   const commits = git(path, "rev-list", "--count", "HEAD..origin/main");
   git(path, "merge", "--ff-only", "origin/main");
   return {
     commits: Number(commits),
-    lockChanged: news.split("\n").includes("package-lock.json"),
+    lockChanged: changedPaths.split("\n").includes("package-lock.json"),
   };
 }
 
-function removeWorktree(main, { path, branch }, lastCommit) {
-  git(main, "worktree", "remove", path);
+function removeWorktree(mainPath, { path, branch }, lastCommit) {
+  git(mainPath, "worktree", "remove", path);
   // `git branch -d` refuses when the main checkout is behind. This deletes the
   // branch only if it still ends at the commit that was merged.
-  git(main, "update-ref", "-d", `refs/heads/${branch}`, lastCommit);
+  git(mainPath, "update-ref", "-d", `refs/heads/${branch}`, lastCommit);
   // The branch's settings, which `update-ref` leaves behind. It may have none.
   spawnSync("git", [
-    ...["-C", main, "config", "--remove-section", `branch.${branch}`],
+    "-C",
+    mainPath,
+    "config",
+    "--remove-section",
+    `branch.${branch}`,
   ]);
 }
 
@@ -161,6 +169,11 @@ export function tidy({ startedFrom, mergedCommits, supabase }) {
     const { path, branch } = worktree;
     const name = relative(home, path);
     step(name, () => {
+      if (!existsSync(path)) {
+        throw new Error(
+          "its folder is gone, and `git worktree prune` makes git forget it",
+        );
+      }
       const merged = branch ? mergedCommits(branch) : [];
       const lastCommit = git(path, "rev-parse", "HEAD");
       const reasons = whyKept({
@@ -170,6 +183,9 @@ export function tidy({ startedFrom, mergedCommits, supabase }) {
         changedFiles: changedFilesIn(path),
         programs: programsIn(path),
         startedHere: isInside(startedFrom, path),
+        holdsWorktree: others.some(
+          (other) => other !== worktree && isInside(other.path, path),
+        ),
       });
       if (reasons.length) throw new Error(reasons.join("; "));
       removeWorktree(main.path, worktree, lastCommit);
@@ -206,7 +222,9 @@ function main() {
     supabase: {
       isRunning: (folder) => {
         const { status, error } = spawnSync("supabase", [
-          ...["status", "--workdir", folder],
+          "status",
+          "--workdir",
+          folder,
         ]);
         if (error) throw error;
         return status === 0;
