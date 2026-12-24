@@ -6,12 +6,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import type { ParsedEntryRow } from "@/lib/import/entry-row";
-import { genderText, parseAgeCategory } from "@/lib/import/age-category";
+import { parseAgeCategory } from "@/lib/import/age-category";
 import { storedDifferences } from "@/lib/import/stored-differences";
 import { loadAssociationAthletes } from "@/lib/leagues/association-athletes";
 import {
   alreadyOnStartListMessage,
   decideLateEntry,
+  otherGenderMessage,
   parseLateEntryAge,
   parseLateEntryName,
   type LateEntryDecision,
@@ -442,7 +443,7 @@ export async function addLateEntry(
   if (decision.kind === "existing-athlete") {
     if (decision.gender !== ageCategory.gender) {
       return {
-        error: `${decision.fullName} is stored as ${genderText(decision.gender)}. Choose a matching age category.`,
+        error: otherGenderMessage(decision.fullName, decision.gender),
       };
     }
   } else {

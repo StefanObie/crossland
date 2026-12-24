@@ -177,7 +177,8 @@ $$;
 -- table in order, one object per row: athlete_no, run_time, status,
 -- position_capture_id and time_capture_id. `late_entries` are the Late
 -- entries the Official confirmed for this save (#90), one object each:
--- athlete_no, and the age_category_code and gender of the Age category chosen.
+-- athlete_no, and the age_category_code and age_category_gender of the Age
+-- category chosen.
 -- One transaction adds them to the Start list, stores the rows as the heat's
 -- record, replaces its Run results, closes the heat (ADR 0001) and audits the
 -- Reconciliation and Run results before and after, or changes nothing. Returns
@@ -228,24 +229,25 @@ begin
       using errcode = '23505';
   end if;
 
-  -- The Late entry rules (GLOSSARY.md): an athlete of the Association, with an
-  -- Age category for their stored gender, in this heat and with no swim slot.
-  -- One already entered in this heat is left as they are, and one entered in
-  -- another heat is refused rather than moved, in the words of
-  -- alreadyOnStartListMessage (lib/leagues/late-entry.ts). In Athlete number
-  -- order, so two saves that share athletes can't deadlock.
+  -- The Late entry rules (Late entry, GLOSSARY.md). The refusals for the other
+  -- gender and for another heat are worded as in lib/leagues/late-entry.ts.
+  -- In Athlete number order, so two saves that share athletes can't deadlock.
   select l.association_id into target_association_id
   from public.league l where l.id = target_league_id;
   for late in
     select (e ->> 'athlete_no')::integer as athlete_no,
       e ->> 'age_category_code' as age_category_code,
-      e ->> 'gender' as gender
+      e ->> 'age_category_gender' as age_category_gender
     from jsonb_array_elements(late_entries) e
     order by 1
   loop
     select e.run_heat into entered_heat from public.entry e
     where e.league_id = target_league_id and e.athlete_no = late.athlete_no;
     if not found then
+      if target_run_heat < 1 then
+        raise exception 'Run heat must be a positive whole number.'
+          using errcode = '22023';
+      end if;
       select a.full_name, a.gender::text as gender into stored
       from public.athlete a
       where a.association_id = target_association_id
@@ -254,11 +256,11 @@ begin
         raise exception '#% is not an athlete of the Association.', late.athlete_no
           using errcode = '22023';
       end if;
-      if late.age_category_code is null or late.gender is null then
+      if late.age_category_code is null or late.age_category_gender is null then
         raise exception 'Choose an age category for #%.', late.athlete_no
           using errcode = '22023';
       end if;
-      if late.gender <> stored.gender then
+      if late.age_category_gender <> stored.gender then
         raise exception '% is stored as %. Choose a matching age category.',
           stored.full_name,
           case stored.gender when 'F' then 'female' else 'male' end

@@ -39,7 +39,7 @@ export async function saveReconciliation(
     lateEntries.push({
       athlete_no: athleteNo,
       age_category_code: ageCategory.code,
-      gender: ageCategory.gender,
+      age_category_gender: ageCategory.gender,
     });
   }
 

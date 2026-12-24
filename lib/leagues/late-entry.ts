@@ -1,4 +1,8 @@
-import { ageCategoryLabel, type Gender } from "@/lib/import/age-category";
+import {
+  ageCategoryLabel,
+  genderText,
+  type Gender,
+} from "@/lib/import/age-category";
 import { MAX_AGE, MIN_AGE } from "@/lib/import/age-file";
 import { tidySpaces } from "@/lib/import/full-name";
 
@@ -68,6 +72,14 @@ export function alreadyOnStartListMessage(
   runHeat: number,
 ): string {
   return `#${athleteNo} is already on the Start list in heat ${runHeat}`;
+}
+
+/**
+ * Why an Age category for the other gender is refused (Late entry,
+ * GLOSSARY.md). public.save_reconciliation refuses in the same words.
+ */
+export function otherGenderMessage(fullName: string, gender: Gender): string {
+  return `${fullName} is stored as ${genderText(gender)}. Choose a matching age category.`;
 }
 
 /** A new athlete's first and last name on the Late entry form, both required. */

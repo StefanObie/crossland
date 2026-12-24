@@ -10,7 +10,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(28);
 
 insert into association (id, name, sport) overriding system value values
   (901, 'Late Save Association', 'biathlon'),
@@ -100,7 +100,7 @@ language sql as $$
   select public.save_reconciliation(901, 1,
     '[{"athlete_no": 90101, "run_time": "02:30.00", "status": "ok"},
       {"athlete_no": 90103, "run_time": "02:31.00", "status": "ok"}]'::jsonb,
-    '[{"athlete_no": 90103, "age_category_code": "U13", "gender": "F"}]'::jsonb);
+    '[{"athlete_no": 90103, "age_category_code": "U13", "age_category_gender": "F"}]'::jsonb);
 $$;
 
 ---------------------------------------------------------------------------
@@ -179,33 +179,33 @@ language sql as $$
       jsonb_build_object('athlete_no', other -> 'athlete_no', 'run_time', '02:32.00', 'status', 'ok')
     ),
     jsonb_build_array(
-      '{"athlete_no": 90103, "age_category_code": "U13", "gender": "F"}'::jsonb,
+      '{"athlete_no": 90103, "age_category_code": "U13", "age_category_gender": "F"}'::jsonb,
       other
     ));
 $$;
 
 select throws_ok(
-  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90102, "age_category_code": "U15", "gender": "M"}') $$,
+  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90102, "age_category_code": "U15", "age_category_gender": "M"}') $$,
   '23505', '#90102 is already on the Start list in heat 2',
   'an athlete on the Start list in another heat is refused'
 );
 select throws_ok(
-  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90106, "age_category_code": "U13", "gender": "M"}') $$,
+  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90106, "age_category_code": "U13", "age_category_gender": "M"}') $$,
   '22023', '#90106 is not an athlete of the Association.',
   'an athlete of another Association is refused'
 );
 select throws_ok(
-  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90199, "age_category_code": "U13", "gender": "M"}') $$,
+  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90199, "age_category_code": "U13", "age_category_gender": "M"}') $$,
   '22023', '#90199 is not an athlete of the Association.',
   'an Athlete number nobody has is refused'
 );
 select throws_ok(
-  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90104, "age_category_code": "U13", "gender": "F"}') $$,
+  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90104, "age_category_code": "U13", "age_category_gender": "F"}') $$,
   '22023', 'Dan Imaginary is stored as male. Choose a matching age category.',
   'an Age category for the other gender is refused'
 );
 select throws_ok(
-  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90104, "gender": "M"}') $$,
+  $$ select pg_temp.save_with_90103_and('{"athlete_no": 90104, "age_category_gender": "M"}') $$,
   '22023', 'Choose an age category for #90104.',
   'a Late entry without an Age category is refused'
 );
@@ -215,11 +215,19 @@ select throws_ok(
   'a Late entry whose Age category has no gender is refused'
 );
 
+select throws_ok(
+  $$ select public.save_reconciliation(901, 0,
+       '[{"athlete_no": 90103, "run_time": "02:31.00", "status": "ok"}]'::jsonb,
+       '[{"athlete_no": 90103, "age_category_code": "U13", "age_category_gender": "F"}]'::jsonb) $$,
+  '22023', 'Run heat must be a positive whole number.',
+  'a Late entry needs a real run heat'
+);
+
 -- A save refused after the Late entries were added takes them out again.
 select throws_ok(
   $$ select public.save_reconciliation(901, 1,
        '[{"athlete_no": 90103, "run_time": "02:31.00", "status": "gone"}]'::jsonb,
-       '[{"athlete_no": 90103, "age_category_code": "U13", "gender": "F"}]'::jsonb) $$,
+       '[{"athlete_no": 90103, "age_category_code": "U13", "age_category_gender": "F"}]'::jsonb) $$,
   '23514', null,
   'a save that fails on a row is refused'
 );
@@ -237,9 +245,9 @@ select lives_ok(
        '[{"athlete_no": 90101, "run_time": "02:30.00", "status": "ok"},
          {"athlete_no": 90103, "run_time": "02:31.00", "status": "ok"},
          {"athlete_no": 90104, "run_time": null, "status": "dnf"}]'::jsonb,
-       '[{"athlete_no": 90103, "age_category_code": "U13", "gender": "F"},
-         {"athlete_no": 90104, "age_category_code": "U15", "gender": "M"},
-         {"athlete_no": 90101, "age_category_code": "U19", "gender": "F"}]'::jsonb) $$,
+       '[{"athlete_no": 90103, "age_category_code": "U13", "age_category_gender": "F"},
+         {"athlete_no": 90104, "age_category_code": "U15", "age_category_gender": "M"},
+         {"athlete_no": 90101, "age_category_code": "U19", "age_category_gender": "F"}]'::jsonb) $$,
   'an Official saves a Reconciliation with Late entries'
 );
 select results_eq(
@@ -274,7 +282,7 @@ create temporary table after_save as select pg_temp.league_state() as state;
 select throws_ok(
   $$ select public.save_reconciliation(901, 1,
        '[{"athlete_no": 90105, "run_time": "02:33.00", "status": "ok"}]'::jsonb,
-       '[{"athlete_no": 90105, "age_category_code": "U13", "gender": "F"}]'::jsonb) $$,
+       '[{"athlete_no": 90105, "age_category_code": "U13", "age_category_gender": "F"}]'::jsonb) $$,
   '42501', 'Heat 1 is closed. Reopen it to change its Reconciliation.',
   'a save of a Closed heat is refused'
 );
@@ -291,7 +299,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000090106", 
 select lives_ok(
   $$ select public.save_reconciliation(901, 3,
        '[{"athlete_no": 90105, "run_time": "02:33.00", "status": "ok"}]'::jsonb,
-       '[{"athlete_no": 90105, "age_category_code": "U13", "gender": "F"}]'::jsonb) $$,
+       '[{"athlete_no": 90105, "age_category_code": "U13", "age_category_gender": "F"}]'::jsonb) $$,
   'an Admin saves a Late entry without being on the team'
 );
 select results_eq(
