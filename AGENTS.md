@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Commit messages and PR descriptions carry no AI attribution: no co-author, session or "Generated with" lines.
 
-On the maintainer's computer, work each issue in its own git worktree under `.claude/worktrees/issue-<n>`: other agents work in the main checkout at the same time. A new worktree needs `npm ci` and `npm run env:local`. All worktrees share one local database, so a migration applied in one shows up in the others. In GitHub Actions, work in the checkout you are given.
+On the maintainer's computer, work each issue in its own git worktree under `.claude/worktrees/issue-<n>`: other agents work in the main checkout at the same time. A new worktree needs `npm ci` and `npm run env:local`. Once its PR is merged, `npm run tidy` removes it. All worktrees share one local database, so a migration applied in one shows up in the others. In GitHub Actions, work in the checkout you are given.
 
 This repo is public, and many athletes are children. Use invented data only, in code, tests, docs, commits, issues and PRs: never a real athlete's name, number, time or contact details, even with the name masked. Number invented athletes from 90000 up and give them names that are plainly made up, like Ada Fictional. `npm run check:personal-data` catches data files, contact details and ID numbers, but it can't tell a real name from an invented one.
 
