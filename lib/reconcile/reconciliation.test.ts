@@ -580,6 +580,9 @@ describe("inserting and removing a time or an athlete", () => {
       time("t3", 3, "05:20.00"),
       time("t4", 4, "05:30.00"),
     ];
+    const heatPositions = [90001, 90002, 90003, 90004, 90005].map(
+      (athleteNo, i) => position(`p${i + 1}`, i + 1, athleteNo),
+    );
 
     /** Five athletes, of whom 90003 has the status and time capture given. */
     function openWith(status: RunStatus, timeCaptureId: string | null) {
@@ -587,7 +590,8 @@ describe("inserting and removing a time or an athlete", () => {
         athleteNo,
         runTime: heatTimes.find((t) => t.id === captureId)?.elapsedTime ?? null,
         status: "ok" as RunStatus,
-        positionCaptureId: null,
+        positionCaptureId:
+          heatPositions.find((p) => p.athleteNo === athleteNo)?.id ?? null,
         timeCaptureId: captureId,
       });
       return openReconciliation({
@@ -598,7 +602,7 @@ describe("inserting and removing a time or an athlete", () => {
           athlete(90004, timeCaptureId ? "t4" : "t3"),
           athlete(90005, timeCaptureId ? null : "t4"),
         ],
-        positions: [],
+        positions: heatPositions,
         times: heatTimes,
         runResults: [],
         names: new Map(),
@@ -705,6 +709,59 @@ describe("inserting and removing a time or an athlete", () => {
         [90004, "05:30.00"],
       ]);
     });
+
+    it.each<RunStatus>(["dnf", "dns", "dq"])(
+      "insertAthlete passes over a %s with neither a time nor a time capture",
+      (status) => {
+        const opened = openWith(status, null);
+
+        const rows = insertAthlete(opened, 1);
+
+        expect(pairs(rows)).toEqual([
+          [90001, "p1", "05:00.00", "t1"],
+          [null, null, "05:10.00", "t2"],
+          [90003, "p3", null, null],
+          [90002, "p2", "05:20.00", "t3"],
+          [90004, "p4", "05:30.00", "t4"],
+          [90005, "p5", null, null],
+        ]);
+        expect(rows[2]).toEqual(opened[2]);
+        expect(rows.map((r) => r.status)).toEqual([
+          "ok",
+          "ok",
+          status,
+          "ok",
+          "ok",
+          "ok",
+        ]);
+      },
+    );
+
+    it.each<RunStatus>(["dnf", "dns", "dq"])(
+      "removeAthlete passes over a %s with neither a time nor a time capture",
+      (status) => {
+        const opened = openWith(status, null);
+
+        const rows = removeAthlete(opened, 1);
+
+        expect(pairs(rows)).toEqual([
+          [90001, "p1", "05:00.00", "t1"],
+          [90004, "p4", "05:10.00", "t2"],
+          [90003, "p3", null, null],
+          [90005, "p5", "05:20.00", "t3"],
+          [null, null, "05:30.00", "t4"],
+        ]);
+        expect(rows[2]).toEqual(opened[2]);
+        expect(rows.map((r) => r.status)).toEqual([
+          "ok",
+          "ok",
+          status,
+          "ok",
+          "ok",
+        ]);
+        expect(removeAthlete(insertAthlete(opened, 1), 1)).toEqual(opened);
+      },
+    );
   });
 
   it("keeps an Operator note with the Capture it was written after", () => {
