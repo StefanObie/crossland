@@ -68,19 +68,23 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 
 CI runs each of these checks with the same command:
 
-| Check                         | Finds                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------- |
-| `npm run lint`                | Problems that oxlint reports                                                              |
-| `npm run format:check`        | Files that oxfmt would change                                                             |
-| `npm run typecheck`           | Type errors                                                                               |
-| `npm run test`                | Failing unit tests (Vitest)                                                               |
-| `npm run db:test`             | Failing database tests (pgTAP). Needs local Supabase running                              |
-| `npm run db:check`            | Differences between `supabase/schemas/` and the migrations, grants included. Needs Docker |
-| `npm run db:check-grants`     | A policy without the grant it needs                                                       |
-| `npm run build`               | A broken production build. Needs local Supabase running                                   |
-| `npm run test:race-day`       | A race day that no longer works from start to finish. See below                           |
-| `npm run check:personal-data` | Data files, contact details and ID numbers. Also runs before each push                    |
+| Check                          | Finds                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| `npm run lint`                 | Problems that oxlint reports                                                              |
+| `npm run format:check`         | Files that oxfmt would change                                                             |
+| `npm run typecheck`            | Type errors                                                                               |
+| `npm run test`                 | Failing unit tests (Vitest)                                                               |
+| `npm run db:test`              | Failing database tests (pgTAP). Needs local Supabase running                              |
+| `npm run db:check`             | Differences between `supabase/schemas/` and the migrations, grants included. Needs Docker |
+| `npm run db:check-grants`      | A policy without the grant it needs                                                       |
+| `npm run build`                | A broken production build. Needs local Supabase running                                   |
+| `npm run test:race-day`        | A race day that no longer works from start to finish. See below                           |
+| `npm run test:offline-capture` | Captures that get lost or arrive twice when the signal drops. See below                   |
+| `npm run check:personal-data`  | Data files, contact details and ID numbers. Also runs before each push                    |
 
-`npm run test:race-day` needs local Supabase running with its seed data, and `.env.local`. It builds the app, starts it on port 3100, plays the race day with [Playwright](https://playwright.dev) and stops the app again. It needs a browser once: `npx playwright install chromium`. Each run leaves a Public League named "Race day" and a number in the local database, dated today, with athletes 90101 to 90103.
+The two browser tests, `test:race-day` and `test:offline-capture`, need local Supabase running with its seed data, and `.env.local`. Each builds the app, starts it on port 3100, uses it with [Playwright](https://playwright.dev) and stops it again, so run one at a time. They need a browser once: `npx playwright install chromium`.
+
+- **Race day** leaves a Public League named "Race day" and a number in the local database, dated today, with athletes 90101 to 90103.
+- **Offline capture** uses League 1's run heat 3, which hasn't started in the seed data. Before and after, it deletes every capture and the start of that heat from the local database.
 
 Schema changes go in `supabase/schemas/core.sql` first. `npm run db:diff <name>` then writes the migration, which you review and apply with `npm run db:migrate`. `db:diff` and `db:check` need Docker but not your local database: each builds its own temporary one from the files. A new table has no grants until `core.sql` gives it some, the same as in production. Data changes, such as a `points_table` update, can't be diffed: create them with `npm run db:new <name>` so the version is the real time, never a hand-picked one that another branch may also use.

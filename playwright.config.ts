@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Its own port, so it can run next to `npm run dev`.
 const appUrl = "http://localhost:3100";
 
-/** `npm run test:race-day`: see the README for what it needs. */
+/** For the browser tests: see the README for what they need. */
 export default defineConfig({
   testDir: "e2e",
   // Not `.test.ts`, which `npm test` picks up.
