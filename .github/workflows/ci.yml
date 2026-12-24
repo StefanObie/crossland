@@ -81,7 +81,7 @@ jobs:
       - name: The committed types are up to date
         run: |
           git diff --exit-code lib/supabase/database.types.ts || {
-            echo "::error::Run npm run db:migrate and npm run db:types, and commit database.types.ts as it is written."
+            echo "::error::database.types.ts differs from what the migrations give, as shown above. See step 3 of docs/agents/proving-work.md."
             exit 1
           }
 
@@ -134,7 +134,7 @@ jobs:
       - run: npx playwright install --only-shell chromium
       - run: npm run db:start
       - run: npm run env:local
-      # Every file in e2e/. It builds the app itself, once.
+      # Every *.spec.ts in e2e/. It builds the app itself, once.
       - run: npm run test:browser -- --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never

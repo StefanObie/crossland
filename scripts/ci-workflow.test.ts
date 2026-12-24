@@ -11,7 +11,9 @@ const workflow = readFileSync(
 // could fail without stopping a merge.
 it("has every other CI job in the needs of CI passed", () => {
   const jobs = workflow.slice(workflow.indexOf("\njobs:\n"));
-  const names = [...jobs.matchAll(/^ {2}([\w-]+):$/gm)].map(([, name]) => name);
+  const names = [...jobs.matchAll(/^ {2}([\w-]+):\s*(?:#.*)?$/gm)].map(
+    ([, name]) => name,
+  );
   const [, needs] = jobs.match(
     /^ {2}ci-passed:\n[^]*?needs:\n((?: {6}- .+\n)+)/m,
   )!;
