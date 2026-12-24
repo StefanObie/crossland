@@ -7,6 +7,12 @@ export interface ExportRow {
   runTime: string | null;
 }
 
+/** A row with both times, the only kind the XML may hold (selectXmlRows). */
+export interface XmlRow extends ExportRow {
+  swimTime: string;
+  runTime: string;
+}
+
 /**
  * Builds the SA Biathlon results XML (spec §4.7).
  *
@@ -21,7 +27,7 @@ export interface ExportRow {
  * exported as recorded, and anything that should not reach SA Biathlon is
  * removed from the file by hand.
  */
-export function buildResultsXml(rows: ExportRow[]): string {
+export function buildResultsXml(rows: XmlRow[]): string {
   const doc = create({ version: "1.0", encoding: "UTF-8" }).ele("results", {
     "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
   });
@@ -39,16 +45,16 @@ export function buildResultsXml(rows: ExportRow[]): string {
       .txt(row.fullName)
       .up()
       .ele("runtime")
-      .txt(row.runTime ?? "")
+      .txt(row.runTime)
       .up()
       .ele("swimtime")
-      .txt(row.swimTime ?? "")
+      .txt(row.swimTime)
       .up()
       .up();
   }
 
-  // allowEmptyTags keeps missing times as <runtime></runtime> rather than
-  // the self-closing <runtime/>. Identical to a conformant parser, but the
+  // allowEmptyTags keeps an empty name as <athleteName></athleteName> rather
+  // than the self-closing <athleteName/>. Identical to a conformant parser, but the
   // explicit pair is the safer shape for club-level software downstream.
   return doc.end({ prettyPrint: true, allowEmptyTags: true });
 }

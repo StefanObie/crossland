@@ -11,8 +11,9 @@ const HEADERS = [
 ];
 
 /**
- * Builds the results workbook: the same rows, order and field names as the
- * XML (buildResultsXml), on one plain sheet. Every cell is text, so Excel
+ * Builds the results workbook: the same order and field names as the XML
+ * (buildResultsXml), on one plain sheet. Unlike the XML, it also holds
+ * athletes with only one time, whose other time is left empty. Every cell is text, so Excel
  * never reinterprets a `mm:SS.ss` time as a date; only the header is bold.
  */
 export async function buildResultsXlsx(rows: ExportRow[]): Promise<Buffer> {

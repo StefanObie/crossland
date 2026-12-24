@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { buildResultsXml, type ExportRow } from "./build-xml";
+import { buildResultsXml, type XmlRow } from "./build-xml";
 
-const row = (overrides: Partial<ExportRow> = {}): ExportRow => ({
+const row = (overrides: Partial<XmlRow> = {}): XmlRow => ({
   athleteNo: 90106,
   fullName: "Ada van der Fictional",
   swimTime: "01:01.50",
@@ -27,16 +27,10 @@ describe("buildResultsXml", () => {
     expect(xml).toContain("<athleteName>Ada van der Fictional</athleteName>");
   });
 
-  it("emits an explicit empty pair for a missing run time", () => {
-    const xml = buildResultsXml([row({ runTime: null })]);
-    expect(xml).toContain("<runtime></runtime>");
-    expect(xml).not.toContain("<runtime/>");
-  });
-
-  it("emits an explicit empty pair for a missing swim time", () => {
-    const xml = buildResultsXml([row({ swimTime: null })]);
-    expect(xml).toContain("<swimtime></swimtime>");
-    expect(xml).not.toContain("<swimtime/>");
+  it("emits an explicit empty pair for an empty name", () => {
+    const xml = buildResultsXml([row({ fullName: "" })]);
+    expect(xml).toContain("<athleteName></athleteName>");
+    expect(xml).not.toContain("<athleteName/>");
   });
 
   it("repeats the full name in athleteSurname", () => {

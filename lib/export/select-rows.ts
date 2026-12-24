@@ -1,4 +1,4 @@
-import type { ExportRow } from "@/lib/export/build-xml";
+import type { ExportRow, XmlRow } from "@/lib/export/build-xml";
 
 export interface ExportPreviewRow extends ExportRow {
   runHeat: number;
@@ -51,6 +51,9 @@ export interface ExportSelection {
  * isn't Closed, including a heat reopened after saving. Otherwise they appear
  * if they have at least one of the two times. Both kinds of left-out athlete
  * are counted, separately, not exported.
+ *
+ * These are the rows of the Excel file and the preview. The XML holds fewer:
+ * see selectXmlRows.
  *
  * Status is never used to filter or blank a time — see buildResultsXml.
  */
@@ -123,6 +126,21 @@ export function selectExportRows({
     openHeatAthleteCount,
     openHeats: [...openHeats].sort((a, b) => a - b),
   };
+}
+
+/**
+ * Whether a row goes in the XML: SA Biathlon's system refuses a result with
+ * only one of the two times. The Excel file holds every row either way.
+ */
+export function hasBothTimes<Row extends ExportRow>(
+  row: Row,
+): row is Row & XmlRow {
+  return row.swimTime !== null && row.runTime !== null;
+}
+
+/** The export rows that go in the XML, in the order given. */
+export function selectXmlRows(rows: ExportRow[]): XmlRow[] {
+  return rows.filter(hasBothTimes);
 }
 
 /**
