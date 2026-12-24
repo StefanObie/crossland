@@ -360,6 +360,8 @@ create policy "Members can read their associations' memberships"
 -- An Organization never loses its last Admin: the database refuses to
 -- demote or remove the only one, however the change is made. A Member
 -- going because the Organization itself is being deleted is not a loss.
+-- It can't see a change that isn't committed yet, so whatever demotes or
+-- removes a Member has to lock the Organization first, as set_member_admin does.
 create function private.keep_last_admin()
 returns trigger
 language plpgsql
