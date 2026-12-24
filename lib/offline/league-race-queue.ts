@@ -127,7 +127,7 @@ let syncing = false;
  * everything else is upserted on (league_id, run_heat) so a retry after a
  * dropped connection can't create a duplicate. Safe to call
  * repeatedly/concurrently — re-entrant calls are no-ops while a sync is
- * already in flight (§6.6).
+ * already in flight.
  */
 export async function syncPendingLeagueRaces(): Promise<void> {
   if (syncing) return;

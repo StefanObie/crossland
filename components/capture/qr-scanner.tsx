@@ -5,7 +5,7 @@ import { ScanLineIcon } from "lucide-react";
 
 import { startBarcodeScan, type ScannerControls } from "@/lib/scan/decoder";
 
-/** Short beep via WebAudio — decode confirmation (§4.3 req 2) without
+/** Short beep via WebAudio — decode confirmation without
  * shipping an audio asset. */
 function playBeep() {
   try {
@@ -27,7 +27,7 @@ function playBeep() {
 }
 
 /**
- * Continuous camera QR scanner (§4.3). Keeps decoding once the camera
+ * Continuous camera QR scanner. Keeps decoding once the camera
  * starts; each accepted decode triggers a sound + vibration and calls
  * `onDetect`, with no tap-to-confirm step. `paused` stops dispatching new
  * detections (e.g. while a confirmation dialog is open) without tearing

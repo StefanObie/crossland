@@ -41,7 +41,7 @@ export interface SaveSwimResultsState {
 const VALID_STATUS = new Set(["ok", "dns", "dnf", "dq"]);
 
 /**
- * Writes a confirmed swim import (§4.6).
+ * Writes a confirmed swim import.
  *
  * Validated server-side rather than trusted from the client: unlike the
  * start list, these rows have been hand-edited in the browser, so a bad

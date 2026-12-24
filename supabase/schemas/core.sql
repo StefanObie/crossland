@@ -1,4 +1,4 @@
--- Core tables. See biathlon-technical-spec.md §6.1-6.2.
+-- The whole database schema. GLOSSARY.md defines its terms.
 
 -- Holds security definer helpers and trigger functions. Not in the API's
 -- exposed schemas, so nothing here is callable as an RPC.
@@ -528,7 +528,7 @@ grant execute on function public.create_association(text) to authenticated;
 
 -- age_category_code is intentionally not an FK to points_table: that table's key
 -- includes effective_from/gender, which entry doesn't carry. Validated at
--- import time instead (see spec §6.1's trade-off note).
+-- import time instead.
 create table entry (
   league_id integer not null references league (id),
   association_id integer not null default 0,
@@ -567,7 +567,7 @@ create table points_table (
   swim_distance_m integer not null,
   swim_base_time text not null,
   swim_points_per_second numeric not null,
-  -- See private.age_bonus_points and spec §6.3.
+  -- See private.age_bonus_points.
   bonus_points_per_year numeric not null,
   -- The Short course adjustment (#70): seconds added to a swim in a 25 m pool
   -- for each turn beyond the ones it makes in a 50 m pool.
@@ -581,8 +581,8 @@ create table points_table (
 alter table points_table enable row level security;
 grant select on points_table to authenticated;
 
--- No public-facing reads yet (that's Phase 4, §3/§6.1): anon stays
--- default-deny via RLS-enabled-with-no-anon-policy. League-scoped tables
+-- anon stays default-deny, with RLS on and no policy: the public results are
+-- read through functions such as league_results. League-scoped tables
 -- are readable by anyone holding a Role on the League, and writable by the
 -- Roles that use them (private.has_league_role): Timekeepers the Timer
 -- screen's tables, Placers the Position screen's, and Officials the rest.
@@ -775,14 +775,14 @@ create policy "Authenticated users can read points table"
   to authenticated
   using (true);
 
--- Phase 1 capture and result tables. See spec §6.5-6.6.
+-- Capture and result tables.
 --
--- A heat's identity is still the pair (league_id, run_heat), same as entry
--- (§6.2) — league_race (below) holds a heat's timer state, not a surrogate
+-- A heat's identity is still the pair (league_id, run_heat), same as entry.
+-- league_race (below) holds a heat's timer state, not a surrogate
 -- id; position_capture/time_capture/run_result key on the pair directly
 -- rather than a league_race FK.
 --
--- position_capture/time_capture are immutable raw captures (§1): rows are
+-- position_capture/time_capture are immutable raw captures: rows are
 -- never UPDATE'd or DELETE'd after insert. Corrections are soft-voids
 -- (voided/void_reason) or overlay rows in run_result, never edits to the
 -- capture tables themselves.
@@ -810,7 +810,7 @@ end;
 $$;
 
 create table position_capture (
-  id text primary key,              -- ULID, client-generated (§5.8)
+  id text primary key,              -- ULID, client-generated (ADR 0011)
   league_id integer not null references league (id),
   run_heat integer not null,
   position integer not null,
@@ -839,7 +839,7 @@ create index position_capture_run_heat_idx
   on position_capture (league_id, run_heat);
 
 create table time_capture (
-  id text primary key,              -- ULID, client-generated (§5.8)
+  id text primary key,              -- ULID, client-generated (ADR 0011)
   league_id integer not null references league (id),
   run_heat integer not null,
   seq integer not null,
@@ -866,7 +866,7 @@ create index time_capture_run_heat_idx
 -- finisher row, it's the clock anchor every elapsed_time in the heat is
 -- measured against. One row per heat — upserted, not appended, so a second
 -- operator (or the same operator after a refresh/dropped phone) reads the
--- same start instead of racing to create their own (§4.4 hand-off case).
+-- same start instead of racing to create their own.
 --
 -- It also holds whether the heat is closed (ADR 0001): saving a heat's
 -- reconciliation sets closed_at/closed_by, and there is no separate publish
@@ -887,7 +887,7 @@ create table league_race (
 alter table league_race enable row level security;
 grant select, insert, update, delete on league_race to authenticated;
 
--- Derived, overridable result (§6.5). Every mutation here is either
+-- Derived, overridable result. Every mutation here is either
 -- 'auto' (from reconciling captures) or 'manual' (an operator override),
 -- and never touches position_capture/time_capture.
 create table run_result (
@@ -1183,15 +1183,15 @@ create policy "Officials can write their leagues' audit log"
   to authenticated
   with check (private.has_league_role(league_id, 'official'));
 
--- Phase 2 swim results (§4.6/§6.5). Unlike run_result, there is no capture
+-- Swim results. Unlike run_result, there is no capture
 -- stream to reconcile: the Time Drops export arrives complete, is parsed
 -- and reviewed client-side, and lands here in one confirmed write.
 --
 -- Key is (league_id, athlete_no) — biathlon is one run and one swim, so a
 -- second event for the same athlete is a conflict an operator resolves at
 -- import time, never a silent second row. event_no/heat/lane are retained
--- as source metadata (and for the (swim_heat, swim_lane) resolution key,
--- §2 Finding 3), not as identity.
+-- as source metadata (and for the (swim_heat, swim_lane) resolution key),
+-- not as identity.
 create table swim_result (
   league_id integer not null references league (id),
   association_id integer not null default 0,
@@ -1212,17 +1212,17 @@ create table swim_result (
   ) stored,
   -- Heat placing from the source file, null when the file recorded 0.
   -- Source metadata only: heats are not seeded by ability, so this is
-  -- lane order within one heat and never a standing (§4.6).
+  -- lane order within one heat and never a standing.
   place integer,
   status text not null default 'ok', -- ok | dns | dnf | dq
   source text not null,              -- import | manual
   overridden_by text,
   override_reason text,
   -- Verbatim source line, kept so an operator reviewing a flagged row can
-  -- see exactly what the file said (§4.6's "source line shown verbatim").
+  -- see exactly what the file said.
   source_line text,
   -- Set for rows the parser could not fully trust: a revised block, or
-  -- backup columns disagreeing with the official TIME column (§4.6).
+  -- backup columns disagreeing with the official TIME column.
   needs_review boolean not null default false,
   primary key (league_id, athlete_no),
   foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
@@ -1309,11 +1309,11 @@ create policy "Officials can manage their leagues' league folder"
 -- written: time_capture.seq for the Timer screen, position_capture.position
 -- for the Position screen, and 0 before the first finisher. Anchoring on a
 -- capture rather than a row number keeps the note with that capture while
--- the official inserts gaps or removes rows on reconciliation (§4.5).
+-- the official inserts gaps or removes rows on reconciliation.
 -- One column serves both screens; `screen` says which counter it is.
 
 create table operator_note (
-  id text primary key,              -- ULID, client-generated (§5.8)
+  id text primary key,              -- ULID, client-generated (ADR 0011)
   league_id integer not null references league (id),
   run_heat integer not null,
   anchor integer not null check (anchor >= 0),
@@ -1567,7 +1567,7 @@ create policy "Callers can undo swim check-ins"
   to authenticated
   using (private.has_league_role(league_id, 'caller'));
 
--- Reconciliation (§4.5/§5.3) subscribes to these tables so the screen
+-- Reconciliation subscribes to these tables so the screen
 -- updates live as captures and notes sync in from field phones.
 alter publication supabase_realtime add table position_capture;
 alter publication supabase_realtime add table time_capture;

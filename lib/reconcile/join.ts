@@ -3,7 +3,7 @@ import type { AssociationAthlete } from "@/lib/leagues/late-entry";
 
 /**
  * A working reconciliation row: the position_capture and time_capture at
- * the same ordinal in their (independently captured, §4.5) streams, plus
+ * the same ordinal in their (independently captured) streams, plus
  * whatever the operator has edited in this session. `localId` is a stable
  * React key across inserts/removals — never a server id (a gap row has no
  * capture behind it at all).
@@ -47,7 +47,7 @@ export type Mismatch =
 
 /**
  * Builds the initial working table by zipping the two capture streams by
- * ordinal (position N against the Nth time), per §4.5's worked example.
+ * ordinal (position N against the Nth time).
  * `athleteNo`/`athleteName` come from the position capture (the table scan
  * is what identifies the athlete); `runTime` from the time capture. Neither
  * stream is reordered — callers pass already-active (non-voided) rows,
@@ -119,7 +119,7 @@ export interface OtherHeatResult {
 }
 
 /**
- * §4.5's automatic checks: captured count vs roster count, an athlete
+ * Automatic checks: captured count vs roster count, an athlete
  * captured here who isn't on the League's Start list (a Late entry to
  * confirm on save) or isn't on this heat's roster, and an athlete on the
  * roster or in the table who already has a Run result in a different heat.

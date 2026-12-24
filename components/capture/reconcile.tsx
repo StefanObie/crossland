@@ -365,7 +365,7 @@ export function Reconcile({
     [remoteNotes, rows],
   );
 
-  // Live updates as captures sync in from the field phones (§5.3). Any
+  // Live updates as captures sync in from the field phones. Any
   // insert/update on either capture table for this heat re-fetches the
   // page's server data on next navigation; here we just nudge the operator
   // that new captures have arrived rather than silently rewriting their
@@ -378,7 +378,7 @@ export function Reconcile({
     async function subscribe() {
       // postgres_changes authorizes against RLS using the realtime socket's
       // own auth, which defaults to the anon key — without this,
-      // position_capture/time_capture's authenticated-only policies (§6.5)
+      // position_capture/time_capture's authenticated-only policies
       // make every change invisible to the subscription (silently, no
       // error: the row insert succeeds, the broadcast is just dropped).
       const {

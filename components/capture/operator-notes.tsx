@@ -70,7 +70,7 @@ export function OperatorNotes({
         synced: false,
       };
       // Dexie first, then the network — a note written with no signal is
-      // already safe by the time the dialog closes (§6.6).
+      // already safe by the time the dialog closes (ADR 0011).
       await putNote(row);
       void syncPendingNotes();
       setBody("");

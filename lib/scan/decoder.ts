@@ -6,7 +6,7 @@ export interface ScannerControls {
 
 export interface DecoderOptions {
   onDetect: (text: string) => void;
-  /** Ignore repeat reads of the same code within this window (§4.3 req 3) —
+  /** Ignore repeat reads of the same code within this window —
    * a card lingering in frame shouldn't double-register. */
   dedupeWindowMs?: number;
   /** Checked right after the camera stream is acquired — if true by then,
@@ -25,8 +25,8 @@ export function isBarcodeDetectorSupported(): boolean {
  * where available (Chrome/Android — fast, low-power), `@zxing/browser`
  * fallback elsewhere (iOS Safari has no BarcodeDetector). Both paths keep
  * the camera stream alive between reads rather than reinitialising per
- * scan — that reinit is the dominant cost (1–2s) in naive implementations
- * (§4.3 req 1). Call `stop()` to release the camera.
+ * scan — that reinit is the dominant cost (1–2s) in naive implementations.
+ * Call `stop()` to release the camera.
  */
 export async function startBarcodeScan(
   videoElement: HTMLVideoElement,

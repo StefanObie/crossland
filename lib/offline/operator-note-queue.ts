@@ -61,7 +61,7 @@ let syncing = false;
 /**
  * Pushes unsynced notes to Supabase, upserting on `id` (the client-generated
  * ULID) so a retry after a dropped connection can't create a duplicate
- * (§5.8/§6.6). Safe to call repeatedly/concurrently — re-entrant calls are
+ * (ADR 0011). Safe to call repeatedly/concurrently — re-entrant calls are
  * no-ops while a sync is already in flight.
  */
 export async function syncPendingNotes(): Promise<void> {
@@ -102,7 +102,7 @@ let sweepStarted = false;
 /**
  * Starts the background sync sweep: on an interval, and on reconnect/tab
  * foreground, so multiple pending rows batch naturally instead of firing a
- * network call per write (§6.6). Idempotent — safe to call on every mount.
+ * network call per write. Idempotent — safe to call on every mount.
  */
 export function startNoteSyncSweep(): () => void {
   void syncPendingNotes();

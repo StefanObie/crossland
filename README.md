@@ -1,12 +1,14 @@
-# Biathlon race-day results system
+# Crossland: race-day results
 
-A phone-based results system for SA Biathlon league days. Today, finishing position is written down by hand at the finish line and run times come from a timing-system CSV; someone then combines the two on a PC afterward, which is slow for a large field. This project captures position and time live as athletes finish, matches the two streams automatically, and only needs an official when something doesn't line up. Swim-time matching and the final results export are also part of the system, built on top of the existing swim timing file.
+A phone-based results system for biathlon league days, with cross-country to follow. One phone at the finish line records times, and another at the results table scans each athlete in finishing order. The app matches the two, and an Official corrects what doesn't line up and saves the result. For biathlon it also reads the swim timing file and exports the results for SA Biathlon.
 
-See [biathlon-technical-spec.md](./biathlon-technical-spec.md) for the full design and [biathlon-client-overview.md](./biathlon-client-overview.md) for the plain-language project summary.
+- [GLOSSARY.md](./GLOSSARY.md) defines the terms.
+- [docs/adr/](./docs/adr) holds the decisions and their reasons.
+- [Spec: cross-country and biathlon in one app](https://github.com/StefanObie/crossland/issues/51) is the plan.
 
 ## Status
 
-Phase 0 (see the technical spec's phasing table): entry import, roster, bib generation, and operator login are built. The finish-line timer, results-table scanner, and reconciliation screen (Phase 1) are next.
+A biathlon League works from start to finish: start list and bibs, call room, timer, position scanning, reconciliation, swim import, export, medals and public results. Cross-country isn't built yet.
 
 ## Stack
 

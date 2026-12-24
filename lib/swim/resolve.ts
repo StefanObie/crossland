@@ -1,5 +1,8 @@
 /**
- * Resolves parsed swim rows against a league's entry roster (§4.6).
+ * Resolves parsed swim rows against a league's entry roster.
+ *
+ * The entry export and the Time Drops file number swim heats the same way:
+ * in sequence across events, with no restart for each event.
  *
  * The resolution ladder is strict and never skipped ahead:
  *
@@ -9,12 +12,12 @@
  *   4. Human exception queue — unresolved, operator picks
  *
  * Step 3 never auto-accepts on its own: names are not unique in the real
- * data ("Athlete Q" is both 90103 and 90109, §2 Finding 2), so a name-only
+ * data ("Athlete Q" is both 90103 and 90109), so a name-only
  * hit is surfaced as a suggestion for an operator to confirm, not applied.
  *
  * A truncated athlete number is never treated as step 1: "... (90" may be
- * athlete 90, 901 or 90108 (§2 Finding 1). Those rows fall to step 2, which
- * resolves all twelve of the fixture's problem rows (§2 Finding 5).
+ * athlete 90, 901 or 90108. Those rows fall to step 2, which
+ * resolves all twelve of the fixture's problem rows.
  *
  * Step 2 also requires the file's name to agree with the lane's owner: an
  * athlete can swim in a non-starter's lane, and the lane alone would credit
@@ -27,7 +30,7 @@ export type SwimRowState =
   | "matched"
   /** Resolved on (swim_heat, swim_lane) — number truncated, missing or absent. */
   | "matched-by-lane"
-  /** Resolved, but something about the row needs a human look (§4.6). */
+  /** Resolved, but something about the row needs a human look. */
   | "needs-review"
   /** Ladder exhausted — operator must assign an athlete before saving. */
   | "unresolved"
@@ -160,7 +163,7 @@ export function resolveSwimRows(
       }
     } else if (laneMatch && namesAgree(raw, laneMatch)) {
       // Step 2 — (swim_heat, swim_lane). Resolves truncated and missing
-      // numbers alike (§2 Finding 5).
+      // numbers alike.
       athlete = laneMatch;
       state = "matched-by-lane";
       if (raw.athleteNo !== null && !raw.truncated) {
@@ -183,7 +186,7 @@ export function resolveSwimRows(
           `Lane ${raw.heat}/${raw.lane} is #${laneMatch.athleteNo} ${laneMatch.fullName} on the entry list, but the file says ${raw.name}`,
         );
       }
-      // Step 3 — name, suggestion only, never auto-accepted (§2 Finding 2).
+      // Step 3 — name, suggestion only, never auto-accepted.
       const candidates = byName.get(normaliseName(raw.name)) ?? [];
       if (candidates.length === 1) {
         suggestion = {
@@ -216,8 +219,8 @@ export function resolveSwimRows(
       reasons,
       suggestion,
       time: raw.time,
-      // A named athlete with 0.00 is an entered swimmer who did not start
-      // (§4.6); an empty lane was handled as no-result above.
+      // A named athlete with 0.00 is an entered swimmer who did not start;
+      // an empty lane was handled as no-result above.
       status: raw.time === null ? "dns" : "ok",
       edited: false,
     };
@@ -229,7 +232,7 @@ export function resolveSwimRows(
  *
  * Reported as a count only — never written as DNS rows. Absence from a file
  * is not evidence of a DNS, and inventing rows for a mistakenly-uploaded
- * wrong-session file is exactly the silent-wrongness failure (§300).
+ * wrong-session file would give a believable wrong result.
  */
 export function missingFromFile(
   rows: ResolvedSwimRow[],

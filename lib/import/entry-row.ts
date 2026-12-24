@@ -51,7 +51,7 @@ function findColumn(headers: string[], aliases: string[]): string | null {
 
 /**
  * Maps arbitrary column order/casing (the source file's columns are not in
- * a fixed order, per biathlon-technical-spec.md §6.1) to the fields the
+ * a fixed order) to the fields the
  * importer needs. Returns null for any field whose column can't be found —
  * caller treats that as a fatal format error, not a per-row issue.
  */
@@ -75,8 +75,7 @@ function parseIntStrict(value: string): number | null {
 /**
  * Parses one already-column-mapped row. Never throws — bad rows are
  * reported via ParseEntriesResult.errors so one malformed row doesn't
- * abort the whole import (§4.6's exception-queue pattern, applied here to
- * entry import per §6.1's "validated at import time" trade-off).
+ * abort the whole import.
  */
 export function parseEntryRows(
   rows: Record<string, string>[],
