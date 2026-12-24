@@ -31,7 +31,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/client";
-import { reopenHeat } from "@/lib/reconcile/heat-closure";
 import { publishLeagueResults } from "@/lib/results/actions";
 import {
   addReconcileLateEntries,
@@ -702,20 +701,23 @@ export function Reconcile({
     toast.success("Reconciliation saved. Heat closed.");
   }
 
+  /**
+   * Reopens the heat, so its capture screens take captures again. The
+   * database clears the close and audits the reason together, or neither
+   * (ADR 0001). When it fails, the dialog stays open with the reason in it.
+   */
   async function handleReopen() {
     const reason = reopenReason.trim();
     if (!reason) return;
     setReopenBusy(true);
     try {
-      const { error } = await reopenHeat({
-        leagueId,
-        runHeat,
-        actor: await currentActor(),
+      const { error } = await createClient().rpc("reopen_heat", {
+        target_league_id: leagueId,
+        target_run_heat: runHeat,
         reason,
-        before: closed,
       });
       if (error) {
-        toast.error(error);
+        toast.error(error.message);
         return;
       }
       setClosed(OPEN_HEAT);
