@@ -1,8 +1,8 @@
 /**
  * Formats milliseconds elapsed since heat start into the `mm:SS.ss` text
- * format used for `time_capture.elapsed_time` (§6.4). Centisecond precision
- * matches storage even though hand-timing accuracy is closer to ~200ms
- * (§6.4 precision note).
+ * format used for `time_capture.elapsed_time`. Centisecond precision
+ * matches storage even though hand-timing accuracy is closer to ~200ms:
+ * results use the recorded hundredths (see Points in GLOSSARY.md).
  */
 export function formatElapsed(elapsedMs: number): string {
   const totalCs = Math.round(elapsedMs / 10);

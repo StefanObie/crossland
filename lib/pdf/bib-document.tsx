@@ -19,6 +19,8 @@ export interface BibData {
   swimLane: number | null;
 }
 
+// A PDF and not a printed web page: a browser's "shrink to fit" can rescale the
+// QR code without anyone noticing, and then it scans badly.
 const QR_MM = 25;
 const PAGE_MARGIN_MM = 10;
 const TAG_PADDING_MM = 2; // cutting-tolerance margin inside the tag border

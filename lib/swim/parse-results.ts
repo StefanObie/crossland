@@ -1,5 +1,5 @@
 /**
- * Time Drops console export parser (§4.6).
+ * Time Drops console export parser.
  *
  * The file interleaves two things: console noise (false starts, heat
  * navigation, program updates) and fixed-width result blocks. Only the
@@ -7,7 +7,7 @@
  * the console writes whatever the operator did on the night.
  *
  * Fixed-width geometry, verified against a real session file across all
- * 102 result rows (§2 Finding 1):
+ * 102 result rows:
  *
  *   cols 0-4   LANE
  *   cols 6-11  PLACE
@@ -32,7 +32,7 @@ const DISTANCE = /(\d+)\s*SC\s*Meter/i;
 const TIME_TOKEN = /\d+:\d{2}\.\d{2}|\d+\.\d{2}/g;
 /** Trailing "(1234)" — may be truncated, so digits are not anchored to ")". */
 const TRAILING_NUMBER = /\((\d+)\)?\s*$/;
-/** Affiliation marker, stripped before any name comparison (§4.6). */
+/** Affiliation marker, stripped before any name comparison. */
 const AFL_MARKER = /\s*\(AFL\)\s*/g;
 
 export interface RawSwimRow {
@@ -50,32 +50,32 @@ export interface RawSwimRow {
   /**
    * True when the name column filled all 30 chars, so the trailing number
    * may have been cut off. A parsed athleteNo from such a row is not
-   * trustworthy on its own (§2 Finding 1).
+   * trustworthy on its own.
    */
   truncated: boolean;
   /** Official TIME column, normalised to mm:SS.ss. Null for 0.00 / NS. */
   time: string | null;
   /** Backup columns A/B/C, normalised. Empty when the row had only a time. */
   backupTimes: string[];
-  /** Backups present and disagreeing with the official time (§4.6). */
+  /** Backups present and disagreeing with the official time. */
   backupsDisagree: boolean;
   /** Row sat under a (REVISED FROM EARLIER) marker. */
   revised: boolean;
   /** Empty lane — "NS" with no name. Not a person, never saved. */
   noShow: boolean;
-  /** Verbatim source line, kept for the review table (§4.6). */
+  /** Verbatim source line, kept for the review table. */
   sourceLine: string;
   /** 1-based line number in the source file. */
   lineNo: number;
 }
 
 /**
- * Normalises any Time Drops time to mm:SS.ss (§2 Finding 4).
+ * Normalises any Time Drops time to mm:SS.ss.
  * "54.19" -> "00:54.19", "1:23.58" -> "01:23.58". Zero-padded minutes mean
  * lexicographic sort equals chronological sort.
  *
  * Returns null for 0.00, which the file uses for "no result" and which must
- * never be imported as a time (§4.6).
+ * never be imported as a time.
  */
 export function normaliseTime(raw: string): string | null {
   const trimmed = raw.trim();
@@ -97,7 +97,7 @@ export function normaliseTime(raw: string): string | null {
 /**
  * Splits the parenthesised athlete number off a name column.
  *
- * The number is confirmation only, never the lookup key (§4.6) — which is
+ * The number is confirmation only, never the lookup key — which is
  * why a truncated one is reported alongside `truncated` rather than being
  * silently trusted or silently dropped.
  */
@@ -117,7 +117,7 @@ function splitName(nameField: string): {
 /**
  * Parses a Time Drops export into raw rows, in file order.
  *
- * Later blocks for a heat supersede earlier ones (§4.6). Because a revised
+ * Later blocks for a heat supersede earlier ones. Because a revised
  * block can appear with no earlier copy to supersede — as it does in the
  * session fixture, where the (REVISED) marker sits above the only copy of
  * Heat 17 — every row of a marked block carries `revised` either way.
@@ -196,7 +196,7 @@ export function parseSwimResults(text: string): RawSwimRow[] {
 
     const time = normalised.length > 0 ? normalised[0] : null;
     const backupTimes = normalised.slice(1);
-    // The official TIME column wins; backups only ever flag the row (§4.6).
+    // The official TIME column wins; backups only ever flag the row.
     const backupsDisagree =
       backupTimes.length > 0 && backupTimes.some((t) => t !== time);
 

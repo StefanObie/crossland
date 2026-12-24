@@ -4,7 +4,7 @@ import { z } from "zod";
 /**
  * Validated at import time (first hit during build/boot) so a misconfigured
  * Supabase key fails loudly instead of surfacing as a runtime 401 on race
- * day (spec §5.16).
+ * day.
  */
 export const env = createEnv({
   // Server-only, and optional so the app still boots without them: only

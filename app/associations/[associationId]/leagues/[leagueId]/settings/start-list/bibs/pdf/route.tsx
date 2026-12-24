@@ -8,7 +8,7 @@ import { BibsDocument } from "@/lib/pdf/bib-document";
 
 // Node.js is the only runtime under Cache Components (Edge is deprecated
 // as of Next.js 16.3, see https://nextjs.org/docs/messages/edge-runtime-deprecated)
-// and is also the only one @react-pdf/renderer can run on (spec §5.2) — no
+// and is also the only one @react-pdf/renderer can run on — no
 // `runtime` export needed, and one is now a build error alongside
 // cacheComponents.
 

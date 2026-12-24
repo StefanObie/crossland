@@ -238,7 +238,7 @@ export function TimeCapture({
   async function handleResetStart() {
     // Belt-and-braces alongside the disabled Reset button: never clear a
     // clock that recorded finishes are still measured against — bad data
-    // otherwise (§ operator must undo captures first, this isn't a
+    // otherwise (the operator must undo captures first, this isn't a
     // reachable UI path but the invariant should hold regardless).
     if (allCaptures.length > 0 || locked) return;
     startedAtMsRef.current = null;

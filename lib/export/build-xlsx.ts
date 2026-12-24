@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 
-import type { ExportRow } from "@/lib/export/build-xml";
+import { exportNames, type ExportRow } from "@/lib/export/build-xml";
 
 const HEADERS = [
   "athleteNo",
@@ -24,10 +24,11 @@ export async function buildResultsXlsx(rows: ExportRow[]): Promise<Buffer> {
   header.font = { bold: true };
 
   for (const row of rows) {
+    const { athleteName, athleteSurname } = exportNames(row);
     const added = sheet.addRow([
       String(row.athleteNo),
-      row.fullName,
-      row.fullName,
+      athleteName,
+      athleteSurname,
       row.runTime ?? "",
       row.swimTime ?? "",
     ]);

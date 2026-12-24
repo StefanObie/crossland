@@ -50,7 +50,7 @@ async function SwimImportSection({
     { data: league, error: leagueError },
   ] = await Promise.all([
     // The whole league roster: resolution keys off (swim_heat, swim_lane)
-    // across every heat in the file, not one heat at a time (§4.6).
+    // across every heat in the file, not one heat at a time.
     supabase
       .from("entry")
       .select("athlete_no, swim_heat, swim_lane, athlete(full_name)")

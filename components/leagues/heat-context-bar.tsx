@@ -34,9 +34,8 @@ const MODE_LABEL: Record<HeatMode, string> = {
 /**
  * Thumb-zone bar for the heat-scoped capture screens (timer, position,
  * reconcile). Center pill opens a bottom sheet to switch heat or
- * mode — operators normally stay in one mode all day (§ single-task
- * enforcement), so mode-switching lives inside the sheet rather than as its
- * own persistent control. Corner arrows jump directly to the adjacent heat.
+ * mode — operators normally stay in one mode all day, so mode-switching
+ * lives inside the sheet rather than as its own persistent control. Corner arrows jump directly to the adjacent heat.
  */
 export function HeatContextBar({
   associationId,

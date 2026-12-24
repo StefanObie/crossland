@@ -14,7 +14,7 @@ type PositionCaptureRow = Omit<
 
 /** Local mirror of position_capture, plus a sync flag. Never mutate rows
  * other than to flip `synced` or set voided/void_reason — the same
- * never-edit-a-capture invariant that applies server-side (§1) applies here
+ * never-edit-a-capture invariant that applies server-side applies here
  * too, since these rows are pushed verbatim. */
 export interface LocalPositionCapture extends PositionCaptureRow {
   synced: boolean;
@@ -85,7 +85,7 @@ let syncing = false;
 /**
  * Pushes unsynced rows to Supabase, upserting on `id` (the client-generated
  * ULID) so a retry after a dropped connection can't create a duplicate
- * (§5.8/§6.6). Safe to call repeatedly/concurrently — re-entrant calls are
+ * (ADR 0011). Safe to call repeatedly/concurrently — re-entrant calls are
  * no-ops while a sync is already in flight.
  */
 export async function syncPendingCaptures(): Promise<void> {
@@ -131,7 +131,7 @@ let sweepStarted = false;
 /**
  * Starts the background sync sweep: on an interval, and on reconnect/tab
  * foreground, so multiple pending rows batch naturally instead of firing a
- * network call per write (§6.6). Idempotent — safe to call on every mount.
+ * network call per write. Idempotent — safe to call on every mount.
  */
 export function startSyncSweep(): () => void {
   void syncPendingCaptures();

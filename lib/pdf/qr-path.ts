@@ -8,9 +8,8 @@ export interface QrPath {
 /**
  * Builds a single combined SVG path for a QR code's dark modules, so it can
  * render as one vector <Path fill="black"> instead of a raster image —
- * crisp module edges at any print size (spec §5.6). ECC level Q per the
- * bib spec (§4.1): enough error correction to survive a scratched/creased
- * bib without ballooning module count.
+ * crisp module edges at any print size. ECC level Q: enough error correction
+ * to survive a scratched/creased bib without ballooning module count.
  */
 export function buildQrPath(data: string): QrPath {
   const qr = QRCode.create(data, { errorCorrectionLevel: "Q" });

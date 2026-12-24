@@ -23,11 +23,11 @@ describe("normaliseTime", () => {
     ["45.60", "00:45.60"],
     ["1:06.00", "01:06.00"],
     ["54.09", "00:54.09"],
-  ])("normalises %s to %s (§2 Finding 4)", (raw, expected) => {
+  ])("normalises %s to %s", (raw, expected) => {
     expect(normaliseTime(raw)).toBe(expected);
   });
 
-  it("treats 0.00 as no result, never as a time (§4.6)", () => {
+  it("treats 0.00 as no result, never as a time", () => {
     expect(normaliseTime("0.00")).toBeNull();
     expect(normaliseTime("0:00.00")).toBeNull();
   });
@@ -83,11 +83,11 @@ describe("parseSwimResults", () => {
     expect(rows.find((r) => r.heat === 13)?.distanceM).toBe(100);
   });
 
-  it("flags names that filled the 30-char column (§2 Finding 1)", () => {
+  it("flags names that filled the 30-char column", () => {
     const truncated = rows.filter((r) => r.truncated);
     expect(truncated).toHaveLength(5);
     // The parsed number is a fragment, not the athlete number — "(90" here
-    // is really athlete 90108 (§2 Finding 5). It must never be trusted.
+    // is really athlete 90108. It must never be trusted.
     expect(truncated.map((r) => r.athleteNo)).toEqual([
       90, 9013, 9014, 9, 90175,
     ]);
@@ -99,7 +99,7 @@ describe("parseSwimResults", () => {
     expect(noNumber.every((r) => r.name.length > 0)).toBe(true);
   });
 
-  it("strips the (AFL) marker from names (§4.6)", () => {
+  it("strips the (AFL) marker from names", () => {
     expect(rows.some((r) => r.name.includes("AFL"))).toBe(false);
   });
 
@@ -122,7 +122,7 @@ describe("parseSwimResults", () => {
     );
   });
 
-  it("uses the official TIME column and flags disagreeing backups (§4.6)", () => {
+  it("uses the official TIME column and flags disagreeing backups", () => {
     const flagged = rows.filter((r) => r.backupsDisagree);
     expect(flagged).toHaveLength(1);
     // Source row reads 2:31.40 / 1:42.15 / 3:20.15 — TIME wins, row flagged.
@@ -138,7 +138,7 @@ describe("parseSwimResults", () => {
     expect(agreeing?.backupsDisagree).toBe(false);
   });
 
-  it("marks every row under a (REVISED FROM EARLIER) marker (§4.6)", () => {
+  it("marks every row under a (REVISED FROM EARLIER) marker", () => {
     const revised = rows.filter((r) => r.revised);
     // Heat 17 in the fixture carries the marker with no earlier copy
     // to supersede — the rows are still flagged rather than trusted.

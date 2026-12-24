@@ -68,7 +68,7 @@ async function ReconcileHeatSection({
     { data: savedReconciliation, error: reconciliationError },
   ] = await Promise.all([
     // Whole league, not just this heat: reassigning an athlete or logging
-    // one who ran outside their assigned heat (§4.5) needs to search past
+    // one who ran outside their assigned heat needs to search past
     // this heat's own roster.
     supabase
       .from("entry")
@@ -98,7 +98,7 @@ async function ReconcileHeatSection({
       .eq("league_id", leagueIdNum)
       .eq("run_heat", runHeatNum),
     // The League's Run results in every other heat: the athletes on the Heat
-    // roster and in the table are checked against them (§4.5), and the table
+    // roster and in the table are checked against them, and the table
     // changes as the Official edits it.
     supabase
       .from("run_result")

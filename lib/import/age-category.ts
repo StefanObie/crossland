@@ -11,7 +11,7 @@ export interface ParsedAgeCategory {
 }
 
 /**
- * The finite set of age-category labels the club's import files use (§6.1) —
+ * The finite set of age-category labels the club's import files use —
  * every one of these must parse via parseAgeCategory below (enforced in
  * age-category.test.ts). Exported so UI that needs a closed list to pick from
  * (rather than free-text entry, e.g. the Late entry form) can reuse the
@@ -53,8 +53,7 @@ export const AGE_CATEGORY_LABELS = [
 /**
  * Normalizes an SA Biathlon age-category label into a stable code + gender.
  *
- * Confirmed label shapes (full set as supplied by the club, see
- * biathlon-technical-spec.md §6.1):
+ * Confirmed label shapes (full set as supplied by the club):
  *   "U/09 GIRLS"        -> { code: "U09", gender: "F" }
  *   "U/19 BOYS"         -> { code: "U19", gender: "M" }
  *   "MASTERS 60+ WOMEN" -> { code: "M60", gender: "F" }
@@ -68,8 +67,8 @@ export const AGE_CATEGORY_LABELS = [
  *   "SPECIAL NEEDS MALE"   -> { code: "SN", gender: "M" }
  *
  * Returns null for anything that doesn't match a known shape — callers
- * must route unrecognised labels to the import exception queue (§6.1's
- * "validated at import time" trade-off) rather than guessing.
+ * must route unrecognised labels to the import exception queue
+ * rather than guessing.
  */
 export function parseAgeCategory(label: string): ParsedAgeCategory | null {
   const normalized = label.trim().toUpperCase();

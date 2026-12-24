@@ -11,6 +11,8 @@ import {
 const entry = (athleteNo: number, runHeat: number): ExportEntry => ({
   athleteNo,
   runHeat,
+  firstName: "Athlete",
+  lastName: String(athleteNo),
   fullName: `Athlete ${athleteNo}`,
 });
 
@@ -39,6 +41,8 @@ describe("selectExportRows", () => {
     expect(result.rows.map((row) => row.athleteNo)).toEqual([1, 2]);
     expect(result.rows[0]).toMatchObject({
       athleteNo: 1,
+      firstName: "Athlete",
+      lastName: "1",
       fullName: "Athlete 1",
       swimTime: "01:01.50",
       runTime: "02:11.20",

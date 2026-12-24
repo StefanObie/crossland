@@ -1,6 +1,7 @@
 import type { ExportRow, XmlRow } from "@/lib/export/build-xml";
 
 export interface ExportPreviewRow extends ExportRow {
+  fullName: string;
   runHeat: number;
   swimStatus: string | null;
   runStatus: string | null;
@@ -13,6 +14,8 @@ export interface ExportPreviewRow extends ExportRow {
 export interface ExportEntry {
   athleteNo: number;
   runHeat: number;
+  firstName: string;
+  lastName: string;
   fullName: string;
 }
 
@@ -109,6 +112,8 @@ export function selectExportRows({
 
     rows.push({
       athleteNo: entry.athleteNo,
+      firstName: entry.firstName,
+      lastName: entry.lastName,
       fullName: entry.fullName,
       swimTime,
       runTime,

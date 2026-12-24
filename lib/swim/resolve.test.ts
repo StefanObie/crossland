@@ -20,8 +20,8 @@ const rawRows = parseSwimResults(FIXTURE);
 /**
  * A roster built from the fixture itself: every non-NS row becomes an entry
  * at its own (heat, lane) with a synthetic athlete number. This is the
- * "entry export agrees with the file" case — §2 Finding 5 confirms swim
- * heat numbering is shared between the two sources.
+ * "entry export agrees with the file" case: both sources
+ * number swim heats the same way.
  */
 function rosterFromFixture(): RosterEntry[] {
   return rawRows
@@ -74,10 +74,9 @@ describe("resolveSwimRows — ladder step 1: athlete number", () => {
     expect(resolved.athleteName).toBe("Test Swimmer");
   });
 
-  it("never trusts a truncated number as an exact match (§2 Finding 1)", () => {
+  it("never trusts a truncated number as an exact match", () => {
     // "(90" in the file is really athlete 90108 — matching it to athlete 90
-    // would be a believable wrong result, which is the failure mode §300
-    // cares about.
+    // would be a believable wrong result.
     const rows = resolveSwimRows(
       [
         row({
@@ -111,7 +110,7 @@ describe("resolveSwimRows — ladder step 1: athlete number", () => {
 });
 
 describe("resolveSwimRows — ladder step 2: (swim_heat, swim_lane)", () => {
-  it("resolves a row with no athlete number at all (§2 Finding 5)", () => {
+  it("resolves a row with no athlete number at all", () => {
     const rows = resolveSwimRows(
       [row({ athleteNo: null, name: "Real Name", heat: 4, lane: 2 })],
       [
@@ -280,7 +279,7 @@ describe("resolveSwimRows — step 2 only when the names agree", () => {
 });
 
 describe("resolveSwimRows — ladder step 3: name, never auto-accepted", () => {
-  it("suggests but does not apply a unique name match (§2 Finding 2)", () => {
+  it("suggests but does not apply a unique name match", () => {
     const rows = resolveSwimRows(
       [row({ athleteNo: null, name: "Unique Person", heat: 9, lane: 9 })],
       [
@@ -358,7 +357,7 @@ describe("resolveSwimRows — statuses and review flags", () => {
     expect(rows[0].athleteNo).toBeNull();
   });
 
-  it("gives a named athlete with no time status dns (§4.6)", () => {
+  it("gives a named athlete with no time status dns", () => {
     const rows = resolveSwimRows([row({ time: null })], [entry()]);
     expect(rows[0].status).toBe("dns");
     expect(rows[0].time).toBeNull();
@@ -408,7 +407,7 @@ describe("resolveSwimRows — against the session fixture", () => {
     expect(unresolved).toHaveLength(0);
   });
 
-  it("resolves all five truncated names on (heat, lane) (§2 Finding 5)", () => {
+  it("resolves all five truncated names on (heat, lane)", () => {
     const truncated = resolved.filter((r) => r.raw.truncated);
     expect(truncated).toHaveLength(5);
     expect(truncated.every((r) => r.athleteNo !== null)).toBe(true);

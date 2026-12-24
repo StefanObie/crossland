@@ -212,7 +212,7 @@ export function PositionCapture({
   }
 
   // Voids one capture and records another at the same position, as a Fill
-  // or an Undo fill does. Captures are never edited (§1).
+  // or an Undo fill does. Captures are never edited.
   async function replaceCapture(
     old: LocalPositionCapture,
     voidReason: string,

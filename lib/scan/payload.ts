@@ -1,7 +1,7 @@
 const QR_PREFIX = "BCL-";
 
 /**
- * Parses a bib QR payload (`BCL-{athleteNo}`, §4.1) into an athlete number.
+ * Parses a bib QR payload (`BCL-{athleteNo}`) into an athlete number.
  * The prefix exists precisely so the scanner can reject foreign QR codes
  * (someone's boarding pass, a poster in the venue) instead of mis-scanning
  * garbage into a capture.
