@@ -23,10 +23,14 @@ insert into association (id, name, sport) overriding system value values
 -- The Organization's name is shown, so it can't be the Association's here.
 update organization set name = 'Crossland GNB' where association_id = 951;
 
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (951, '00000000-0000-0000-0000-00000000000a', true),
   (951, '00000000-0000-0000-0000-0000000000f1', false),
-  (952, '00000000-0000-0000-0000-00000000000b', true);
+  (952, '00000000-0000-0000-0000-00000000000b', true)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 
 -- A League inserted without a slug gets the default Public one.
 insert into league (id, name, league_date, season, association_id) overriding system value values

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { getMyAssociations } from "@/lib/associations/my-associations";
 import {
   ASSOCIATION_COOKIE,
   rememberedAssociationId,
@@ -26,14 +27,7 @@ async function Landing(): Promise<null> {
   const userId = claims?.claims.sub;
   if (!userId) redirect("/auth/login");
 
-  const { data: memberships, error: membershipsError } = await supabase
-    .from("association_member")
-    .select("association(id, name)")
-    .eq("user_id", userId);
-  if (membershipsError) throw new Error(membershipsError.message);
-  const associations = (memberships ?? [])
-    .map((membership) => membership.association)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const associations = await getMyAssociations();
 
   if (associations.length === 0) {
     const { data: pending, error: pendingError } = await supabase.rpc(

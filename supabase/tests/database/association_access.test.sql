@@ -22,10 +22,14 @@ insert into association (id, name, sport) overriding system value values
   (901, 'Association A', 'biathlon'),
   (902, 'Association B', 'biathlon');
 
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (901, '00000000-0000-0000-0000-00000000000a', true),
   (901, '00000000-0000-0000-0000-0000000000aa', false),
-  (902, '00000000-0000-0000-0000-00000000000b', false);
+  (902, '00000000-0000-0000-0000-00000000000b', false)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (901, 'League A', '2026-01-01', 2026, 901),
@@ -101,7 +105,7 @@ select results_eq(
   'a Member sees only their own association'
 );
 select is_empty(
-  $$ select 1 from association_member where association_id = 901 $$,
+  $$ select 1 from organization_member m join organization o on o.id = m.organization_id where o.association_id = 901 $$,
   'a Member of B sees no memberships of A'
 );
 select results_eq(
@@ -222,7 +226,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "role": "authenticated"}';
 
 select is_empty($$ select 1 from association $$, 'no membership: no associations');
-select is_empty($$ select 1 from association_member $$, 'no membership: no memberships');
+select is_empty($$ select 1 from organization_member $$, 'no membership: no memberships');
 select is_empty($$ select 1 from league $$, 'no membership: no leagues');
 select is_empty($$ select 1 from entry $$, 'no membership: no entries');
 select is_empty($$ select 1 from league_race $$, 'no membership: no league races');
@@ -309,7 +313,7 @@ select throws_ok(
   null, null, 'an Admin can''t move a league to another association'
 );
 select results_eq(
-  $$ select count(*)::int from association_member $$,
+  $$ select count(*)::int from organization_member $$,
   $$ values (2) $$,
   'an Admin sees their own association''s memberships only'
 );

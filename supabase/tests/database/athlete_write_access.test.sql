@@ -20,11 +20,15 @@ insert into association (id, name, sport) overriding system value values
   (991, 'Athletes Association', 'biathlon'),
   (992, 'Other Association', 'biathlon');
 
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (991, '00000000-0000-0000-0000-000000099101', true),
   (991, '00000000-0000-0000-0000-000000099102', false),
   (991, '00000000-0000-0000-0000-000000099103', false),
-  (992, '00000000-0000-0000-0000-000000099104', true);
+  (992, '00000000-0000-0000-0000-000000099104', true)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (991, 'Athletes League', '2026-01-01', 2026, 991);

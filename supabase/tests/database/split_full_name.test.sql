@@ -63,9 +63,13 @@ insert into auth.users (id, email) values
 insert into association (id, name, sport) overriding system value values
   (961, 'Names Association', 'biathlon');
 
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (961, '00000000-0000-0000-0000-000000096101', true),
-  (961, '00000000-0000-0000-0000-000000096102', false);
+  (961, '00000000-0000-0000-0000-000000096102', false)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (961, 'Names League', '2026-01-01', 2026, 961);

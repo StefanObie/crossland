@@ -1,6 +1,6 @@
 import type { LeagueRole } from "@/lib/access/roles";
 
-/** One Member of an Association, as an Admin sees them on a team screen. */
+/** One Member of an Organization, as an Admin sees them on a team screen. */
 export interface TeamRow {
   userId: string;
   email: string;
@@ -15,7 +15,7 @@ export interface TeamChangeResult {
 }
 
 /**
- * Every Member of the Association, in the order given, with the Roles they
+ * Every Member of the Organization, in the order given, with the Roles they
  * hold on a team (a League team or the Default team). Members on no team
  * are listed with no Roles, so an Admin can add them.
  */

@@ -7,12 +7,10 @@
 -- so unlike a League team it keeps no history: removing a Role deletes its
 -- row.
 create table default_team_member (
-  association_id integer not null,
+  association_id integer not null references association (id) on delete cascade,
   user_id uuid not null,
   role league_role not null,
-  primary key (association_id, user_id, role),
-  foreign key (association_id, user_id)
-    references association_member (association_id, user_id) on delete cascade
+  primary key (association_id, user_id, role)
 );
 
 alter table default_team_member enable row level security;
@@ -39,7 +37,62 @@ create policy "Admins can remove from default teams"
 
 revoke update, truncate on default_team_member from anon, authenticated;
 
--- A new League's team starts as a copy of its Association's Default team.
+-- Only the Association's Members are on its Default team. Members belong to
+-- its Organizations, so two triggers do what a foreign key can't: this one
+-- refuses anyone else, after RLS has let the writer in, and the next takes
+-- someone off when they leave the last of its Organizations.
+create function private.default_team_member_requires_member()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1
+    from public.organization_member m
+    join public.organization o on o.id = m.organization_id
+    where o.association_id = new.association_id and m.user_id = new.user_id
+  ) then
+    raise exception 'Only a Member of the association can be on its Default team'
+      using errcode = '23503';
+  end if;
+  return null;
+end;
+$$;
+
+create trigger default_team_member_validate_member
+  after insert on default_team_member
+  for each row execute function private.default_team_member_requires_member();
+
+create function private.leave_default_team()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.default_team_member d
+  using public.organization o
+  where o.id = old.organization_id
+    and d.association_id = o.association_id
+    and d.user_id = old.user_id
+    and not exists (
+      select 1
+      from public.organization_member m
+      join public.organization other on other.id = m.organization_id
+      where other.association_id = o.association_id and m.user_id = old.user_id
+    );
+  return null;
+end;
+$$;
+
+create trigger organization_member_leave_default_team
+  after delete on organization_member
+  for each row execute function private.leave_default_team();
+
+-- A new League's team starts as a copy of its Association's Default team,
+-- without anyone who isn't a Member of the Organization that hosts it.
 -- security definer so the copy doesn't depend on the creator's own access
 -- to either team; the League insert itself is still checked by RLS. Each
 -- copied entry is written to the League's audit log like any other team
@@ -54,6 +107,8 @@ begin
   insert into public.league_team_member (league_id, user_id, role)
   select new.id, d.user_id, d.role
   from public.default_team_member d
+  join public.organization_member m
+    on m.organization_id = new.organization_id and m.user_id = d.user_id
   where d.association_id = new.association_id;
   return null;
 end;
@@ -180,8 +235,10 @@ declare
   invitation_id uuid;
 begin
   if inviter_id is null or not exists (
-    select 1 from public.association_member m
-    where m.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
+    select 1
+    from public.organization_member m
+    join public.organization o on o.id = m.organization_id
+    where o.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
   ) then
     raise exception 'Only an Admin can invite Members' using errcode = '42501';
   end if;
@@ -202,9 +259,10 @@ begin
   end if;
   if exists (
     select 1
-    from public.association_member m
+    from public.organization_member m
+    join public.organization o on o.id = m.organization_id
     join auth.users u on u.id = m.user_id
-    where m.association_id = target_association_id and lower(u.email) = normalized
+    where o.association_id = target_association_id and lower(u.email) = normalized
   ) then
     raise exception '% is already a Member', normalized using errcode = '23505';
   end if;
@@ -317,6 +375,7 @@ as $$
 declare
   target public.invitation;
   user_email text;
+  target_organization_id integer;
   applied_league_id integer;
 begin
   select * into target
@@ -338,8 +397,14 @@ begin
 
   update public.invitation set accepted_at = now() where id = target.id;
 
-  insert into public.association_member (association_id, user_id)
-  values (target.association_id, accepting_user)
+  -- The Association's only Organization. Strict, so with more than one this
+  -- fails rather than choosing for the Admin.
+  select o.id into strict target_organization_id
+  from public.organization o
+  where o.association_id = target.association_id;
+
+  insert into public.organization_member (organization_id, user_id)
+  values (target_organization_id, accepting_user)
   on conflict do nothing;
 
   if target.role is not null and target.league_id is null then
@@ -399,31 +464,31 @@ $$;
 revoke execute on function public.my_pending_invitations() from public, anon;
 grant execute on function public.my_pending_invitations() to authenticated;
 
--- Managing Members and Admins (#35). An Admin makes another Member an
--- Admin, demotes an Admin, or removes a Member from the Association.
--- Nobody writes association_member directly; the functions below do, and
+-- Managing Members and Admins (#35, #95). An Admin makes another Member an
+-- Admin, demotes an Admin, or removes a Member, in one Organization at a time.
+-- Nobody writes organization_member directly; the functions below do, and
 -- write each change to the Association's audit log.
 
 -- Makes a Member an Admin, or demotes an Admin back to an ordinary Member.
 -- Does nothing if they already are what was asked for. Demoting the last
 -- Admin is refused by keep_last_admin.
-create function public.set_member_admin(target_association_id integer, member_user_id uuid, make_admin boolean)
+create function public.set_member_admin(target_organization_id integer, member_user_id uuid, make_admin boolean)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  target public.association_member;
+  target public.organization_member;
   member_email text;
 begin
-  if not private.is_association_member(target_association_id, as_admin => true) then
+  if not private.can_manage_members(target_organization_id) then
     raise exception 'Only an Admin can manage Members' using errcode = '42501';
   end if;
 
   select * into target
-  from public.association_member m
-  where m.association_id = target_association_id and m.user_id = member_user_id
+  from public.organization_member m
+  where m.organization_id = target_organization_id and m.user_id = member_user_id
   for update;
   if not found then
     raise exception 'No such Member' using errcode = 'P0002';
@@ -432,14 +497,15 @@ begin
     return;
   end if;
 
-  update public.association_member
+  update public.organization_member
   set is_admin = make_admin
-  where association_id = target_association_id and user_id = member_user_id;
+  where organization_id = target_organization_id and user_id = member_user_id;
 
   select u.email into member_email from auth.users u where u.id = member_user_id;
-  insert into public.audit_log (association_id, actor, entity, action, before, after)
+  insert into public.audit_log (association_id, organization_id, actor, entity, action, before, after)
   values (
-    target_association_id,
+    (select o.association_id from public.organization o where o.id = target_organization_id),
+    target_organization_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'member',
     case when make_admin then 'member.made-admin' else 'member.demoted' end,
@@ -452,46 +518,48 @@ $$;
 revoke execute on function public.set_member_admin(integer, uuid, boolean) from public, anon;
 grant execute on function public.set_member_admin(integer, uuid, boolean) to authenticated;
 
--- Removes a Member from the Association. Their entries on its Default
--- team go, and their entries on its Leagues' teams are ended, so they lose
--- access to every League of the Association. Removing the last Admin is
--- refused by keep_last_admin.
-create function public.remove_member(target_association_id integer, member_user_id uuid)
+-- Removes a Member from the Organization. Their entries on its Leagues'
+-- teams are ended, so they lose access to every League it hosts, but keep
+-- their place in any other Organization. leave_default_team takes them off
+-- the Default team. Removing the last Admin is refused by keep_last_admin.
+create function public.remove_member(target_organization_id integer, member_user_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  target public.association_member;
+  target public.organization_member;
   member_email text;
 begin
-  if not private.is_association_member(target_association_id, as_admin => true) then
+  if not private.can_manage_members(target_organization_id) then
     raise exception 'Only an Admin can manage Members' using errcode = '42501';
   end if;
 
   select * into target
-  from public.association_member m
-  where m.association_id = target_association_id and m.user_id = member_user_id
+  from public.organization_member m
+  where m.organization_id = target_organization_id and m.user_id = member_user_id
   for update;
   if not found then
     raise exception 'No such Member' using errcode = 'P0002';
   end if;
 
-  update public.league_team_member
+  update public.league_team_member t
   set ended_at = now()
-  where association_id = target_association_id and user_id = member_user_id and ended_at is null;
+  from public.league l
+  where l.id = t.league_id
+    and l.organization_id = target_organization_id
+    and t.user_id = member_user_id
+    and t.ended_at is null;
 
-  delete from public.default_team_member
-  where association_id = target_association_id and user_id = member_user_id;
-
-  delete from public.association_member
-  where association_id = target_association_id and user_id = member_user_id;
+  delete from public.organization_member
+  where organization_id = target_organization_id and user_id = member_user_id;
 
   select u.email into member_email from auth.users u where u.id = member_user_id;
-  insert into public.audit_log (association_id, actor, entity, action, before)
+  insert into public.audit_log (association_id, organization_id, actor, entity, action, before)
   values (
-    target_association_id,
+    (select o.association_id from public.organization o where o.id = target_organization_id),
+    target_organization_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'member',
     'member.removed',

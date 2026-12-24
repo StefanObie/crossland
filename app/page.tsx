@@ -10,6 +10,7 @@ import {
   rememberedAssociationId,
   resolveLanding,
 } from "@/lib/associations/landing";
+import { getMyAssociations } from "@/lib/associations/my-associations";
 import { getFeaturedLeague } from "@/lib/results/featured";
 
 export default function Home() {
@@ -79,14 +80,7 @@ async function HostingLine() {
     );
   }
 
-  const { data: memberships, error: membershipsError } = await supabase
-    .from("association_member")
-    .select("association(id, name)")
-    .eq("user_id", userId);
-  if (membershipsError) throw new Error(membershipsError.message);
-  const associations = (memberships ?? []).map(
-    (membership) => membership.association,
-  );
+  const associations = await getMyAssociations();
   const cookieStore = await cookies();
   const landing = resolveLanding(
     associations.map((association) => association.id),

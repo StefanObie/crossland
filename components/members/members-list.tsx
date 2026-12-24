@@ -7,6 +7,7 @@ import {
   removeMember,
   setMemberAdmin,
   type MemberChangeResult,
+  type OrganizationRef,
 } from "@/lib/members/actions";
 import {
   AlertDialog,
@@ -30,15 +31,15 @@ export interface MemberRow {
 }
 
 /**
- * An Association's Members with their Admin status. An Admin can make a
+ * An Organization's Members with their Admin status. An Admin can make a
  * Member an Admin, demote an Admin, or remove a Member. The database
  * refuses to demote or remove the last Admin, and the reason is shown here.
  */
 export function MembersList({
-  associationId,
+  organization,
   rows,
 }: {
-  associationId: number;
+  organization: OrganizationRef;
   rows: MemberRow[];
 }) {
   const [isPending, startTransition] = useTransition();
@@ -69,7 +70,7 @@ export function MembersList({
               disabled={isPending}
               onClick={() =>
                 run(() =>
-                  setMemberAdmin(associationId, row.userId, !row.isAdmin),
+                  setMemberAdmin(organization, row.userId, !row.isAdmin),
                 )
               }
             >
@@ -93,7 +94,7 @@ export function MembersList({
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() =>
-                      run(() => removeMember(associationId, row.userId))
+                      run(() => removeMember(organization, row.userId))
                     }
                   >
                     Remove

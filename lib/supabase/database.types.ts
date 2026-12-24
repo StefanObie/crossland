@@ -37,26 +37,6 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"association_member": {
-                  Row: {
-                    "association_id": number,"is_admin": boolean,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "association_id": number,"is_admin"?: boolean,"user_id": string
-                  }
-                  Update: {
-                    "association_id"?: number,"is_admin"?: boolean,"user_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "association_member_association_id_fkey"
-      columns: ["association_id"]
-isOneToOne: false
-      referencedRelation: "association"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"athlete": {
                   Row: {
                     "association_id": number,"athlete_no": number,"birth_year": number | null,"first_name": string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id": number,"last_name": string
@@ -79,14 +59,14 @@ isOneToOne: false
                   ]
                 },"audit_log": {
                   Row: {
-                    "action": string,"actor": string,"after": Json | null,"association_id": number | null,"at": string,"before": Json | null,"entity": string,"id": string,"league_id": number | null,"reason": string | null
+                    "action": string,"actor": string,"after": Json | null,"association_id": number | null,"at": string,"before": Json | null,"entity": string,"id": string,"league_id": number | null,"organization_id": number | null,"reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor": string,"after"?: Json | null,"association_id"?: number | null,"at"?: string,"before"?: Json | null,"entity": string,"id"?: string,"league_id"?: number | null,"reason"?: string | null
+                    "action": string,"actor": string,"after"?: Json | null,"association_id"?: number | null,"at"?: string,"before"?: Json | null,"entity": string,"id"?: string,"league_id"?: number | null,"organization_id"?: number | null,"reason"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor"?: string,"after"?: Json | null,"association_id"?: number | null,"at"?: string,"before"?: Json | null,"entity"?: string,"id"?: string,"league_id"?: number | null,"reason"?: string | null
+                    "action"?: string,"actor"?: string,"after"?: Json | null,"association_id"?: number | null,"at"?: string,"before"?: Json | null,"entity"?: string,"id"?: string,"league_id"?: number | null,"organization_id"?: number | null,"reason"?: string | null
                   }
                   Relationships: [
                     {
@@ -101,6 +81,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "league"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audit_log_organization_fkey"
+      columns: ["organization_id","association_id"]
+isOneToOne: false
+      referencedRelation: "organization"
+      referencedColumns: ["id","association_id"]
     }
                   ]
                 },"call_room_check_in": {
@@ -136,11 +122,11 @@ isOneToOne: true
                   }
                   Relationships: [
                     {
-      foreignKeyName: "default_team_member_association_id_user_id_fkey"
-      columns: ["association_id","user_id"]
+      foreignKeyName: "default_team_member_association_id_fkey"
+      columns: ["association_id"]
 isOneToOne: false
-      referencedRelation: "association_member"
-      referencedColumns: ["association_id","user_id"]
+      referencedRelation: "association"
+      referencedColumns: ["id"]
     }
                   ]
                 },"entry": {
@@ -332,6 +318,26 @@ isOneToOne: false
       columns: ["association_id"]
 isOneToOne: false
       referencedRelation: "association"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_member": {
+                  Row: {
+                    "is_admin": boolean,"organization_id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "is_admin"?: boolean,"organization_id": number,"user_id": string
+                  }
+                  Update: {
+                    "is_admin"?: boolean,"organization_id"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_member_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organization"
       referencedColumns: ["id"]
     }
                   ]
@@ -530,11 +536,6 @@ isOneToOne: false
               "landing_association_id": number,"landing_league_id": number,"landing_role": Database["public"]['Enums']["league_role"]
             }[]
                            },
-"association_members":
-{ Args: { "target_association_id": number }; Returns: {
-              "email": string,"is_admin": boolean,"user_id": string
-            }[]
-                           },
 "cancel_invitation":
 { Args: { "invitation_id": string }; Returns: undefined
                            },
@@ -568,8 +569,13 @@ isOneToOne: false
               "association_name": string,"expires_at": string
             }[]
                            },
+"organization_members":
+{ Args: { "target_organization_id": number }; Returns: {
+              "email": string,"is_admin": boolean,"user_id": string
+            }[]
+                           },
 "remove_member":
-{ Args: { "member_user_id": string,"target_association_id": number }; Returns: undefined
+{ Args: { "member_user_id": string,"target_organization_id": number }; Returns: undefined
                            },
 "save_athlete_ages":
 { Args: { "ages": Json,"target_association_id": number,"year_taken": number }; Returns: number
@@ -584,7 +590,7 @@ isOneToOne: false
 { Args: { "age": number,"target_athlete_no": number,"target_league_id": number }; Returns: (number)[]
                            },
 "set_member_admin":
-{ Args: { "make_admin": boolean,"member_user_id": string,"target_association_id": number }; Returns: undefined
+{ Args: { "make_admin": boolean,"member_user_id": string,"target_organization_id": number }; Returns: undefined
                            },
 "set_pool_length":
 { Args: { "length_m": number,"target_league_id": number }; Returns: undefined

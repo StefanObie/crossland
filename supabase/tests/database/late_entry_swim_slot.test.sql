@@ -75,9 +75,13 @@ reset role;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000c1', 'official@late.test'),
   ('00000000-0000-0000-0000-0000000000c2', 'outsider@late.test');
-insert into association_member (association_id, user_id) values
+insert into organization_member (organization_id, user_id)
+select o.id, m.user_id::uuid
+from (values
   (961, '00000000-0000-0000-0000-0000000000c1'),
-  (961, '00000000-0000-0000-0000-0000000000c2');
+  (961, '00000000-0000-0000-0000-0000000000c2')
+) as m (association_id, user_id)
+join organization o using (association_id);
 
 -- Leagues 962 (earlier) and 963 (later) and 964 (same date as 963, newer).
 -- The Official is only on the team of League 961.

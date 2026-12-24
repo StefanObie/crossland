@@ -27,8 +27,12 @@ insert into auth.users (id, email) values
 insert into association (id, name, sport) overriding system value values
   (901, 'Association A', 'biathlon');
 
-insert into association_member (association_id, user_id, is_admin) values
-  (901, '00000000-0000-0000-0000-00000000000a', true);
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
+  (901, '00000000-0000-0000-0000-00000000000a', true)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 
 ---------------------------------------------------------------------------
 -- A user with no membership creates an Association and becomes its Admin.
@@ -78,7 +82,7 @@ select results_eq(
   'the Sport, who ticked the box and when are stored with it'
 );
 select results_eq(
-  $$ select user_id, is_admin from association_member where association_id = (select id from created) $$,
+  $$ select m.user_id, m.is_admin from organization_member m join organization o on o.id = m.organization_id where o.association_id = (select id from created) $$,
   $$ values ('00000000-0000-0000-0000-00000000000c'::uuid, true) $$,
   'the creator is the new Association''s only Member, and its Admin'
 );
@@ -115,11 +119,11 @@ select throws_ok(
 ---------------------------------------------------------------------------
 
 select throws_ok(
-  $$ insert into association_member (association_id, user_id, is_admin) values (901, '00000000-0000-0000-0000-00000000000c', false) $$,
+  $$ insert into organization_member (organization_id, user_id, is_admin) values (901, '00000000-0000-0000-0000-00000000000c', false) $$,
   '42501', null, 'a user can''t make themselves a Member of an existing Association'
 );
 select throws_ok(
-  $$ insert into association_member (association_id, user_id, is_admin) values (901, '00000000-0000-0000-0000-00000000000c', true) $$,
+  $$ insert into organization_member (organization_id, user_id, is_admin) values (901, '00000000-0000-0000-0000-00000000000c', true) $$,
   '42501', null, 'a user can''t make themselves an Admin of an existing Association'
 );
 select throws_ok(
@@ -128,7 +132,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ update association_member set is_admin = true, association_id = 901 where user_id = '00000000-0000-0000-0000-00000000000c' $$,
+  $$ update organization_member set is_admin = true, organization_id = 901 where user_id = '00000000-0000-0000-0000-00000000000c' $$,
   '42501', null, 'a user can''t move their own membership to another Association'
 );
 
@@ -143,7 +147,7 @@ select lives_ok(
   'a Member of an Association can create another one'
 );
 select results_eq(
-  $$ select a.name, m.is_admin from association a join association_member m on m.association_id = a.id order by a.name $$,
+  $$ select a.name, m.is_admin from association a join organization o on o.association_id = a.id join organization_member m on m.organization_id = o.id order by a.name $$,
   $$ values ('Association A', true), ('Association D', true) $$,
   'they are Admin of both'
 );
@@ -167,12 +171,12 @@ select throws_ok(
 reset role;
 
 select results_eq(
-  $$ select association_id, is_admin from association_member where user_id = '00000000-0000-0000-0000-00000000000c' $$,
+  $$ select o.association_id, m.is_admin from organization_member m join organization o on o.id = m.organization_id where m.user_id = '00000000-0000-0000-0000-00000000000c' $$,
   $$ select id, true from association where name = 'Association C' $$,
   'the newcomer is still only a Member of their own Association'
 );
 select is(
-  (select count(*)::integer from association_member where association_id = 901),
+  (select count(*)::integer from organization_member m join organization o on o.id = m.organization_id where o.association_id = 901),
   1,
   'Association A still has only its original Admin'
 );

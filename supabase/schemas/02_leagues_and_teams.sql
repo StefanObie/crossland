@@ -124,12 +124,12 @@ $$;
 -- by one Member; a Member holding several Roles has several rows. Removing
 -- a Role ends its row (ended_at) rather than deleting it, so the team's
 -- history is kept, and a row once ended stays ended: giving the Role back
--- adds a new row. Admin isn't a team Role — it's association_member.is_admin.
+-- adds a new row. Admin isn't a team Role — it's organization_member.is_admin.
 create type league_role as enum ('official', 'timekeeper', 'placer', 'caller');
 
 -- association_id is copied from the League by set_association_from_league
--- (above), and league_team_member_requires_member (below) then only lets the
--- League's own Association's Members on its team. It's a trigger rather
+-- (above). league_team_member_requires_member (below) only lets Members of
+-- the Organization that hosts the League on its team. It's a trigger rather
 -- than a foreign key because a removed Member's ended entries stay.
 create table league_team_member (
   id integer primary key generated always as identity,
@@ -194,7 +194,7 @@ create trigger league_team_member_set_association
   for each row execute function private.set_association_from_league();
 
 -- Access helpers: the one place access is decided, used by every policy.
--- security definer so they can read association_member and
+-- security definer so they can read organization_member and
 -- league_team_member without tripping their own RLS; they live in
 -- `private`, which the API doesn't expose, so they can't be called as RPCs
 -- to probe other users' memberships.
@@ -355,7 +355,8 @@ revoke delete, truncate on league_team_member from anon, authenticated;
 
 -- Most audit rows are about one League. Changes to the Association itself,
 -- such as its Default team, belong to no League and name the Association
--- instead; a row names exactly one of the two.
+-- instead; a row names exactly one of the two. A row about a Member also names
+-- the Organization they are a Member of (#95).
 create table audit_log (
   id uuid primary key default gen_random_uuid(),
   league_id integer references league (id),
@@ -367,7 +368,12 @@ create table audit_log (
   before jsonb,
   after jsonb,
   reason text,
-  check ((league_id is null) <> (association_id is null))
+  organization_id integer,
+  check ((league_id is null) <> (association_id is null)),
+  constraint audit_log_organization_check
+    check (organization_id is null or association_id is not null),
+  constraint audit_log_organization_fkey foreign key (organization_id, association_id)
+    references organization (id, association_id)
 );
 
 alter table audit_log enable row level security;
@@ -375,6 +381,7 @@ grant select, insert on audit_log to authenticated;
 
 create index audit_log_league_idx on audit_log (league_id);
 create index audit_log_association_idx on audit_log (association_id);
+create index audit_log_organization_idx on audit_log (organization_id);
 
 -- League team changes are written to the audit log here, not by the app,
 -- so no change can skip it. security definer to read the Member's email
@@ -428,28 +435,32 @@ create policy "Officials can write their leagues' audit log"
 
 -- A removed Member's League team entries are ended, not deleted, so the
 -- teams' history survives them. That means a team entry can outlive its
--- membership, so there is no foreign key to association_member; instead a check
--- runs when an entry is added. It runs after set_association_from_league
--- (triggers fire in name order) so it sees the entry's Association.
+-- membership, so there is no foreign key to organization_member; instead a
+-- check runs when an entry is added. Like a foreign key, it runs after RLS has
+-- let the writer in and sees every membership, so it tells nobody else who is
+-- a Member.
 create function private.league_team_member_requires_member()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
   if not exists (
-    select 1 from public.association_member m
-    where m.association_id = new.association_id and m.user_id = new.user_id
+    select 1
+    from public.league l
+    join public.organization_member m on m.organization_id = l.organization_id
+    where l.id = new.league_id and m.user_id = new.user_id
   ) then
-    raise exception 'Only a Member of the association can be on a league team'
+    raise exception 'Only a Member of the organization that hosts the league can be on its team'
       using errcode = '23503';
   end if;
-  return new;
+  return null;
 end;
 $$;
 
 create trigger league_team_member_validate_member
-  before insert on league_team_member
+  after insert on league_team_member
   for each row execute function private.league_team_member_requires_member();
 
 -- Visibility and the Results slug (#28). Visibility says who can see a

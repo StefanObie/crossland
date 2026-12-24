@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { signOut } from "@/lib/auth/actions";
 import { createClient } from "@/lib/supabase/server";
+import { getMyAssociations } from "@/lib/associations/my-associations";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,16 +19,8 @@ export default function ProfilePage() {
 async function Profile() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
-  const userId = claims?.claims.sub ?? "";
 
-  const { data: memberships, error: membershipsError } = await supabase
-    .from("association_member")
-    .select("association(id, name)")
-    .eq("user_id", userId);
-  if (membershipsError) throw new Error(membershipsError.message);
-  const associations = (memberships ?? [])
-    .map((membership) => membership.association)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const associations = await getMyAssociations();
 
   return (
     <div className="flex max-w-xl flex-col gap-6">

@@ -20,7 +20,13 @@ insert into association (id, name, sport) overriding system value values
   (911, 'Association A', 'biathlon'),
   (912, 'Association B', 'biathlon');
 
-insert into association_member (association_id, user_id, is_admin) values
+-- Each Organization gets its Association's id, so the calls below can name it.
+delete from organization where association_id in (911, 912);
+insert into organization (id, association_id, name) overriding system value values
+  (911, 911, 'Association A'),
+  (912, 912, 'Association B');
+
+insert into organization_member (organization_id, user_id, is_admin) values
   (911, '00000000-0000-0000-0000-0000000f000a', true),
   (911, '00000000-0000-0000-0000-0000000f000c', true),
   (911, '00000000-0000-0000-0000-0000000f00a1', false),
@@ -55,11 +61,11 @@ select throws_ok(
   'an ordinary Member cannot remove anyone'
 );
 select throws_ok(
-  $$ update association_member set is_admin = true where user_id = '00000000-0000-0000-0000-0000000f00a2' $$,
+  $$ update organization_member set is_admin = true where user_id = '00000000-0000-0000-0000-0000000f00a2' $$,
   '42501', null, 'writing a membership directly is refused'
 );
 select is(
-  (select is_admin from association_member
+  (select is_admin from organization_member
     where user_id = '00000000-0000-0000-0000-0000000f00a2'),
   false, 'nobody can write memberships directly'
 );
@@ -83,8 +89,8 @@ select lives_ok(
   'an Admin can make a Member an Admin'
 );
 select is(
-  (select is_admin from association_member
-    where association_id = 911 and user_id = '00000000-0000-0000-0000-0000000f00a2'),
+  (select is_admin from organization_member
+    where organization_id = 911 and user_id = '00000000-0000-0000-0000-0000000f00a2'),
   true, 'the Member is now an Admin'
 );
 select lives_ok(
@@ -92,8 +98,8 @@ select lives_ok(
   'an Admin can demote an Admin'
 );
 select is(
-  (select is_admin from association_member
-    where association_id = 911 and user_id = '00000000-0000-0000-0000-0000000f00a2'),
+  (select is_admin from organization_member
+    where organization_id = 911 and user_id = '00000000-0000-0000-0000-0000000f00a2'),
   false, 'the Admin is an ordinary Member again'
 );
 select throws_ok(
@@ -117,25 +123,25 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000f000b", 
 
 select throws_ok(
   $$ select public.set_member_admin(912, '00000000-0000-0000-0000-0000000f000b', false) $$,
-  '23514', 'An association must keep at least one Admin',
+  '23514', 'An organization must keep at least one Admin',
   'the last Admin cannot be demoted'
 );
 select throws_ok(
   $$ select public.remove_member(912, '00000000-0000-0000-0000-0000000f000b') $$,
-  '23514', 'An association must keep at least one Admin',
+  '23514', 'An organization must keep at least one Admin',
   'the last Admin cannot be removed'
 );
 
 reset role;
 
 select throws_ok(
-  $$ update association_member set is_admin = false where association_id = 912 $$,
-  '23514', 'An association must keep at least one Admin',
+  $$ update organization_member set is_admin = false where organization_id = 912 $$,
+  '23514', 'An organization must keep at least one Admin',
   'the last Admin cannot be demoted by a direct write either'
 );
 select throws_ok(
-  $$ delete from association_member where association_id = 912 $$,
-  '23514', 'An association must keep at least one Admin',
+  $$ delete from organization_member where organization_id = 912 $$,
+  '23514', 'An organization must keep at least one Admin',
   'the last Admin cannot be deleted by a direct write either'
 );
 
@@ -149,7 +155,7 @@ select lives_ok(
 );
 select throws_ok(
   $$ select public.set_member_admin(911, '00000000-0000-0000-0000-0000000f000a', false) $$,
-  '23514', 'An association must keep at least one Admin',
+  '23514', 'An organization must keep at least one Admin',
   'an Admin demoting themselves as the last one is refused'
 );
 
