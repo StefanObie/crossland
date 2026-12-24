@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -9,7 +9,7 @@ import {
   type ParsedAgeFile,
   type ReconciledAges,
 } from "@/lib/import/age-file";
-import { leagueResultsTag } from "@/lib/results/query";
+import { publishedResultsChanged } from "@/lib/results/published";
 
 // Keeps each request's list of numbers short, and each result under max_rows.
 const LOOKUP_SIZE = 500;
@@ -59,8 +59,9 @@ export async function previewAgeUpload(
 }
 
 /**
- * Saves a confirmed preview, then refreshes the Association's cached results
- * and its pages, since Points in every League use these birth years.
+ * Saves a confirmed preview, then refreshes the published results of the
+ * Association's Leagues and its pages, since Points in every League use these
+ * birth years. The ages stay saved if the Leagues can't be listed.
  */
 export async function saveAgeUpload(
   associationId: number,
@@ -82,8 +83,8 @@ export async function saveAgeUpload(
     .from("league")
     .select("id")
     .eq("association_id", associationId);
-  if (leaguesError) return { error: leaguesError.message };
-  for (const { id } of leagues ?? []) updateTag(leagueResultsTag(id));
+  if (leaguesError) console.error("age upload: list leagues", leaguesError);
+  publishedResultsChanged(...(leagues ?? []).map(({ id }) => id));
   revalidatePath(`/associations/${associationId}`, "layout");
 
   return { updated };

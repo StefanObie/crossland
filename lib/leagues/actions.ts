@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +16,7 @@ import {
   parseLateEntryName,
   type LateEntryDecision,
 } from "@/lib/leagues/late-entry";
-import { leagueResultsTag, resultsTag } from "@/lib/results/query";
+import { publishedResultsChanged } from "@/lib/results/published";
 import { defaultSlug } from "@/lib/results/slug";
 import { isPoolLength } from "@/lib/results/points";
 import { leagueToday } from "@/lib/leagues/today";
@@ -93,8 +93,8 @@ export async function createLeague(
     return { error: lastError ?? "Failed to create league." };
   }
 
-  // A guess at this slug may have been cached as not-found.
-  updateTag(resultsTag(slug));
+  // A guess at its slug may have been cached as not-found.
+  publishedResultsChanged(data.id);
   revalidatePath(`/associations/${associationId}`);
   redirect(leagueAddress({ associationId, leagueId: data.id }, "start-list"));
 }
@@ -197,6 +197,7 @@ export async function saveStartList(
     return { fatalError: `Failed to save entries: ${entryError.message}` };
   }
 
+  publishedResultsChanged(leagueId);
   revalidatePath(leagueAddress(league, "start-list"));
   return { differences: storedDifferences(parsed, stored) };
 }
@@ -245,7 +246,7 @@ export interface CorrectAthleteAgeState {
 /**
  * Corrects one athlete's age. correct_athlete_age checks the Role and the
  * range, stores the birth year and writes the audit row, then says which
- * Leagues' cached results to refresh so the new bonus shows straight away.
+ * Leagues' published results the new bonus changes.
  */
 export async function correctAthleteAge(
   league: LeagueRef,
@@ -277,7 +278,7 @@ export async function correctAthleteAge(
     };
   }
 
-  for (const leagueId of leagueIds) updateTag(leagueResultsTag(leagueId));
+  publishedResultsChanged(...leagueIds);
   return { saved: true };
 }
 
@@ -385,7 +386,7 @@ function optionalPositiveInt(value: FormDataEntryValue | null): number | null {
  * may stay empty. The entry is inserted, never upserted, so an athlete
  * already on the Start list is refused rather than moved between heats. An age,
  * if given, is saved once the athlete is entered; set_late_entry_age leaves an
- * existing birth year alone and says which Leagues' cached results to refresh.
+ * existing birth year alone and says which Leagues' published results changed.
  */
 export async function addLateEntry(
   league: LeagueRef,
@@ -486,6 +487,7 @@ export async function addLateEntry(
     return { error: `Failed to save entry: ${entryError.message}` };
   }
 
+  publishedResultsChanged(leagueId);
   revalidatePath(leagueAddress(league, "start-list"));
 
   if (parsedAge.age !== null) {
@@ -502,7 +504,7 @@ export async function addLateEntry(
         error: `#${athleteNo} is on the Start list, but their age wasn't saved (${ageError.message}). Use Correct age to add it.`,
       };
     }
-    for (const id of leagueIds) updateTag(leagueResultsTag(id));
+    publishedResultsChanged(...leagueIds);
   }
 
   return { saved: true };
@@ -628,6 +630,7 @@ export async function addReconcileLateEntries(
             : `Failed to save Late entries: ${entryError.message}`,
       };
     }
+    publishedResultsChanged(leagueId);
   }
 
   revalidatePath(leagueAddress(league, "start-list"));
@@ -652,6 +655,7 @@ export async function checkInLateEntry(
     target_run_heat: runHeat,
   });
   if (error) return { error: error.message };
+  publishedResultsChanged(league.leagueId);
   revalidatePath(leagueAddress(league, "start-list"));
   return {};
 }
