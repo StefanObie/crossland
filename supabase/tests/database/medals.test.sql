@@ -1,13 +1,13 @@
 -- The Medals screen (#76): league_medals and medal_presentation.
 --
--- Association 961 runs Private League 961 with heat 1 (Closed) and heat 2
--- (open). It has an Admin, and its team has an Official and a Placer. Association 962 has one
--- Admin.
+-- Association 961 runs Private League 961 with heat 1 (Closed), heat 2
+-- (open) and heat 3 (not started). It has an Admin, and its team has an
+-- Official and a Placer. Association 962 has one Admin.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(20);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -38,7 +38,9 @@ insert into league_team_member (league_id, user_id, role) values
 insert into athlete (association_id, athlete_no, full_name, gender) values
   (961, 1, 'Both Times', 'M'),
   (961, 2, 'Open Heat', 'M'),
-  (961, 3, 'No Show', 'M');
+  (961, 3, 'No Show', 'M'),
+  (961, 8, 'Heat Not Started', 'M'),
+  (961, 9, 'Off Roster', 'M');
 
 -- The 2027 table has M40 at 5 and SEN at 3 points a year, and U13 at 0.
 insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
@@ -54,7 +56,9 @@ insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_ca
   (961, 4, 1, 1, 4, 'M40'),
   (961, 5, 1, 1, 5, 'M40'),
   (961, 6, 1, 1, 6, 'SEN'),
-  (961, 7, 1, 1, 7, 'NOPE');
+  (961, 7, 1, 1, 7, 'NOPE'),
+  (961, 8, 3, 1, 8, 'U13'),
+  (961, 9, 2, 2, 1, 'U13');
 
 insert into league_race (league_id, run_heat, started_at, device_id, closed_at, closed_by) values
   (961, 1, now(), 'dev', now(), 'official'),
@@ -62,7 +66,8 @@ insert into league_race (league_id, run_heat, started_at, device_id, closed_at, 
 
 insert into run_result (league_id, athlete_no, run_heat, run_time, source) values
   (961, 1, 1, '03:00.00', 'reconcile'),
-  (961, 2, 2, '03:10.00', 'reconcile');
+  (961, 2, 2, '03:10.00', 'reconcile'),
+  (961, 9, 1, '03:20.00', 'reconcile');
 insert into swim_result (league_id, athlete_no, event_no, heat, lane, swim_time, status, source) values
   (961, 1, 1, 1, 1, '00:40.00', 'ok', 'import'),
   (961, 2, 1, 1, 2, '00:41.00', 'ok', 'import');
@@ -78,15 +83,17 @@ select is(
   (select jsonb_agg(a order by a ->> 'athlete_no')
    from jsonb_array_elements(public.league_medals(961) -> 'athletes') a),
   '[
-    {"athlete_no": 1, "full_name": "Both Times", "gender": "M", "age_category_code": "U13", "run_time": "03:00.00", "swim_time": "00:40.00", "bonus_points": 0, "missing_age": false},
-    {"athlete_no": 2, "full_name": "Open Heat", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": "00:41.00", "bonus_points": 0, "missing_age": false},
-    {"athlete_no": 3, "full_name": "No Show", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": false},
-    {"athlete_no": 4, "full_name": "Master Example", "gender": "M", "age_category_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 30, "missing_age": false},
-    {"athlete_no": 5, "full_name": "Master No Age", "gender": "M", "age_category_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true},
-    {"athlete_no": 6, "full_name": "Senior No Age", "gender": "M", "age_category_code": "SEN", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true},
-    {"athlete_no": 7, "full_name": "Unclassified No Age", "gender": "M", "age_category_code": "NOPE", "run_time": null, "swim_time": null, "bonus_points": null, "missing_age": false}
+    {"athlete_no": 1, "full_name": "Both Times", "gender": "M", "age_category_code": "U13", "run_time": "03:00.00", "swim_time": "00:40.00", "bonus_points": 0, "missing_age": false, "roster_heat_closed": true},
+    {"athlete_no": 2, "full_name": "Open Heat", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": "00:41.00", "bonus_points": 0, "missing_age": false, "roster_heat_closed": false},
+    {"athlete_no": 3, "full_name": "No Show", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": false, "roster_heat_closed": true},
+    {"athlete_no": 4, "full_name": "Master Example", "gender": "M", "age_category_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 30, "missing_age": false, "roster_heat_closed": true},
+    {"athlete_no": 5, "full_name": "Master No Age", "gender": "M", "age_category_code": "M40", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true, "roster_heat_closed": true},
+    {"athlete_no": 6, "full_name": "Senior No Age", "gender": "M", "age_category_code": "SEN", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": true, "roster_heat_closed": true},
+    {"athlete_no": 7, "full_name": "Unclassified No Age", "gender": "M", "age_category_code": "NOPE", "run_time": null, "swim_time": null, "bonus_points": null, "missing_age": false, "roster_heat_closed": true},
+    {"athlete_no": 8, "full_name": "Heat Not Started", "gender": "M", "age_category_code": "U13", "run_time": null, "swim_time": null, "bonus_points": 0, "missing_age": false, "roster_heat_closed": false},
+    {"athlete_no": 9, "full_name": "Off Roster", "gender": "M", "age_category_code": "U13", "run_time": "03:20.00", "swim_time": null, "bonus_points": 0, "missing_age": false, "roster_heat_closed": false}
   ]'::jsonb,
-  'an Official sees every entered athlete with their published times, age bonus and missing age flag, even in a Private League'
+  'an Official sees every entered athlete with their published times, age bonus, missing age flag and whether their roster heat is Closed, even in a Private League'
 );
 select is(
   (select a ->> 'bonus_points' from jsonb_array_elements(public.league_medals(961) -> 'athletes') a
@@ -119,6 +126,16 @@ select is(
 select ok(
   jsonb_array_length(public.league_medals(961) -> 'points_table') > 0,
   'league_medals returns the points table that applies on the League''s date'
+);
+
+reset role;
+update league_race set closed_at = null, closed_by = null where league_id = 961 and run_heat = 1;
+set local role authenticated;
+select is(
+  (select a ->> 'roster_heat_closed' from jsonb_array_elements(public.league_medals(961) -> 'athletes') a
+   where a ->> 'full_name' = 'No Show'),
+  'false',
+  'Roster heat: reopening the heat means it isn''t Closed for its athletes'
 );
 
 select lives_ok(
