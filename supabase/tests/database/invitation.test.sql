@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(58);
+select plan(60);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -422,8 +422,17 @@ select throws_ok(
   'P0002', 'No such pending invitation',
   'another Association''s Admin cannot cancel one'
 );
+select is_empty(
+  $$ select 1 from invitation where organization_id in (9011, 9012) $$,
+  'nor read one'
+);
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
+select throws_ok(
+  $$ select id from invitation $$,
+  '42501', null,
+  'nobody signed out can read Invitations'
+);
 select throws_ok(
   $$ select public.cancel_invitation((select id from club_invitation)) $$,
   '42501', null,

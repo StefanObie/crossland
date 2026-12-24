@@ -28,7 +28,15 @@ export async function setDefaultTeamRole(
       .insert({ organization_id: organization.id, user_id: userId, role });
     // 23505: they already hold it (someone else just gave it), which is
     // what was asked for.
-    if (error && error.code !== "23505") return { error: error.message };
+    if (error && error.code !== "23505") {
+      return {
+        // 23503: they were removed since the page loaded.
+        error:
+          error.code === "23503"
+            ? "Only a Member can be on the Default team. Refresh the page."
+            : error.message,
+      };
+    }
   } else {
     const { error } = await supabase
       .from("default_team_member")

@@ -70,7 +70,7 @@ export async function sendInvitation(
     // The names only dress the email, which falls back to "an organization"
     // and "the default team" without them.
     // eslint-disable-next-line biathlon/no-unchecked-supabase-error
-    const [{ data: named }, { data: league }] = await Promise.all([
+    const [{ data: organizationRow }, { data: league }] = await Promise.all([
       supabase
         .from("organization")
         .select("name")
@@ -82,7 +82,7 @@ export async function sendInvitation(
     ]);
 
     const message = invitationEmail({
-      organizationName: named?.name ?? "an organization",
+      organizationName: organizationRow?.name ?? "an organization",
       inviterEmail,
       link: `${await origin()}/auth/invitation?token=${secret}`,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),

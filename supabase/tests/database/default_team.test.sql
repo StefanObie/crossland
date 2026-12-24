@@ -203,7 +203,7 @@ select results_eq(
 );
 
 ---------------------------------------------------------------------------
--- An Association with no Default team starts its Leagues with no team.
+-- An Organization with no Default team starts its Leagues with no team.
 ---------------------------------------------------------------------------
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000b", "role": "authenticated", "email": "other-admin@default.test"}';

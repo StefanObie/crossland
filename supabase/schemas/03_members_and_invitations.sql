@@ -66,7 +66,8 @@ create trigger league_copy_default_team
   for each row execute function private.copy_default_team();
 
 -- Default team changes go to the Association's audit log, naming the
--- Organization, for the same reasons as League team changes (private.audit_league_team_change).
+-- Organization, for the same reasons as League team changes
+-- (private.audit_league_team_change).
 create function private.audit_default_team_change()
 returns trigger
 language plpgsql
@@ -313,8 +314,8 @@ grant execute on function public.cancel_invitation(uuid) to authenticated;
 
 -- Accepts the Invitation behind a link's secret for a user whose email it
 -- names: makes them a Member of the inviting Organization, adds the team
--- entry if any (skipped if the
--- League has since gone), and uses the Invitation up. Only the app's server
+-- entry if any (skipped if the League has since gone), and uses the
+-- Invitation up. Only the app's server
 -- calls this, with the service role, after it has worked out which user the
 -- link's email belongs to; the email check here means it can still only
 -- ever accept for the invited email. Returns where the invitee should land.
@@ -474,8 +475,9 @@ grant execute on function public.set_member_admin(integer, uuid, boolean) to aut
 
 -- Removes a Member from the Organization. Their entries on its Leagues'
 -- teams are ended, so they lose access to every League it hosts, but keep
--- their place in any other Organization. Its foreign key takes them off the
--- Default team. Removing the last Admin is refused by keep_last_admin.
+-- their place in any other Organization. The foreign key of
+-- default_team_member takes them off its Default team. Removing the last
+-- Admin is refused by keep_last_admin.
 create function public.remove_member(target_organization_id integer, member_user_id uuid)
 returns void
 language plpgsql
