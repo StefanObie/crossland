@@ -58,7 +58,11 @@ export function decideLateEntry(
   };
 }
 
-/** Why a Late entry for an athlete already on the Start list is refused. */
+/**
+ * Why a Late entry for an athlete already on the Start list is refused (Late
+ * entry, GLOSSARY.md). public.save_reconciliation and
+ * public.check_in_late_entry refuse in the same words.
+ */
 export function alreadyOnStartListMessage(
   athleteNo: number,
   runHeat: number,

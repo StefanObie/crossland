@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  alreadyOnStartListMessage,
   decideLateEntry,
   parseLateEntryAge,
   parseLateEntryName,
@@ -119,4 +120,13 @@ describe("parseLateEntryAge", () => {
       });
     },
   );
+});
+
+describe("alreadyOnStartListMessage", () => {
+  // The same case as supabase/tests/database/save_late_entries.test.sql.
+  it("names the athlete and the heat they are entered in", () => {
+    expect(alreadyOnStartListMessage(90102, 2)).toBe(
+      "#90102 is already on the Start list in heat 2",
+    );
+  });
 });

@@ -31,17 +31,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/client";
-import { refreshLeagueResults } from "@/lib/results/actions";
+import { loadLatestAgeCategories } from "@/lib/leagues/actions";
 import {
-  addReconcileLateEntries,
-  loadLatestAgeCategories,
-} from "@/lib/leagues/actions";
+  reopenHeat,
+  saveReconciliation,
+  type ConfirmedLateEntry,
+} from "@/lib/reconcile/actions";
 import type { StoredAthlete } from "@/lib/leagues/association-athletes";
 import {
   AGE_CATEGORY_LABELS,
   parseAgeCategory,
 } from "@/lib/import/age-category";
-import { OPEN_HEAT, type HeatClosed } from "@/lib/capture/heat-closed";
+import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
 import { TimeInput } from "@/components/capture/time-input";
 import { timeError } from "@/lib/scan/time";
@@ -100,7 +101,6 @@ import { RowInsertDivider } from "@/components/capture/row-insert-divider";
 import { RowRemoveMenu } from "@/components/capture/row-remove-menu";
 import { HeatContextBar } from "@/components/leagues/heat-context-bar";
 import type { HeatMode } from "@/lib/access/roles";
-import type { Json } from "@/lib/supabase/database.types";
 
 export interface RemotePositionCapture {
   id: string;
@@ -166,6 +166,9 @@ const MISMATCH_LABEL: Record<Mismatch, string> = {
   "time-without-position": "No position captured",
   gap: "Gap — needs athlete and time",
 };
+
+/** When a save or a reopen got no answer, so the phone can't know its fate. */
+const NO_ANSWER = "No answer from the server. Check the signal and try again.";
 
 function NoteList({ notes }: { notes: OperatorNote[] }) {
   return (
@@ -571,13 +574,6 @@ export function Reconcile({
     );
   }
 
-  async function currentActor(): Promise<string> {
-    const {
-      data: { user },
-    } = await createClient().auth.getUser();
-    return user?.email ?? "unknown";
-  }
-
   /**
    * Every result has a Start list entry, so a save that assigns an athlete
    * who isn't on the Start list first asks the Official to confirm them as
@@ -615,7 +611,7 @@ export function Reconcile({
         return;
       }
       if (offStartList.length === 0) {
-        await saveResults();
+        await saveResults([]);
         return;
       }
 
@@ -643,88 +639,79 @@ export function Reconcile({
           ageCategoryLabel: e.suggestedAgeCategoryLabel,
         })),
       );
+    } catch {
+      toast.error(NO_ANSWER);
     } finally {
       setSaving(false);
     }
   }
 
-  /** Creates the confirmed Late entries, then saves the heat's results. */
+  /** Saves the heat with the confirmed Late entries. */
   async function handleConfirmLateEntries() {
     if (!lateEntries) return;
     setSaving(true);
     try {
-      const { error } = await addReconcileLateEntries(
-        { associationId, leagueId },
-        runHeat,
+      const saved = await saveResults(
         lateEntries.map((e) => ({
           athleteNo: e.athleteNo,
           ageCategoryLabel: e.ageCategoryLabel ?? "",
         })),
       );
-      if (error) {
-        toast.error(error);
-        return;
-      }
-      setLateEntries(null);
-      // They're on the Start list now, so its checks and options catch up.
-      router.refresh();
-      await saveResults();
+      // A refused save keeps the dialog open, with the categories chosen.
+      if (saved) setLateEntries(null);
     } finally {
       setSaving(false);
     }
   }
 
   /**
-   * Saves the Reconciliation as the heat's record. In one transaction, the
-   * database replaces the heat's Run results with exactly the athletes on
-   * it, closes the heat and audits the change (ADR 0001, ADR 0006).
+   * Saves the Reconciliation as the heat's record, with its Late entries. In
+   * one transaction, the database adds them to the Start list, replaces the
+   * heat's Run results with exactly the athletes on it, closes the heat and
+   * audits the change (ADR 0001, ADR 0006). False when nothing was saved, or
+   * no answer came back; the rows stay as they are.
    */
-  async function saveResults() {
-    const supabase = createClient();
-    const actor = await currentActor();
-    const { data: closedAt, error } = await supabase.rpc(
-      "save_reconciliation",
-      {
-        target_league_id: leagueId,
-        target_run_heat: runHeat,
-        reconciliation: reconciliationPayload(rows) as unknown as Json,
-      },
-    );
-    if (error) {
-      toast.error(error.message);
-      return;
+  async function saveResults(confirmed: ConfirmedLateEntry[]) {
+    try {
+      const result = await saveReconciliation(
+        { associationId, leagueId },
+        runHeat,
+        reconciliationPayload(rows),
+        confirmed,
+      );
+      if ("error" in result) {
+        toast.error(result.error);
+        return false;
+      }
+      setClosed(result.closed);
+      toast.success("Reconciliation saved. Heat closed.");
+      return true;
+    } catch {
+      toast.error(NO_ANSWER);
+      return false;
     }
-    setClosed({ closedAt, closedBy: actor });
-    // A closed heat's results are published.
-    await refreshLeagueResults(leagueId).catch(() => {});
-
-    toast.success("Reconciliation saved. Heat closed.");
   }
 
   /**
-   * Reopens the heat, so its capture screens take captures again. The
-   * database clears the close and audits the reason together, or neither
-   * (ADR 0001). When it fails, the dialog stays open with the reason in it.
+   * Reopens the heat, so its capture screens take captures again. When it
+   * fails, the dialog stays open with the reason in it.
    */
   async function handleReopen() {
     const reason = reopenReason.trim();
     if (!reason) return;
     setReopenBusy(true);
     try {
-      const { error } = await createClient().rpc("reopen_heat", {
-        target_league_id: leagueId,
-        target_run_heat: runHeat,
-        reason,
-      });
-      if (error) {
-        toast.error(error.message);
+      const result = await reopenHeat(leagueId, runHeat, reason);
+      if ("error" in result) {
+        toast.error(result.error);
         return;
       }
-      setClosed(OPEN_HEAT);
-      await refreshLeagueResults(leagueId).catch(() => {});
+      setClosed(result.closed);
       setReopening(false);
       setReopenReason("");
       toast.success("Heat reopened. Its capture screens take captures again.");
+    } catch {
+      toast.error(NO_ANSWER);
     } finally {
       setReopenBusy(false);
     }
