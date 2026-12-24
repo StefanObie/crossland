@@ -12,7 +12,7 @@ import {
   type SavedMedal,
 } from "./board";
 
-/** What league_medals (supabase/schemas/core.sql) returns. */
+/** What league_medals (supabase/schemas/) returns. */
 interface LeagueMedals {
   pool_length_m: PoolLength;
   athletes: MedalAthleteRow[];

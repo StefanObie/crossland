@@ -7,7 +7,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { PoolLength } from "./points";
 import type { ResultsAthleteRow, ResultsPointsRow } from "./shape";
 
-/** What league_results (supabase/schemas/core.sql) returns. */
+/** What league_results (supabase/schemas/) returns. */
 export interface LeagueResults {
   league_id: number;
   name: string;
