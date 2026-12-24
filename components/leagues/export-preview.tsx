@@ -73,6 +73,7 @@ export function ExportPreview({
   const missingSwim = rows.filter((row) => row.swimTime === null).length;
   const missingRun = rows.filter((row) => row.runTime === null).length;
   const notInXml = rows.filter((row) => !hasBothTimes(row)).length;
+  const xmlIsEmpty = notInXml === rows.length;
   const nonOk = rows.filter(
     (row) => isFlagged(row.swimStatus) || isFlagged(row.runStatus),
   ).length;
@@ -117,7 +118,12 @@ export function ExportPreview({
         </div>
 
         <div className="flex gap-2">
-          {notInXml < rows.length ? (
+          {xmlIsEmpty ? (
+            <Button disabled>
+              <DownloadIcon />
+              Download XML
+            </Button>
+          ) : (
             <Button asChild>
               <a
                 href={leagueAddress({ associationId, leagueId }, "export-xml")}
@@ -125,11 +131,6 @@ export function ExportPreview({
                 <DownloadIcon />
                 Download XML
               </a>
-            </Button>
-          ) : (
-            <Button disabled>
-              <DownloadIcon />
-              Download XML
             </Button>
           )}
           <Button asChild variant="outline">

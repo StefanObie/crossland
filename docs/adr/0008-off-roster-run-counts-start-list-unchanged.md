@@ -12,6 +12,6 @@ On race day athletes regularly run in a heat other than the one their Start list
 ## Consequences
 
 - When an athlete has Run results in more than one Closed heat, one rule picks the one that counts: an ok Run result beats one that isn't ok (DNS, DNF, DQ), then the roster heat, then the lowest-numbered heat. The public results, the Medals screen and the export all use it.
-- An athlete whose roster heat is open but who has a Run result in a Closed heat is exported with that result: always in the Excel file, and in the XML when they also have a swim time, because SA Biathlon's system refuses a result with only one time. Only an athlete with no Run result in a Closed heat is counted as left out because their heat is open (ADR 0001).
+- An athlete whose roster heat is open but who has a Run result in a Closed heat is exported with that result. The Excel file holds everyone exported who has at least one time, and the XML only those with both a swim and a run time, because SA Biathlon's system refuses a result with only one. Only an athlete with no Run result in a Closed heat is counted as left out because their heat is open (ADR 0001).
 - The export preview marks an exported Off-roster run with the heat it came from and lists any other Closed heats the athlete has Run results in, so an Official can catch a Reconciliation mistake before submitting.
 - A run time can change after export when the athlete's roster heat closes later with an ok Run result.

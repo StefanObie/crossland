@@ -52,6 +52,9 @@ export interface ExportSelection {
  * if they have at least one of the two times. Both kinds of left-out athlete
  * are counted, separately, not exported.
  *
+ * These are the rows of the Excel file and the preview. The XML holds fewer:
+ * see selectXmlRows.
+ *
  * Status is never used to filter or blank a time — see buildResultsXml.
  */
 export function selectExportRows({
