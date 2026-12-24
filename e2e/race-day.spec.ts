@@ -15,19 +15,19 @@ const FINISHERS = [
     athleteNo: 90102,
     name: "Bruno Pretend",
     ageCategory: "U/15 BOYS",
-    results: "Boys/Men",
+    resultsTab: "Boys/Men",
   },
   {
     athleteNo: 90103,
     name: "Cora Madeup",
     ageCategory: "MASTERS 70+ WOMEN",
-    results: "Girls/Ladies",
+    resultsTab: "Girls/Ladies",
   },
   {
     athleteNo: 90101,
     name: "Ada Fictional",
     ageCategory: "U/15 GIRLS",
-    results: "Girls/Ladies",
+    resultsTab: "Girls/Ladies",
   },
 ];
 
@@ -48,6 +48,7 @@ test("a biathlon race day, from a new League to its public results", async ({
 
   await test.step("The Admin creates a League and imports its start list", async () => {
     const admin = await openPhone(browser, signedIn);
+    await admin.goto("/associations");
     await admin.getByRole("button", { name: "New league" }).click();
     await admin.getByLabel("League name").fill(league);
     await admin.getByLabel("Date").fill(today);
@@ -76,16 +77,15 @@ test("a biathlon race day, from a new League to its public results", async ({
   // screen sends its captures for as long as it is open.
   const times = await test.step("The Timer records each finish", async () => {
     const timer = await openPhone(browser, signedIn);
-    await openScreen(timer, league, "Timer");
-    await timer.getByRole("link", { name: "1", exact: true }).click();
+    await openHeat(timer, league, "Timer");
     await timer.getByRole("button", { name: "Start heat" }).click();
 
     const recorded: string[] = [];
-    for (const seq of FINISHERS.keys()) {
+    for (const index of FINISHERS.keys()) {
       await timer.getByRole("button", { name: "Record finish" }).click();
       const capture = timer
         .getByRole("listitem")
-        .filter({ hasText: `#${seq + 1} ` });
+        .filter({ hasText: `#${index + 1} ` });
       await expect(capture).toBeVisible();
       const time = /\d{2}:\d{2}\.\d{2}/.exec(await capture.innerText());
       recorded.push(time?.[0] ?? "no time");
@@ -96,8 +96,7 @@ test("a biathlon race day, from a new League to its public results", async ({
 
   await test.step("The Position screen records who finished", async () => {
     const position = await openPhone(browser, signedIn);
-    await openScreen(position, league, "Position");
-    await position.getByRole("link", { name: "1", exact: true }).click();
+    await openHeat(position, league, "Position");
     for (const [index, { athleteNo, name }] of FINISHERS.entries()) {
       await position.getByPlaceholder("Athlete number").fill(`${athleteNo}`);
       await position.getByRole("button", { name: "Record" }).click();
@@ -111,8 +110,7 @@ test("a biathlon race day, from a new League to its public results", async ({
   let resultsAddress = "";
 
   await test.step("The Official saves the Reconciliation", async () => {
-    await openScreen(official, league, "Reconcile");
-    await official.getByRole("link", { name: "1", exact: true }).click();
+    await openHeat(official, league, "Reconcile");
     await expect(official.getByText("Run heat 1 ·")).toBeVisible();
     // The captures arrive from the other phones, and the screen asks for a
     // refresh to load them.
@@ -123,6 +121,13 @@ test("a biathlon race day, from a new League to its public results", async ({
       await official.reload();
       await expect(complete).toHaveCount(FINISHERS.length, { timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
+
+    // Opened before the save as well, because the results page is cached: the
+    // save has to refresh it.
+    const link = official.getByRole("link", { name: "View public results" });
+    resultsAddress = (await link.getAttribute("href")) ?? "";
+    await spectator.goto(resultsAddress);
+    await expect(spectator.getByText("0 of 1 run heats closed")).toBeVisible();
 
     await official.getByRole("button", { name: "Save and close heat" }).click();
     await expect(
@@ -137,9 +142,6 @@ test("a biathlon race day, from a new League to its public results", async ({
         }),
       ).toBeVisible();
     }
-
-    const link = official.getByRole("link", { name: "View public results" });
-    resultsAddress = (await link.getAttribute("href")) ?? "";
   });
 
   await test.step("The Medals screen opens for the League", async () => {
@@ -163,8 +165,8 @@ test("a biathlon race day, from a new League to its public results", async ({
     await expect(spectator.getByText("1 of 1 run heats closed")).toBeVisible();
 
     const shown: string[] = [];
-    for (const [index, { name, results }] of FINISHERS.entries()) {
-      await spectator.getByRole("button", { name: results }).click();
+    for (const [index, { name, resultsTab }] of FINISHERS.entries()) {
+      await spectator.getByRole("button", { name: resultsTab }).click();
       await expect(
         spectator.getByRole("listitem").filter({ hasText: name }),
       ).toContainText(times[index]);
@@ -174,7 +176,8 @@ test("a biathlon race day, from a new League to its public results", async ({
     const data = (await Promise.all(loaded)).join("\n");
     for (const { name } of FINISHERS) expect(data).toContain(name);
 
-    // Points can hold the same digits, but always with decimals.
+    // The year correct_athlete_age stores for this age (ADR 0007). Points can
+    // hold the same digits, but always with decimals.
     const birthYear = Number(today.slice(0, 4)) - AGED.age;
     const leak = new RegExp(`birth|(?<![\\d.])${birthYear}(?![\\d.])`, "i");
     expect(shown.join("\n")).not.toMatch(leak);
@@ -184,12 +187,10 @@ test("a biathlon race day, from a new League to its public results", async ({
 
 type SignedIn = BrowserContextOptions["storageState"];
 
-/** Opens the app on another phone, signed in and with nothing stored on it. */
+/** Another phone, signed in and with nothing stored on it. */
 async function openPhone(browser: Browser, signedIn: SignedIn): Promise<Page> {
   const phone = await browser.newContext({ storageState: signedIn });
-  const page = await phone.newPage();
-  await page.goto("/associations");
-  return page;
+  return phone.newPage();
 }
 
 /** Goes to one of a League's race-day screens, by way of the Association. */
@@ -197,6 +198,12 @@ async function openScreen(page: Page, league: string, screen: string) {
   await page.goto("/associations");
   await page.getByRole("link", { name: league }).click();
   await page.getByRole("link", { name: screen, exact: true }).click();
+}
+
+/** Goes to one of a League's heat screens, for its only heat. */
+async function openHeat(page: Page, league: string, screen: string) {
+  await openScreen(page, league, screen);
+  await page.getByRole("link", { name: "1", exact: true }).click();
 }
 
 function startListCsv(): string {
