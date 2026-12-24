@@ -128,6 +128,8 @@ test("a biathlon race day, from a new League to its public results", async ({
     await expect(
       official.getByText("Reconciliation saved. Heat closed."),
     ).toBeVisible();
+    // Shows what was saved, and not what this phone still remembers.
+    await official.reload();
     for (const [index, { athleteNo, name }] of FINISHERS.entries()) {
       await expect(
         official.getByRole("row", {
@@ -157,6 +159,8 @@ test("a biathlon race day, from a new League to its public results", async ({
     await expect(
       spectator.getByRole("heading", { name: league }),
     ).toBeVisible();
+
+    await expect(spectator.getByText("1 of 1 run heats closed")).toBeVisible();
 
     const shown: string[] = [];
     for (const [index, { name, results }] of FINISHERS.entries()) {
