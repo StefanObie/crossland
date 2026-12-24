@@ -61,7 +61,6 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 | `npm run db:migrate`              | Apply pending migrations                                                           |
 | `npm run db:types`                | Regenerate `lib/supabase/database.types.ts` from the local DB                      |
 | `npm run sign-in <role>`          | Open a phone-sized browser signed in as a seeded user                              |
-| `npm run test:race-day`           | Play through a whole race day in a browser. See below                              |
 | `npm run env:local`               | Write `.env.local` from the running local Supabase; never replaces an existing one |
 | `npm run db:start`                | Start local Supabase without Studio, the mail inbox and other extras               |
 | `npm run format`                  | Format every file with oxfmt. A commit already formats its staged files            |
@@ -79,6 +78,7 @@ CI runs each of these checks with the same command:
 | `npm run db:check`            | Differences between `supabase/schemas/` and the migrations, grants included. Needs Docker |
 | `npm run db:check-grants`     | A policy without the grant it needs                                                       |
 | `npm run build`               | A broken production build. Needs local Supabase running                                   |
+| `npm run test:race-day`       | A race day that no longer works from start to finish. See below                           |
 | `npm run check:personal-data` | Data files, contact details and ID numbers. Also runs before each push                    |
 
 `npm run test:race-day` needs local Supabase running with its seed data, and `.env.local`. It builds the app, starts it on port 3100, plays the race day with [Playwright](https://playwright.dev) and stops the app again. It needs a browser once: `npx playwright install chromium`. Each run leaves a Public League named "Race day" and a number in the local database, dated today, with athletes 90101 to 90103.
