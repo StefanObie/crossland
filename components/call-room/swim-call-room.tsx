@@ -30,7 +30,7 @@ import {
   type SwimCheckInFacts,
 } from "@/lib/call-room/swim-call-room";
 import { createClient } from "@/lib/supabase/client";
-import { parseBibPayload } from "@/lib/scan/payload";
+import { parseAthleteNo, parseBibPayload } from "@/lib/scan/payload";
 
 /**
  * The Call room screen for a swim heat. Information only: a swim check-in
@@ -131,8 +131,8 @@ export function SwimCallRoom({
 
   async function handleManualSubmit() {
     setInputError(null);
-    const athleteNo = Number(athleteNoInput.trim());
-    if (!athleteNoInput.trim() || !Number.isInteger(athleteNo)) {
+    const athleteNo = parseAthleteNo(athleteNoInput);
+    if (athleteNo === null) {
       setInputError("Enter a valid athlete number.");
       return;
     }
