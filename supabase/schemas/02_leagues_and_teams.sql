@@ -563,8 +563,9 @@ alter table league
   );
 
 -- The Featured league for the home page: the Public League with the latest
--- date on or before today (South African time), across all Associations,
--- the newest League winning a tie on date. No row when none qualifies.
+-- date on or before today (South African time), across the Associations that
+-- may be featured and whose results aren't hidden (#93), the newest League
+-- winning a tie on date. No row when none qualifies.
 -- Protected and Private Leagues are never returned. security definer so anon
 -- needs no access to the tables.
 create function public.featured_league()
@@ -577,7 +578,10 @@ as $$
   select l.name, o.name, l.league_date, l.results_slug
   from public.league l
   join public.organization o on o.id = l.organization_id
+  join public.association a on a.id = l.association_id
   where l.visibility = 'public'
+    and a.may_be_featured
+    and not a.results_hidden
     and l.league_date <= (now() at time zone 'Africa/Johannesburg')::date
   order by l.league_date desc, l.id desc
   limit 1;

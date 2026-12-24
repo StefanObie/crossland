@@ -67,7 +67,7 @@ _Avoid_: Crew, staff, volunteers
 An Organization's standard League team, copied onto a League when it is created. Later changes to the Default team do not reach existing Leagues.
 
 **Visibility**:
-Who can see a League and its published results without signing in: Public (anyone), Protected (anyone holding the Results link) or Private (no one). Only a Public League is on its Association's public list of Leagues and counts towards an Athlete page. It never grants access to operational data.
+Who can see a League and its published results without signing in: Public (anyone), Protected (anyone holding the Results link) or Private (no one). Only a Public League is on its Association's public list of Leagues and counts towards an Athlete page. It never grants access to operational data. While the maintainer has hidden an Association's results, no one can see the published results of any of its Leagues, whatever their Visibility.
 _Avoid_: Privacy, sharing
 
 **Results slug**:
@@ -79,7 +79,7 @@ The unguessable link that shows a Protected League's results. An Admin can regen
 _Avoid_: Share link, secret URL
 
 **Featured league**:
-The Public League with the latest date on or before today, across the Associations the maintainer has picked, shown on the home page with a link to its results. So the League hosted today is featured when there is one, labelled "Today"; otherwise the most recent one is, labelled "Latest results". When no League qualifies, nothing is featured.
+The Public League with the latest date on or before today, across the Associations the maintainer has picked and whose results aren't hidden, shown on the home page with a link to its results. So the League hosted today is featured when there is one, labelled "Today"; otherwise the most recent one is, labelled "Latest results". When no League qualifies, nothing is featured.
 _Avoid_: Current league, latest league
 
 ### Athletes

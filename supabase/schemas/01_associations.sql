@@ -32,6 +32,12 @@ create table association (
   -- user's account.
   responsibility_accepted_by uuid,
   responsibility_accepted_at timestamptz,
+  -- The maintainer's two switches (#93), changed in the Supabase dashboard:
+  -- the browser has no update grant here. league_results and featured_league
+  -- read them. A hidden Association is never featured, whatever
+  -- may_be_featured says. The app caches both answers for up to an hour.
+  results_hidden boolean not null default false,
+  may_be_featured boolean not null default false,
   constraint association_responsibility_check
     check ((responsibility_accepted_by is null) = (responsibility_accepted_at is null))
 );
