@@ -7,6 +7,8 @@ import {
 } from "@playwright/test";
 
 import { leagueToday } from "../lib/leagues/today";
+import { query, runSql } from "./run-sql";
+import { signedInAs } from "./signed-in";
 
 // Invented athletes, in the order they finish. The start list has them in
 // another order, so a time that lands on the wrong athlete is noticed.
@@ -224,6 +226,111 @@ test("a biathlon race day, from a new League to its public results", async ({
   });
 });
 
+// The Call room tests use the seeded League, as its Caller. Athletes 90001 and
+// 90002 are in run heat 1, and 90011 and 90012 in run heat 2. Athlete 90021 is
+// in swim heat 3.
+const SEEDED_LEAGUE = 1;
+const UMAR = "#90021 Umar Fictional";
+
+test.describe("Call room", () => {
+  test.use({ storageState: signedInAs("caller") });
+
+  // Before each test too, because a run that was stopped leaves its rows.
+  test.beforeEach(clearCheckIns);
+  test.afterAll(clearCheckIns);
+
+  test("the camera ignores tags while a run heat question is open", async ({
+    page,
+  }) => {
+    await standInForCamera(page);
+    await openCallRoom(page, "1");
+    const question = page.getByRole("alertdialog");
+
+    await showTag(page, 90011);
+    await expect(question).toContainText("#90011");
+
+    // One of another heat would change the question, and one of this heat
+    // would be checked in.
+    await showTag(page, 90012);
+    await showTag(page, 90001);
+    await expect(question).toContainText("#90011");
+    expect(checkIns("call_room_check_in")).toEqual([]);
+
+    // Cancelled: the camera reads on, without a tap.
+    await showTag(page, 90012);
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(question).toContainText("#90012");
+
+    // Answered: the same.
+    await showTag(page, null);
+    await question.getByRole("button", { name: "Check in here" }).click();
+    await expect(question).toBeHidden();
+    await showTag(page, 90002);
+    await expect
+      .poll(() => checkIns("call_room_check_in"))
+      .toEqual([
+        [90002, 1],
+        [90012, 1],
+      ]);
+  });
+
+  test("a swim Undo that changed nothing says so", async ({ page }) => {
+    await missOtherPhones(page);
+    await openCallRoom(page, "swim/3");
+    await enterAtCallRoom(page, 90021);
+    const umar = swimRow(page);
+    await expect(umar.getByLabel("Checked in")).toBeVisible();
+
+    await undoneElsewhereBefore(page, "DELETE");
+    await umar.getByRole("button", { name: "Undo" }).click();
+
+    await expect(page.getByText(`${UMAR} was already undone.`)).toBeVisible();
+    await expect(umar.getByLabel("Checked in")).toBeHidden();
+    await enterAtCallRoom(page, 90021);
+    await expect(umar.getByLabel("Checked in")).toBeVisible();
+    expect(checkIns("swim_call_room_check_in")).toEqual([[90021, 3]]);
+  });
+
+  test("a swim move that changed nothing says so", async ({ page }) => {
+    await missOtherPhones(page);
+    await checkInAtSwimHeat4(page);
+    await openCallRoom(page, "swim/3");
+    await enterAtCallRoom(page, 90021);
+
+    await undoneElsewhereBefore(page, "PATCH");
+    await page.getByRole("button", { name: "Check in here" }).click();
+
+    await expect(
+      page.getByText(`${UMAR} is no longer checked in. Check them in again.`),
+    ).toBeVisible();
+    const umar = swimRow(page);
+    await expect(umar.getByLabel("Checked in")).toBeHidden();
+    expect(checkIns("swim_call_room_check_in")).toEqual([]);
+
+    await enterAtCallRoom(page, 90021);
+    await expect(umar.getByLabel("Checked in")).toBeVisible();
+    expect(checkIns("swim_call_room_check_in")).toEqual([[90021, 3]]);
+  });
+
+  test("a swim move and Undo that do change something", async ({ page }) => {
+    await missOtherPhones(page);
+    await checkInAtSwimHeat4(page);
+    await openCallRoom(page, "swim/3");
+    const umar = swimRow(page);
+
+    await enterAtCallRoom(page, 90021);
+    await page.getByRole("button", { name: "Check in here" }).click();
+    await expect(page.getByText(`Checked in: ${UMAR}`)).toBeVisible();
+    await expect(umar.getByLabel("Checked in")).toBeVisible();
+    expect(checkIns("swim_call_room_check_in")).toEqual([[90021, 3]]);
+
+    await umar.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`Undone: ${UMAR}`)).toBeVisible();
+    await expect(umar.getByLabel("Checked in")).toBeHidden();
+    expect(checkIns("swim_call_room_check_in")).toEqual([]);
+  });
+});
+
 type SignedIn = BrowserContextOptions["storageState"];
 
 /** Another phone, signed in and with nothing stored on it. */
@@ -243,6 +350,122 @@ async function openScreen(page: Page, league: string, screen: string) {
 async function openHeat(page: Page, league: string, screen: string) {
   await openScreen(page, league, screen);
   await page.getByRole("link", { name: "1", exact: true }).click();
+}
+
+/** Opens a Call room heat of the seeded League: "1", or "swim/3". */
+async function openCallRoom(page: Page, heat: string) {
+  const [{ association_id }] = query<{ association_id: number }>(
+    `select association_id from league where id = ${SEEDED_LEAGUE}`,
+  );
+  await page.goto(
+    `/associations/${association_id}/leagues/${SEEDED_LEAGUE}/call-room/${heat}`,
+  );
+}
+
+/** Typed instead of scanned. */
+async function enterAtCallRoom(page: Page, athleteNo: number) {
+  await page.getByPlaceholder("Athlete number").fill(`${athleteNo}`);
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+}
+
+/** Checks athlete 90021 in at swim heat 4, which isn't their own. */
+async function checkInAtSwimHeat4(page: Page) {
+  await openCallRoom(page, "swim/4");
+  await enterAtCallRoom(page, 90021);
+  await page.getByRole("button", { name: "Check in here" }).click();
+  await expect(page.getByText(`Checked in: ${UMAR}`)).toBeVisible();
+}
+
+/** Athlete 90021 in the list of swim heat 3. A message can name them too. */
+function swimRow(page: Page) {
+  return page.getByRole("listitem").filter({ hasText: "Lane 5" });
+}
+
+/** Keeps the phone from hearing of changes made after it loaded the page. */
+async function missOtherPhones(page: Page) {
+  await page.routeWebSocket(/\/realtime\//, () => {});
+}
+
+/** Another phone undoes the swim check-in just before `method` arrives. */
+async function undoneElsewhereBefore(page: Page, method: "DELETE" | "PATCH") {
+  await page.route("**/rest/v1/swim_call_room_check_in*", async (route) => {
+    if (route.request().method() === method) {
+      runSql(
+        `delete from swim_call_room_check_in where league_id = ${SEEDED_LEAGUE} and athlete_no = 90021`,
+      );
+    }
+    await route.continue();
+  });
+}
+
+/**
+ * A camera that sees the tag `showTag` holds up to it. Must be called before
+ * the page loads.
+ */
+async function standInForCamera(page: Page) {
+  await page.addInitScript(() => {
+    const camera = { tag: null as string | null, reads: 0 };
+    Object.assign(window, { camera });
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      // A canvas only streams the frames drawn on it.
+      const draw = () => {
+        context?.fillRect(0, 0, canvas.width, canvas.height);
+        requestAnimationFrame(draw);
+      };
+      draw();
+      return canvas.captureStream();
+    };
+    Object.assign(window, {
+      BarcodeDetector: class {
+        async detect() {
+          camera.reads += 1;
+          return camera.tag === null ? [] : [{ rawValue: camera.tag }];
+        }
+      },
+    });
+  });
+}
+
+/**
+ * Holds an athlete's Race tag up to the camera, or none. Returns after a few
+ * reads of it, which gives the screen time to react.
+ */
+async function showTag(page: Page, athleteNo: number | null) {
+  const before = await page.evaluate(
+    (tag) => {
+      const { camera } = window as unknown as {
+        camera: { tag: string | null; reads: number };
+      };
+      camera.tag = tag;
+      return camera.reads;
+    },
+    athleteNo === null ? null : `BCL-${athleteNo}`,
+  );
+  await page.waitForFunction(
+    (reads) =>
+      (window as unknown as { camera: { reads: number } }).camera.reads > reads,
+    before + 2,
+  );
+}
+
+/** The seeded League's check-ins: athlete number and heat. */
+function checkIns(table: "call_room_check_in" | "swim_call_room_check_in") {
+  const heat = table === "call_room_check_in" ? "run_heat" : "swim_heat";
+  const rows = query<{ athlete_no: number; heat: number }>(
+    `select athlete_no, ${heat} as heat from ${table} where league_id = ${SEEDED_LEAGUE} order by athlete_no`,
+  );
+  return rows.map((row) => [row.athlete_no, row.heat]);
+}
+
+/** Takes away the check-ins these tests make. */
+function clearCheckIns() {
+  for (const table of ["call_room_check_in", "swim_call_room_check_in"]) {
+    runSql(
+      `delete from ${table} where league_id = ${SEEDED_LEAGUE} and athlete_no in (90001, 90002, 90011, 90012, 90021)`,
+    );
+  }
 }
 
 /** The finishers in the order of their swim lanes. */

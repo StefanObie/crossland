@@ -286,7 +286,7 @@ export function CallRoom({
       ) : (
         <QrScanner
           onDetect={(text) => void handleScanDetect(text)}
-          paused={false}
+          paused={pending !== null}
           awake={camera.awake}
           onWake={camera.wake}
         />

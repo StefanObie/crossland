@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-
 import {
   expect,
   test,
@@ -7,6 +5,9 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+
+import { query, runSql } from "./run-sql";
+import { signedInAs } from "./signed-in";
 
 // The seeded heat that hasn't started, with athletes 90021 to 90028.
 const LEAGUE_ID = 1;
@@ -391,21 +392,6 @@ test.describe("Position screen", () => {
   });
 });
 
-function signedInAs(role: string) {
-  return async (
-    { baseURL }: { baseURL: string | undefined },
-    provide: (state: SignedInState) => Promise<void>,
-  ) => {
-    // Imported here, because Playwright can't load an ES module at the top.
-    const { signedInState } = await import("../scripts/sign-in.mjs");
-    await provide(await signedInState(role, baseURL));
-  };
-}
-
-type SignedInState = Awaited<
-  ReturnType<(typeof import("../scripts/sign-in.mjs"))["signedInState"]>
->;
-
 async function openHeat(phone: Page, screen: "timer" | "position") {
   const [league] = query<{ association_id: number }>(
     `select association_id from league where id = ${LEAGUE_ID}`,
@@ -614,21 +600,4 @@ function clearHeat() {
   for (const table of ["time_capture", "position_capture", "league_race"]) {
     runSql(`delete from ${table} where ${inHeat}`);
   }
-}
-
-function query<Row>(select: string): Row[] {
-  return JSON.parse(runSql(select));
-}
-
-/**
- * Runs SQL on the local database. The tests can't go through the API: it lets
- * nobody delete a capture. Without `--agent no`, the output has another shape
- * when an AI agent runs the tests.
- */
-function runSql(sql: string): string {
-  return execFileSync(
-    "npx",
-    ["supabase", "db", "query", "--agent", "no", "--output", "json", sql],
-    { stdio: ["ignore", "pipe", "pipe"] },
-  ).toString();
 }
