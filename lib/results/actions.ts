@@ -173,7 +173,7 @@ export async function regenerateResultsLink(
  * says the League's published results have changed. Anyone on the League's
  * team can call it, and all it does is expire a cache entry.
  */
-export async function publishLeagueResults(leagueId: number): Promise<void> {
+export async function refreshLeagueResults(leagueId: number): Promise<void> {
   const supabase = await createClient();
   const league = await currentSettings(supabase, leagueId);
   if (league) publishedResultsChanged(leagueId);

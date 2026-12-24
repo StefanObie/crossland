@@ -14,29 +14,24 @@ const FINISHERS = [
   {
     athleteNo: 90102,
     name: "Bruno Pretend",
+    swimTime: "00:28.45",
     ageCategory: "U/15 BOYS",
     resultsTab: "Boys/Men",
   },
   {
     athleteNo: 90103,
     name: "Cora Madeup",
+    swimTime: "00:44.10",
     ageCategory: "MASTERS 70+ WOMEN",
     resultsTab: "Girls/Ladies",
   },
   {
     athleteNo: 90101,
     name: "Ada Fictional",
+    swimTime: "00:31.20",
     ageCategory: "U/15 GIRLS",
     resultsTab: "Girls/Ladies",
   },
-];
-
-// Invented swim times, by Athlete number, in the swim lane order of the start
-// list.
-const SWIMS = [
-  { athleteNo: 90101, time: "00:31.20" },
-  { athleteNo: 90102, time: "00:28.45" },
-  { athleteNo: 90103, time: "00:44.10" },
 ];
 
 // Given an age, so that there is a birth year the results could leak.
@@ -201,7 +196,7 @@ test("a biathlon race day, from a new League to its public results", async ({
       .getByRole("button", { name: FINISHERS[0].resultsTab })
       .click();
     await expect(athlete).toBeVisible();
-    await expect(spectator.getByText(SWIMS[1].time)).toBeHidden();
+    await expect(spectator.getByText(FINISHERS[0].swimTime)).toBeHidden();
 
     await openScreen(official, league, "League settings");
     await official.getByRole("link", { name: "Swim import" }).click();
@@ -220,12 +215,11 @@ test("a biathlon race day, from a new League to its public results", async ({
     await expect(official.getByText("Saved 3 swim results.")).toBeVisible();
 
     await spectator.reload();
-    for (const { athleteNo, name, resultsTab } of FINISHERS) {
-      const swim = SWIMS.find((s) => s.athleteNo === athleteNo)!;
+    for (const { name, resultsTab, swimTime } of FINISHERS) {
       await spectator.getByRole("button", { name: resultsTab }).click();
       await expect(
         spectator.getByRole("listitem").filter({ hasText: name }),
-      ).toContainText(swim.time);
+      ).toContainText(swimTime);
     }
   });
 });
@@ -251,10 +245,20 @@ async function openHeat(page: Page, league: string, screen: string) {
   await page.getByRole("link", { name: "1", exact: true }).click();
 }
 
+/** The finishers in the order of their swim lanes. */
+function byLane() {
+  return FINISHERS.toSorted((a, b) => a.athleteNo - b.athleteNo);
+}
+
 function startListCsv(): string {
-  const rows = FINISHERS.toSorted((a, b) => a.athleteNo - b.athleteNo).map(
-    (a, index) => [a.ageCategory, a.name, a.athleteNo, 1, 1, index + 1],
-  );
+  const rows = byLane().map((a, index) => [
+    a.ageCategory,
+    a.name,
+    a.athleteNo,
+    1,
+    1,
+    index + 1,
+  ]);
   return [
     "Age Category,Athlete name,Athlete No,Run Heat,Swim Heat,Swim Lane",
     ...rows.map((row) => row.join(",")),
@@ -263,10 +267,9 @@ function startListCsv(): string {
 
 /** A Time Drops export of the start list's only swim heat. */
 function swimResults(): string {
-  const lanes = SWIMS.map(({ athleteNo, time }, index) => {
-    const { name } = FINISHERS.find((a) => a.athleteNo === athleteNo)!;
+  const lanes = byLane().map(({ athleteNo, name, swimTime }, index) => {
     const swimmer = `${name} (${athleteNo})`.padEnd(30);
-    return `   ${index + 1}      ${index + 1}  ${swimmer}  ${time}`;
+    return `   ${index + 1}      ${index + 1}  ${swimmer}  ${swimTime}`;
   });
   return [
     "Event #1   Heat 1    Race 1      Open 25 SC Meter Freestyle    (Start: 14:05:47)",
