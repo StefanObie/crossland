@@ -597,7 +597,7 @@ describe("inserting and removing a time or an athlete", () => {
     ]);
   });
 
-  it("doesn't call a moved Run result that no Capture accounts for the official's", () => {
+  it("keeps the 'Saved, no capture' label on a moved Run result", () => {
     const opened = openReconciliation({
       saved: [],
       positions,

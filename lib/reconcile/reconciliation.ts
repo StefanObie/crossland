@@ -240,17 +240,22 @@ export function voidedCapture(
 }
 
 /**
+ * Whether a row is only a Run result saved before Reconciliations were
+ * stored: it stops being one while a Capture is on it.
+ */
+export function isSavedWithoutCapture(row: WorkingRow): boolean {
+  return Boolean(row.savedWithoutCapture) && !row.position && !row.time;
+}
+
+/**
  * What a row changed from its Captures, so the official can see what was
  * captured and what they made of it ("Scanned #12 → #34"). A row with no
  * Captures is labelled as one the official added, or as a Run result saved
  * before Reconciliations were stored that no Capture accounts for.
  */
 export function rowChanges(row: WorkingRow): string[] {
-  if (!row.position && !row.time) {
-    return [
-      row.savedWithoutCapture ? "Saved, no capture" : "Added by official",
-    ];
-  }
+  if (isSavedWithoutCapture(row)) return ["Saved, no capture"];
+  if (!row.position && !row.time) return ["Added by official"];
   const changes: string[] = [];
   if (row.position && row.position.athleteNo !== row.athleteNo) {
     const scanned =
@@ -322,7 +327,11 @@ function timeOf(row: WorkingRow): RowTime {
   };
 }
 
-function emptyRow(): WorkingRow {
+/**
+ * A row with neither a time nor an athlete. Its id is always new: a Capture
+ * can leave a row and be added again while that row stays.
+ */
+export function emptyRow(): WorkingRow {
   return { localId: `added-${ulid()}`, ...NO_ATHLETE, ...NO_TIME };
 }
 
@@ -386,7 +395,7 @@ export function insertAthlete(rows: WorkingRow[], index: number): WorkingRow[] {
   );
 }
 
-/** Puts an empty row at `index`, for a finisher neither stream captured. */
+/** Puts an empty row at `index`, for a finisher with no Capture. */
 export function insertRow(rows: WorkingRow[], index: number): WorkingRow[] {
   return rows.toSpliced(index, 0, emptyRow());
 }

@@ -61,9 +61,11 @@ import {
   type WorkingRow,
 } from "@/lib/reconcile/join";
 import {
+  emptyRow,
   insertAthlete,
   insertRow,
   insertTime,
+  isSavedWithoutCapture,
   openReconciliation,
   reconciliationPayload,
   removeAthlete,
@@ -542,16 +544,13 @@ export function Reconcile({
     setRows((prev) => [
       ...prev,
       {
-        localId: `added-${position.id}`,
+        ...emptyRow(),
         position,
-        time: null,
         athleteNo: position.athleteNo,
         athleteName:
           position.athleteNo === null
             ? null
             : (associationNames.get(position.athleteNo) ?? null),
-        runTime: null,
-        status: "ok",
       },
     ]);
   }
@@ -560,13 +559,9 @@ export function Reconcile({
     setRows((prev) => [
       ...prev,
       {
-        localId: `added-${time.id}`,
-        position: null,
+        ...emptyRow(),
         time,
-        athleteNo: null,
-        athleteName: null,
         runTime: time.isPlaceholder ? null : time.elapsedTime,
-        status: "ok",
       },
     ]);
   }
@@ -810,8 +805,7 @@ export function Reconcile({
           {rows.map((row, index) => {
             const mismatch = mismatchFor(row);
             const changes = rowChanges(row);
-            const savedOnly =
-              row.savedWithoutCapture && !row.position && !row.time;
+            const savedOnly = isSavedWithoutCapture(row);
             const voided = voidedCapture(row, positionFacts, timeFacts);
             const rowNotes = notes.byRow.get(row.localId);
             const rowHints =

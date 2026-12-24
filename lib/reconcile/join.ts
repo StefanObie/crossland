@@ -17,8 +17,8 @@ export interface WorkingRow {
   runTime: string | null;
   status: RunStatus;
   /**
-   * A Run result saved before Reconciliations were stored, whose athlete no
-   * Capture accounts for (ADR 0006).
+   * The row's athlete or time, or both, is from a Run result saved before
+   * Reconciliations were stored that no Capture accounts for (ADR 0006).
    */
   savedWithoutCapture?: boolean;
 }
