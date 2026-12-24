@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(16);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -50,6 +50,16 @@ select results_eq(
 select lives_ok(
   $$ insert into league (name, league_date, season, association_id) select 'First League', '2026-01-01', 2026, id from created $$,
   'as its Admin, the creator can create a League in it'
+);
+select results_eq(
+  $$ select name from organization where association_id = (select id from created) $$,
+  $$ values ('Association C') $$,
+  'the new Association has one Organization with the same name'
+);
+select results_eq(
+  $$ select l.name, o.name from league l join organization o on o.id = l.organization_id $$,
+  $$ values ('First League', 'Association C') $$,
+  'which hosts the new League'
 );
 
 ---------------------------------------------------------------------------
@@ -113,6 +123,27 @@ select is(
   (select count(*)::integer from association_member where association_id = 901),
   1,
   'Association A still has only its original Admin'
+);
+
+---------------------------------------------------------------------------
+-- When the Organization can't be made, neither is the Association.
+---------------------------------------------------------------------------
+
+alter table organization add constraint refuse_f check (name <> 'Association F');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "role": "authenticated"}';
+do $$
+begin
+  perform public.create_association('Association F');
+exception when check_violation then
+  null;
+end;
+$$;
+reset role;
+
+select is_empty(
+  $$ select 1 from association where name = 'Association F' $$,
+  'signing up creates the Association and its Organization together, or neither'
 );
 
 select * from finish();

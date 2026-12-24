@@ -18,8 +18,8 @@ create type gender as enum ('M', 'F');
 
 create type league_visibility as enum ('public', 'protected', 'private');
 
--- Associations (#10, #29). An Association runs Leagues; its Members are
--- users, and the Admin flag lives on the membership rather than being a
+-- Associations (#10, #29). Its Organizations host its Leagues; its
+-- Members are users, and the Admin flag lives on the membership rather than being a
 -- per-League Role. Signing up creates an Association (see
 -- create_association below); inviting Members comes in a later ticket.
 create table association (
@@ -41,6 +41,41 @@ alter table association_member enable row level security;
 grant select on association_member to authenticated;
 
 create index association_member_user_idx on association_member (user_id);
+
+-- Organizations (#63). An Organization hosts Leagues and belongs to one
+-- Association. For now every Association has exactly one, made along with it
+-- (association_create_organization below), and nobody can add, change or
+-- remove one from the browser. Roles are still held on the Association, so an
+-- Organization decides nothing about access.
+create table organization (
+  id integer primary key generated always as identity,
+  association_id integer not null references association (id) on delete cascade,
+  name text not null check (name <> ''),
+  unique (association_id, name),
+  -- What a League's foreign key points at, so the two Associations agree.
+  unique (id, association_id)
+);
+
+alter table organization enable row level security;
+grant select on organization to authenticated;
+
+-- A trigger rather than a step in create_association, so that no way of
+-- creating an Association can leave it without an Organization.
+create function private.create_organization_for_association()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  insert into public.organization (association_id, name)
+  values (new.id, new.name);
+  return null;
+end;
+$$;
+
+create trigger association_create_organization
+  after insert on association
+  for each row execute function private.create_organization_for_association();
 
 -- Athletes belong to an Association (ADR 0002): two Associations can use
 -- the same Athlete number for different people.
@@ -103,8 +138,10 @@ $$;
 
 revoke execute on function private.split_full_name(text) from public;
 
--- A League's Association is fixed once it's created (see
--- league_association_is_fixed below).
+-- A League's Association and Organization are fixed once it's created (see
+-- league_association_is_fixed and league_organization_is_fixed below). It
+-- keeps its Association next to its Organization because every access rule
+-- reads it. The foreign key on both columns makes sure they agree.
 create table league (
   id integer primary key generated always as identity,
   name text not null,
@@ -115,13 +152,19 @@ create table league (
   results_slug text,
   -- The pool its swim session is held in, which decides the Short course
   -- adjustment (#70).
-  pool_length_m integer not null default 25 check (pool_length_m in (25, 50))
+  pool_length_m integer not null default 25 check (pool_length_m in (25, 50)),
+  -- The default of 0 is never stored, it only lets writers leave the column
+  -- out (see league_choose_organization below).
+  organization_id integer not null default 0,
+  constraint league_organization_fkey foreign key (organization_id, association_id)
+    references organization (id, association_id)
 );
 
 alter table league enable row level security;
 grant select, insert, update, delete on league to authenticated;
 
 create index league_association_idx on league (association_id);
+create index league_organization_idx on league (organization_id);
 
 create function private.league_association_is_fixed()
 returns trigger
@@ -139,6 +182,56 @@ $$;
 create trigger league_association_is_fixed
   before update on league
   for each row execute function private.league_association_is_fixed();
+
+create function private.league_organization_is_fixed()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.organization_id is distinct from old.organization_id then
+    raise exception 'A league''s organization cannot be changed';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger league_organization_is_fixed
+  before update on league
+  for each row execute function private.league_organization_is_fixed();
+
+-- A League created without naming its Organization gets the Association's
+-- only one, and is refused when there are more. It counts the Organizations
+-- the writer can read, so it says nothing about another Association's: there
+-- the writer sees none, and RLS refuses the League itself.
+create function private.choose_league_organization()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  organization_ids integer[];
+begin
+  if coalesce(new.organization_id, 0) = 0 then
+    select array_agg(o.id) into organization_ids
+    from public.organization o
+    where o.association_id = new.association_id;
+    if cardinality(organization_ids) > 1 then
+      raise exception 'This association has more than one organization. Say which one hosts the league.'
+        using errcode = '22023';
+    end if;
+    new.organization_id := coalesce(organization_ids[1], 0);
+  end if;
+  return new;
+end;
+$$;
+
+-- Triggers on one table run in order of their names, and
+-- league_default_results_slug needs the Organization, so this name has to
+-- sort before that one.
+create trigger league_choose_organization
+  before insert on league
+  for each row execute function private.choose_league_organization();
 
 -- Rows that name an athlete (entry, position_capture, run_result,
 -- swim_result) carry their League's Association so they can reference the
@@ -398,10 +491,11 @@ revoke execute on function public.association_members(integer) from public, anon
 grant execute on function public.association_members(integer) to authenticated;
 
 -- Signing up creates an Association (#30): any signed-in user can create
--- one and becomes its only Admin. There are no insert policies on
--- association or association_member, so this security definer RPC is the
--- only way in, and it only ever adds the caller to the Association it
--- just made.
+-- one and becomes its only Admin. Its Organization is made by
+-- association_create_organization in the same transaction. There are no
+-- insert policies on association or association_member, so this security
+-- definer RPC is the only way in, and it only ever adds the caller to the
+-- Association it just made.
 create function public.create_association(association_name text)
 returns integer
 language plpgsql
@@ -529,6 +623,11 @@ create policy "Members can read their associations"
   on association for select
   to authenticated
   using (private.is_association_member(id));
+
+create policy "Members can read their associations' organizations"
+  on organization for select
+  to authenticated
+  using (private.is_association_member(association_id));
 
 create policy "Members can read their associations' memberships"
   on association_member for select
@@ -1959,12 +2058,12 @@ as $$
   select trim(both '-' from regexp_replace(lower(input), '[^a-z0-9]+', '-', 'g'));
 $$;
 
--- The default Public slug: the Association name and League name,
+-- The default Public slug: the Organization name and League name,
 -- hyphenated, with a counter (-2, -3, ...) until no League has it. Mirrors
 -- defaultSlug in lib/results/slug.ts. The unique constraint is the real
 -- guard; two Leagues created at the same moment can still race here, and
 -- the loser's insert fails and is retried.
-create function private.default_results_slug(target_association_id integer, league_name text)
+create function private.default_results_slug(target_organization_id integer, league_name text)
 returns text
 language plpgsql
 stable
@@ -1975,8 +2074,8 @@ declare
   candidate text;
   n integer := 1;
 begin
-  select private.normalise_slug(a.name || ' ' || league_name) into base
-  from public.association a where a.id = target_association_id;
+  select private.normalise_slug(o.name || ' ' || league_name) into base
+  from public.organization o where o.id = target_organization_id;
   base := trim(both '-' from left(coalesce(base, ''), 80));
   if char_length(base) < 3 then
     base := 'league';
@@ -1997,9 +2096,9 @@ do $$
 declare
   l record;
 begin
-  for l in select id, association_id, name from public.league order by id loop
+  for l in select id, organization_id, name from public.league order by id loop
     update public.league
-    set results_slug = private.default_results_slug(l.association_id, l.name)
+    set results_slug = private.default_results_slug(l.organization_id, l.name)
     where id = l.id;
   end loop;
 end;
@@ -2014,7 +2113,7 @@ set search_path = ''
 as $$
 begin
   if new.visibility = 'public' and new.results_slug is null then
-    new.results_slug := private.default_results_slug(new.association_id, new.name);
+    new.results_slug := private.default_results_slug(new.organization_id, new.name);
   end if;
   return new;
 end;
@@ -2180,7 +2279,7 @@ as $$
   select jsonb_build_object(
     'league_id', l.id,
     'name', l.name,
-    'association_name', a.name,
+    'organization_name', o.name,
     'league_date', l.league_date,
     'season', l.season,
     'visibility', l.visibility,
@@ -2214,7 +2313,7 @@ as $$
     'points_table', private.league_points_table(l.id)
   )
   from public.league l
-  join public.association a on a.id = l.association_id
+  join public.organization o on o.id = l.organization_id
   where l.results_slug = slug and l.visibility <> 'private';
 $$;
 
@@ -2331,15 +2430,15 @@ grant execute on function public.set_pool_length(integer, integer) to authentica
 -- Protected and Private Leagues are never returned. security definer so anon
 -- needs no access to the tables.
 create function public.featured_league()
-returns table (name text, association_name text, league_date date, results_slug text)
+returns table (name text, organization_name text, league_date date, results_slug text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select l.name, a.name, l.league_date, l.results_slug
+  select l.name, o.name, l.league_date, l.results_slug
   from public.league l
-  join public.association a on a.id = l.association_id
+  join public.organization o on o.id = l.organization_id
   where l.visibility = 'public'
     and l.league_date <= (now() at time zone 'Africa/Johannesburg')::date
   order by l.league_date desc, l.id desc

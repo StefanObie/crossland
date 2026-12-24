@@ -9,8 +9,8 @@ export interface CreateAssociationState {
 }
 
 /**
- * Creates an Association with the signed-in user as its only Admin (#30),
- * then shows them its home.
+ * Creates an Association, with one Organization of the same name and the
+ * signed-in user as its only Admin (#30), then shows them its home.
  */
 export async function createAssociation(
   _prevState: CreateAssociationState,

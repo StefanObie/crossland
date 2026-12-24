@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(54);
+select plan(56);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -17,8 +17,11 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000b', 'other-admin@results.test');
 
 insert into association (id, name) overriding system value values
-  (951, 'Crossland GNB'),
+  (951, 'Association A'),
   (952, 'Association B');
+
+-- The Organization's name is shown, so it can't be the Association's here.
+update organization set name = 'Crossland GNB' where association_id = 951;
 
 insert into association_member (association_id, user_id, is_admin) values
   (951, '00000000-0000-0000-0000-00000000000a', true),
@@ -34,7 +37,7 @@ insert into league (id, name, league_date, season, association_id) overriding sy
 select is(
   (select results_slug from league where id = 951),
   'crossland-gnb-league-1',
-  'a new League defaults to Public with the Association and League names as its slug'
+  'a new League defaults to Public with the Organization and League names as its slug'
 );
 select is(
   (select results_slug from league where id = 952),
@@ -193,6 +196,16 @@ select results_eq(
      from (select public.league_results('crossland-gnb-league-1') as l) s $$,
   $$ values ('League 1', '2', '1') $$,
   'Public: readable by slug, with how many run heats are Closed'
+);
+select is(
+  (select public.league_results('crossland-gnb-league-1') ->> 'organization_name'),
+  'Crossland GNB',
+  'Public: names the hosting Organization'
+);
+select is(
+  (select public.league_results('Abcdefghijklmnopqrstuv_-XYZ') ->> 'organization_name'),
+  'Crossland GNB',
+  'Protected: names the hosting Organization'
 );
 select results_eq(
   $$ select a ->> 'full_name', a ->> 'run_time', a ->> 'swim_time'

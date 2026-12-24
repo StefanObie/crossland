@@ -67,7 +67,7 @@ async function writeResults(
 async function currentSettings(supabase: Supabase, leagueId: number) {
   const { data, error } = await supabase
     .from("league")
-    .select("name, visibility, results_slug, association(name)")
+    .select("name, visibility, results_slug, organization(name)")
     .eq("id", leagueId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -94,7 +94,7 @@ export async function setVisibility(
     visibility,
     (attempt) =>
       visibility === "public"
-        ? defaultSlug(league.association.name, league.name, attempt)
+        ? defaultSlug(league.organization.name, league.name, attempt)
         : visibility === "protected"
           ? randomSlug()
           : null,

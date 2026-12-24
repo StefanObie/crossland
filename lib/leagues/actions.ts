@@ -46,25 +46,30 @@ export async function createLeague(
   }
 
   const supabase = await createClient();
-  const { data: association, error: associationError } = await supabase
-    .from("association")
+  // Its name starts the address. None is visible to someone who isn't a Member
+  // of the association.
+  const { data: organization, error: organizationError } = await supabase
+    .from("organization")
     .select("name")
-    .eq("id", associationId)
+    .eq("association_id", associationId)
+    .limit(1)
     .maybeSingle();
-  if (associationError) return { error: associationError.message };
-  if (!association) return { error: "Choose an association." };
+  if (organizationError) return { error: organizationError.message };
+  if (!organization) return { error: "Choose an association." };
 
-  // New Leagues are Public, with the Association and League names as their
+  // New Leagues are Public, with the Organization and League names as their
   // slug. If another League has it, the unique constraint refuses the
   // insert and the next attempt adds a counter.
   let data: { id: number } | null = null;
   let slug = "";
   let lastError: string | undefined;
   for (let attempt = 1; attempt <= 25 && !data; attempt++) {
-    slug = defaultSlug(association.name, name, attempt);
+    slug = defaultSlug(organization.name, name, attempt);
     const result = await supabase
       .from("league")
-      // RLS only lets an Admin of the association insert this.
+      // RLS only lets an Admin of the association insert this. The database
+      // gives it the association's only Organization, and refuses it when
+      // there are more (private.choose_league_organization).
       .insert({
         name,
         league_date: leagueDate,

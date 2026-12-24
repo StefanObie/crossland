@@ -54,7 +54,7 @@ async function Results({ params }: { params: Promise<{ slug: string }> }) {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
       <div>
         <p className="text-sm text-muted-foreground">
-          {results.association_name}
+          {results.organization_name}
         </p>
         <h1 className="text-2xl font-bold">{results.name}</h1>
         <p className="text-sm text-muted-foreground">

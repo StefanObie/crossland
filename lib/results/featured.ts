@@ -9,7 +9,7 @@ import type { Database } from "@/lib/supabase/database.types";
  * being hosted today rather than being the latest one before today. */
 export interface FeaturedLeague {
   name: string;
-  association_name: string;
+  organization_name: string;
   league_date: string;
   results_slug: string;
   is_today: boolean;
