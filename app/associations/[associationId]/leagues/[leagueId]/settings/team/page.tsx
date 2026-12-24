@@ -72,7 +72,10 @@ async function LeagueTeamSection({
       title="League team"
       action={
         <AddTeamMember
-          associationId={associationIdNum}
+          organization={{
+            id: league.organization_id,
+            associationId: associationIdNum,
+          }}
           league={{ id: leagueIdNum, name: league.name }}
           candidates={rows
             .filter((row) => !row.isAdmin && row.roles.length === 0)

@@ -2,12 +2,13 @@
 --
 -- Association A has an Admin, an Official, a Timekeeper and one more
 -- Member on no team. Association B has its own Admin. Each block below
--- acts as one of them.
+-- acts as one of them. Both have one Organization, until the last block adds
+-- a second one to Association A.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(36);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -22,16 +23,18 @@ insert into association (id, name, sport) overriding system value values
   (901, 'Association A', 'biathlon'),
   (902, 'Association B', 'biathlon');
 
-insert into organization_member (organization_id, user_id, is_admin)
-select o.id, m.user_id::uuid, m.is_admin
-from (values
-  (901, '00000000-0000-0000-0000-00000000000a', true),
-  (901, '00000000-0000-0000-0000-0000000000f1', false),
-  (901, '00000000-0000-0000-0000-0000000000e1', false),
-  (901, '00000000-0000-0000-0000-000000000099', false),
-  (902, '00000000-0000-0000-0000-00000000000b', true)
-) as m (association_id, user_id, is_admin)
-join organization o using (association_id);
+-- Swapped for ones with known ids.
+delete from organization where association_id in (901, 902);
+insert into organization (id, association_id, name) overriding system value values
+  (9011, 901, 'Fictional High'),
+  (9021, 902, 'Association B');
+
+insert into organization_member (organization_id, user_id, is_admin) values
+  (9011, '00000000-0000-0000-0000-00000000000a', true),
+  (9011, '00000000-0000-0000-0000-0000000000f1', false),
+  (9011, '00000000-0000-0000-0000-0000000000e1', false),
+  (9011, '00000000-0000-0000-0000-000000000099', false),
+  (9021, '00000000-0000-0000-0000-00000000000b', true);
 
 set local role authenticated;
 
@@ -42,14 +45,14 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@default.test"}';
 
 select lives_ok(
-  $$ insert into default_team_member (association_id, user_id, role) values
-       (901, '00000000-0000-0000-0000-0000000000f1', 'official'),
-       (901, '00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
-       (901, '00000000-0000-0000-0000-0000000000e1', 'placer') $$,
+  $$ insert into default_team_member (organization_id, user_id, role) values
+       (9011, '00000000-0000-0000-0000-0000000000f1', 'official'),
+       (9011, '00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
+       (9011, '00000000-0000-0000-0000-0000000000e1', 'placer') $$,
   'an Admin adds Members to the Default team'
 );
 select results_eq(
-  $$ select user_id::text, role::text from default_team_member where association_id = 901 order by user_id, role $$,
+  $$ select user_id::text, role::text from default_team_member where organization_id = 9011 order by user_id, role $$,
   $$ values
        ('00000000-0000-0000-0000-0000000000e1', 'placer'),
        ('00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
@@ -57,26 +60,26 @@ select results_eq(
   'an Admin reads the Default team'
 );
 select results_eq(
-  $$ delete from default_team_member where association_id = 901 and user_id = '00000000-0000-0000-0000-0000000000e1' and role = 'placer' returning role::text $$,
+  $$ delete from default_team_member where organization_id = 9011 and user_id = '00000000-0000-0000-0000-0000000000e1' and role = 'placer' returning role::text $$,
   $$ values ('placer') $$,
   'an Admin takes a Role off the Default team'
 );
 select throws_ok(
-  $$ insert into default_team_member (association_id, user_id, role) values (901, '00000000-0000-0000-0000-00000000000b', 'placer') $$,
-  '23503', null, 'only Members of the Association can be on its Default team'
+  $$ insert into default_team_member (organization_id, user_id, role) values (9011, '00000000-0000-0000-0000-00000000000b', 'placer') $$,
+  '23503', null, 'only Members of the Organization can be on its Default team'
 );
 select throws_ok(
-  $$ insert into default_team_member (association_id, user_id, role) values (902, '00000000-0000-0000-0000-00000000000b', 'placer') $$,
+  $$ insert into default_team_member (organization_id, user_id, role) values (9021, '00000000-0000-0000-0000-00000000000b', 'placer') $$,
   '42501', null, 'an Admin can''t change another Association''s Default team'
 );
 select results_eq(
-  $$ select action, coalesce(after, before) ->> 'role', coalesce(after, before) ->> 'email', association_id, league_id
+  $$ select action, coalesce(after, before) ->> 'role', coalesce(after, before) ->> 'email', association_id, organization_id, league_id
      from audit_log where entity = 'default_team' order by at, action, coalesce(after, before) ->> 'role' $$,
   $$ values
-       ('add-role', 'official', 'official@default.test', 901, null::integer),
-       ('add-role', 'placer', 'timekeeper@default.test', 901, null::integer),
-       ('add-role', 'timekeeper', 'timekeeper@default.test', 901, null::integer),
-       ('remove-role', 'placer', 'timekeeper@default.test', 901, null::integer) $$,
+       ('add-role', 'official', 'official@default.test', 901, 9011, null::integer),
+       ('add-role', 'placer', 'timekeeper@default.test', 901, 9011, null::integer),
+       ('add-role', 'timekeeper', 'timekeeper@default.test', 901, 9011, null::integer),
+       ('remove-role', 'placer', 'timekeeper@default.test', 901, 9011, null::integer) $$,
   'Default team changes are written to the audit log'
 );
 select results_eq(
@@ -93,7 +96,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f1", 
 select is_empty($$ select 1 from default_team_member $$, 'a Member who isn''t an Admin can''t read the Default team');
 select is_empty($$ select 1 from audit_log $$, 'a Member who isn''t an Admin can''t read Default team changes');
 select throws_ok(
-  $$ insert into default_team_member (association_id, user_id, role) values (901, '00000000-0000-0000-0000-000000000099', 'placer') $$,
+  $$ insert into default_team_member (organization_id, user_id, role) values (9011, '00000000-0000-0000-0000-000000000099', 'placer') $$,
   '42501', null, 'a Member who isn''t an Admin can''t add to the Default team'
 );
 select results_eq(
@@ -139,10 +142,10 @@ select ok(private.has_league_role(901, 'timekeeper'), 'a Timekeeper on the Defau
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@default.test"}';
 
-insert into default_team_member (association_id, user_id, role) values
-  (901, '00000000-0000-0000-0000-000000000099', 'placer');
+insert into default_team_member (organization_id, user_id, role) values
+  (9011, '00000000-0000-0000-0000-000000000099', 'placer');
 delete from default_team_member
-where association_id = 901 and user_id = '00000000-0000-0000-0000-0000000000e1';
+where organization_id = 9011 and user_id = '00000000-0000-0000-0000-0000000000e1';
 
 select results_eq(
   $$ select user_id::text, role::text from league_team_member where league_id = 901 and ended_at is null order by user_id, role $$,
@@ -185,7 +188,7 @@ update league_team_member set ended_at = now()
 where league_id = 902 and user_id = '00000000-0000-0000-0000-0000000000f1' and ended_at is null;
 
 select results_eq(
-  $$ select user_id::text, role::text from default_team_member where association_id = 901 order by user_id, role $$,
+  $$ select user_id::text, role::text from default_team_member where organization_id = 9011 order by user_id, role $$,
   $$ values
        ('00000000-0000-0000-0000-000000000099', 'placer'),
        ('00000000-0000-0000-0000-0000000000f1', 'official') $$,
@@ -200,7 +203,7 @@ select results_eq(
 );
 
 ---------------------------------------------------------------------------
--- An Association with no Default team starts its Leagues with no team.
+-- An Organization with no Default team starts its Leagues with no team.
 ---------------------------------------------------------------------------
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000b", "role": "authenticated", "email": "other-admin@default.test"}';
@@ -230,6 +233,74 @@ select throws_ok(
   $$ insert into audit_log (actor, entity, action) values ('someone', 'default_team', 'add-role') $$,
   '23514', null, 'an audit row belongs to a League or an Association'
 );
+
+---------------------------------------------------------------------------
+-- Each Organization in an Association has its own Default team. "Timekeeper"
+-- is a Member of both of Association A's Organizations, and "bystander" and
+-- "official" of Fictional High only.
+---------------------------------------------------------------------------
+
+insert into organization (id, association_id, name) overriding system value values
+  (9012, 901, 'Imaginary Club');
+insert into organization_member (organization_id, user_id, is_admin) values
+  (9012, '00000000-0000-0000-0000-0000000000e1', false);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@default.test"}';
+
+select throws_ok(
+  $$ insert into default_team_member (organization_id, user_id, role) values (9012, '00000000-0000-0000-0000-000000000099', 'placer') $$,
+  '23503', null, 'a Member of another Organization in the Association can''t be on its Default team'
+);
+select lives_ok(
+  $$ insert into default_team_member (organization_id, user_id, role) values
+       (9012, '00000000-0000-0000-0000-0000000000e1', 'caller'),
+       (9011, '00000000-0000-0000-0000-0000000000e1', 'timekeeper') $$,
+  'someone in two Organizations can be on both Default teams'
+);
+
+insert into league (id, name, league_date, season, association_id, organization_id) overriding system value values
+  (904, 'High League', '2026-03-01', 2026, 901, 9011),
+  (905, 'Club League', '2026-03-08', 2026, 901, 9012);
+
+select results_eq(
+  $$ select user_id::text, role::text from league_team_member where league_id = 904 order by user_id, role $$,
+  $$ values
+       ('00000000-0000-0000-0000-000000000099', 'placer'),
+       ('00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
+       ('00000000-0000-0000-0000-0000000000f1', 'official') $$,
+  'a new League gets its own Organization''s Default team'
+);
+select results_eq(
+  $$ select user_id::text, role::text from league_team_member where league_id = 905 order by user_id, role $$,
+  $$ values ('00000000-0000-0000-0000-0000000000e1', 'caller') $$,
+  'and nobody from another Organization''s, even with the same Member on both'
+);
+select results_eq(
+  $$ select association_id, organization_id from audit_log
+     where entity = 'default_team' and coalesce(after, before) ->> 'role' = 'caller' $$,
+  $$ values (901, 9012) $$,
+  'the audit log names the Organization whose Default team changed'
+);
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000e1", "role": "authenticated", "email": "timekeeper@default.test"}';
+select throws_ok(
+  $$ insert into default_team_member (organization_id, user_id, role) values (9012, '00000000-0000-0000-0000-0000000000e1', 'official') $$,
+  '42501', null, 'a Member who isn''t an Admin can''t change the second Organization''s Default team'
+);
+
+set local role anon;
+set local request.jwt.claims = '{"role": "anon"}';
+select throws_ok(
+  $$ select 1 from default_team_member $$,
+  '42501', null, 'nobody signed out can read a Default team'
+);
+select throws_ok(
+  $$ insert into default_team_member (organization_id, user_id, role) values (9011, '00000000-0000-0000-0000-000000000099', 'caller') $$,
+  '42501', null, 'nor change one'
+);
+
+reset role;
 
 select * from finish();
 rollback;

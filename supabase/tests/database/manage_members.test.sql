@@ -37,8 +37,9 @@ insert into league (id, association_id, name, league_date, season) overriding sy
   (9911, 911, 'League A', '2026-10-01', 2026),
   (9912, 911, 'League A2', '2026-10-08', 2026);
 
-insert into default_team_member (association_id, user_id, role) values
-  (911, '00000000-0000-0000-0000-0000000f00a1', 'placer');
+insert into default_team_member (organization_id, user_id, role)
+select id, '00000000-0000-0000-0000-0000000f00a1', 'placer'
+from organization where association_id = 911;
 insert into league_team_member (league_id, user_id, role) values
   (9911, '00000000-0000-0000-0000-0000000f00a1', 'timekeeper'),
   (9912, '00000000-0000-0000-0000-0000000f00a1', 'caller');

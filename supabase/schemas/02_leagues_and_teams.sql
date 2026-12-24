@@ -383,10 +383,10 @@ create policy "Admins can end league team entries"
 
 revoke delete, truncate on league_team_member from anon, authenticated;
 
--- Most audit rows are about one League. Changes to the Association itself,
--- such as its Default team, belong to no League and name the Association
--- instead; a row names exactly one of the two. A row about a Member also names
--- the Organization they are a Member of (#95).
+-- Most audit rows are about one League. Changes to the Association itself, such
+-- as an athlete's, belong to no League and name the Association instead; a row
+-- names exactly one of the two. A row about a Member, an Invitation or a
+-- Default team also names the Organization it belongs to (#95, #96).
 create table audit_log (
   id uuid primary key default gen_random_uuid(),
   league_id integer references league (id),

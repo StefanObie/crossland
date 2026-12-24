@@ -8,7 +8,10 @@ export interface MemberChangeResult {
   error?: string;
 }
 
-/** The Organization whose Members change, and whose page shows them. */
+/**
+ * The Organization whose Members, Invitations or Default team change, with the
+ * Association whose page shows them.
+ */
 export interface OrganizationRef {
   id: number;
   associationId: number;

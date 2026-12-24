@@ -237,9 +237,10 @@ as $$
   );
 $$;
 
--- Whether the current user may manage the Organization's Members: any Admin of
--- its Association may, whichever of its Organizations they are Admin of. False
--- for an Organization that doesn't exist.
+-- Whether the current user may manage the Organization's Members, Invitations
+-- and Default team: any Admin of its Association may, whichever of its
+-- Organizations they are Admin of. False for an Organization that doesn't
+-- exist.
 create function private.can_manage_members(target_organization_id integer)
 returns boolean
 language sql
