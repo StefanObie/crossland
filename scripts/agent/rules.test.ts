@@ -118,6 +118,11 @@ describe("failedJobs", () => {
       "pgTAP",
     ]);
   });
+
+  it("keeps CI passed when nothing else explains the failure", () => {
+    const checks = [job("Lint", "skipped"), job("CI passed", "failure")];
+    expect(failedJobs(checks)).toEqual([job("CI passed", "failure")]);
+  });
 });
 
 const says = (login: string, text: string, created_at = "2026-01-02") => ({
