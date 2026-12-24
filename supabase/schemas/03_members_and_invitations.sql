@@ -424,12 +424,12 @@ grant execute on function public.my_pending_invitations() to authenticated;
 -- Nobody writes organization_member directly; the functions below do, and
 -- write each change to the Association's audit log.
 --
--- Both start by locking the Organization, so that two changes to its Members
--- take turns. Otherwise two Admins who demote each other at the same moment
--- both go through, because keep_last_admin still sees the other one as Admin.
--- The lock comes before the check of the caller, so a caller who was demoted or
--- removed while waiting is refused. It is "no key update" because rows that
--- refer to the Organization, such as a new League, don't have to wait for it.
+-- Both start by locking the Organization, so that two of these changes take
+-- turns. Otherwise two Admins who demote each other at the same moment both go
+-- through, because keep_last_admin still sees the other one as Admin. The lock
+-- comes before the check of the caller, so that check sees what they may do
+-- after the wait, not before it. It is "no key update" because rows that refer
+-- to the Organization, such as a new League, don't have to wait for it.
 
 -- Makes a Member an Admin, or demotes an Admin back to an ordinary Member.
 -- Does nothing if they already are what was asked for. Demoting the last
