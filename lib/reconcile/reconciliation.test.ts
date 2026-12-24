@@ -609,7 +609,7 @@ describe("inserting and removing a time or an athlete", () => {
       rows.map((r) => [r.athleteNo, r.runTime]);
 
     it.each<RunStatus>(["dnf", "dns", "dq"])(
-      "insertTime skips a %s with neither a time nor a time capture",
+      "insertTime passes over a %s with neither a time nor a time capture",
       (status) => {
         const opened = openWith(status, null);
 
@@ -636,7 +636,7 @@ describe("inserting and removing a time or an athlete", () => {
     );
 
     it.each<RunStatus>(["dnf", "dns", "dq"])(
-      "removeTime skips a %s with neither a time nor a time capture",
+      "removeTime passes over a %s with neither a time nor a time capture",
       (status) => {
         const opened = openWith(status, null);
 
@@ -654,7 +654,7 @@ describe("inserting and removing a time or an athlete", () => {
       },
     );
 
-    it("insertTime above the skipped row puts the empty time in the row after it", () => {
+    it("insertTime above that row puts the empty time in the row after it", () => {
       expect(athletesAndTimes(insertTime(openWith("dnf", null), 2))).toEqual([
         [90001, "05:00.00"],
         [90002, "05:10.00"],
@@ -665,7 +665,7 @@ describe("inserting and removing a time or an athlete", () => {
       ]);
     });
 
-    it("removeTime on the skipped row changes nothing", () => {
+    it("removeTime on that row changes nothing", () => {
       const opened = openWith("dnf", null);
 
       expect(removeTime(opened, 2)).toEqual(opened);

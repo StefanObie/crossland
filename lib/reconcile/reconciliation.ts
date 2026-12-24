@@ -370,10 +370,10 @@ function dropEmptyEnd(rows: WorkingRow[], keep = 0): WorkingRow[] {
 }
 
 /**
- * Whether moving times skip a row: a DNF, DNS or DQ with neither a time nor a
- * time capture has no place among the times.
+ * Whether moving times pass over a row: a DNF, DNS or DQ with neither a time
+ * nor a time capture has no place among the times.
  */
-function skipsTimes(row: WorkingRow): boolean {
+function isPassedOver(row: WorkingRow): boolean {
   return row.status !== "ok" && row.runTime === null && row.time === null;
 }
 
@@ -381,13 +381,13 @@ function skipsTimes(row: WorkingRow): boolean {
 function movingTimes(rows: WorkingRow[], index: number): RowTime[] {
   return rows
     .slice(index)
-    .filter((r) => !skipsTimes(r))
+    .filter((r) => !isPassedOver(r))
     .map(timeOf);
 }
 
 /**
  * Gives `times` to the rows from row `index` down, in order, except the rows
- * that times skip. Times left over get rows of their own at the end.
+ * that are passed over. Times left over get rows of their own at the end.
  */
 function placeTimes(
   rows: WorkingRow[],
@@ -397,15 +397,15 @@ function placeTimes(
   const below = rows.slice(index);
   const left = [...times];
   const placed = below.map((r) =>
-    skipsTimes(r) ? NO_TIME : (left.shift() ?? NO_TIME),
+    isPassedOver(r) ? NO_TIME : (left.shift() ?? NO_TIME),
   );
   return pairFrom(rows, index, below.map(athleteOf), [...placed, ...left]);
 }
 
 /**
- * Puts an empty time in row `index`, or in the next row that times don't skip:
- * the times from there move down one row, and the athletes stay. After the
- * last row, it adds an empty row.
+ * Puts an empty time in row `index`, or below the rows it passes over: the
+ * times from there move down one row, and the athletes stay. After the last
+ * row, it adds an empty row.
  */
 export function insertTime(rows: WorkingRow[], index: number): WorkingRow[] {
   const times = [NO_TIME, ...movingTimes(rows, index)];
@@ -432,10 +432,10 @@ export function insertRow(rows: WorkingRow[], index: number): WorkingRow[] {
 
 /**
  * Takes the time out of row `index`: the times below move up one row. A row
- * that times skip has no time to take out, so nothing changes.
+ * that times pass over has no time to take out, so nothing changes.
  */
 export function removeTime(rows: WorkingRow[], index: number): WorkingRow[] {
-  if (skipsTimes(rows[index])) return rows;
+  if (isPassedOver(rows[index])) return rows;
   return dropEmptyEnd(placeTimes(rows, index, movingTimes(rows, index + 1)));
 }
 
