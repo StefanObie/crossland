@@ -51,15 +51,22 @@ export function ticketProblems(issue, owner) {
 const nextIsHeading = (lines, at) =>
   /^## /.test(lines.slice(at + 1).find(Boolean) ?? "");
 
+const succeeded = (check) =>
+  ["success", "skipped", "neutral"].includes(check.conclusion);
+
 /** "passed", "failed" or "pending", from a commit's check runs. */
 export function ciState(checkRuns) {
   if (checkRuns.length === 0) return "pending";
   if (checkRuns.some((c) => c.status !== "completed")) return "pending";
-  const fine = ["success", "skipped", "neutral"];
-  return checkRuns.every((c) => fine.includes(c.conclusion))
-    ? "passed"
-    : "failed";
+  return checkRuns.every(succeeded) ? "passed" : "failed";
 }
+
+/**
+ * The check runs that give an agent something to fix. "CI passed" in ci.yml
+ * only fails because another job did.
+ */
+export const failedJobs = (checkRuns) =>
+  checkRuns.filter((c) => !succeeded(c) && c.name !== "CI passed");
 
 /** The maintainer's "Request changes" reviews that no fix run has answered. */
 export function openReviews(reviews, comments, owner, bot) {

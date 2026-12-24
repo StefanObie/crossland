@@ -5,6 +5,7 @@ import {
   ciState,
   closing,
   costLine,
+  failedJobs,
   holdsToken,
   issueOf,
   limitStops,
@@ -98,6 +99,24 @@ describe("ciState", () => {
     ["failed", [done("success"), done("cancelled")]],
   ])("is %s", (state, checks) => {
     expect(ciState(checks)).toBe(state);
+  });
+});
+
+describe("failedJobs", () => {
+  const job = (name: string, conclusion: string) => ({ name, conclusion });
+
+  it("keeps the jobs with something to fix, without CI passed", () => {
+    const checks = [
+      job("Lint", "success"),
+      job("Vitest", "failure"),
+      job("pgTAP", "cancelled"),
+      job("Browser tests", "skipped"),
+      job("CI passed", "failure"),
+    ];
+    expect(failedJobs(checks).map((c: { name: string }) => c.name)).toEqual([
+      "Vitest",
+      "pgTAP",
+    ]);
   });
 });
 

@@ -192,7 +192,8 @@ jobs:
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
-      - uses: actions/checkout@v7
+      # Pinned, because it gets the app's token: see Run Claude.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app.outputs.token }}
           fetch-depth: 0
