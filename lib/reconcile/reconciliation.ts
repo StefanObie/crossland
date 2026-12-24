@@ -425,7 +425,8 @@ function placeAthletes(
 /**
  * Puts an empty time in row `index`, or below the rows it passes over: the
  * times from there move down one row, and the athletes stay. After the last
- * row, it adds an empty row.
+ * row, it adds an empty row. When every row from there is passed over, nothing
+ * changes.
  */
 export function insertTime(rows: WorkingRow[], index: number): WorkingRow[] {
   const times = [NO_TIME, ...movingRows(rows, index).map(timeOf)];
@@ -435,7 +436,8 @@ export function insertTime(rows: WorkingRow[], index: number): WorkingRow[] {
 /**
  * Puts an empty athlete in row `index`, or below the rows it passes over: the
  * athletes from there move down one row, and the times stay. After the last
- * row, it adds an empty row.
+ * row, it adds an empty row. When every row from there is passed over, nothing
+ * changes.
  */
 export function insertAthlete(rows: WorkingRow[], index: number): WorkingRow[] {
   const athletes = [NO_ATHLETE, ...movingRows(rows, index).map(athleteOf)];
