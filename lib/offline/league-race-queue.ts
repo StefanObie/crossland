@@ -24,7 +24,7 @@ type LeagueRaceRow = Pick<
  *   field existed lack it, which means 0.
  *
  * IndexedDB keys can't be booleans, so the flags are stored as 0/1, the same
- * convention as the capture queues.
+ * convention as race-captures.
  */
 interface StoredLeagueRace extends LeagueRaceRow {
   id: string;

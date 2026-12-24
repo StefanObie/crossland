@@ -11,7 +11,7 @@ type OperatorNoteRow = Omit<
 >;
 
 /** Local mirror of operator_note, plus a sync flag. Notes are append-only —
- * unlike the capture queues there is no void path, so `synced` is the only
+ * unlike race-captures there is no void path, so `synced` is the only
  * field that ever changes after a row is written. */
 export interface LocalOperatorNote extends OperatorNoteRow {
   synced: boolean;
