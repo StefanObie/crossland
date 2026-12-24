@@ -128,7 +128,7 @@ $$;
 create type league_role as enum ('official', 'timekeeper', 'placer', 'caller');
 
 -- association_id is copied from the League by set_association_from_league
--- (below), and league_team_member_requires_member (below) then only lets the
+-- (above), and league_team_member_requires_member (below) then only lets the
 -- League's own Association's Members on its team. It's a trigger rather
 -- than a foreign key because a removed Member's ended entries stay.
 create table league_team_member (

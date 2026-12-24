@@ -7,7 +7,7 @@ create schema private;
 
 grant usage on schema private to authenticated;
 
--- Every grant is written out here. Supabase gives anon, authenticated and
+-- Every grant is written out in these files. Supabase gives anon, authenticated and
 -- service_role some privileges on every new table by default, truncate among
 -- them, and RLS does not cover truncate. These lines turn that off.
 -- scripts/check-grants.mjs checks that each command a policy allows is granted.

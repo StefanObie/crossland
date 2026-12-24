@@ -1,5 +1,4 @@
--- Athletes and the Start lists they are entered on. The comment on
--- set_association_from_league lists the rows that name an athlete.
+-- Athletes and the Start lists they are entered on.
 
 create type gender as enum ('M', 'F');
 
@@ -71,8 +70,9 @@ $$;
 
 revoke execute on function private.split_full_name(text) from public;
 
--- The same rows also hold the athlete's internal number (#62), found from that
--- Association and the Athlete number, never taken from the writer. A Skip has
+-- Rows that name an athlete (see private.set_association_from_league) also hold
+-- the athlete's internal number (#62), found from their Association and the
+-- Athlete number, never taken from the writer. A Skip has
 -- neither number. An Athlete number the Association doesn't use gets 0, which
 -- no athlete has, so the foreign key refuses the row. It isn't refused here,
 -- because this runs before RLS: someone outside the League would get a
@@ -124,7 +124,8 @@ create trigger entry_set_association
   for each row execute function private.set_association_from_league();
 
 -- Triggers run in order of their names, so this one after the one above, whose
--- Association it needs. The same goes for the other three tables.
+-- Association it needs. The same goes for position_capture, run_result and
+-- swim_result.
 create trigger entry_set_athlete_id
   before insert or update on entry
   for each row execute function private.set_athlete_id();

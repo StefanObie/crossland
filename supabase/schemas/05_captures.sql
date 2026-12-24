@@ -1,9 +1,9 @@
 -- Position captures, time captures and Operator notes.
 
--- Capture and result tables.
+-- Capture tables.
 --
 -- A heat's identity is still the pair (league_id, run_heat), same as entry.
--- league_race (below) holds a heat's timer state, not a surrogate
+-- league_race holds a heat's timer state, not a surrogate
 -- id; position_capture/time_capture/run_result key on the pair directly
 -- rather than a league_race FK.
 --
@@ -77,7 +77,7 @@ create table time_capture (
   league_id integer not null references league (id),
   run_heat integer not null,
   seq integer not null,
-  elapsed_time text not null,       -- mm:SS.ss, see run_time format below
+  elapsed_time text not null,       -- mm:SS.ss, see run_result.run_time's format
   is_placeholder boolean not null default false,
   device_id text not null,
   captured_at timestamptz not null,

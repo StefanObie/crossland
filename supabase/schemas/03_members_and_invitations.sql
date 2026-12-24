@@ -43,7 +43,7 @@ revoke update, truncate on default_team_member from anon, authenticated;
 -- security definer so the copy doesn't depend on the creator's own access
 -- to either team; the League insert itself is still checked by RLS. Each
 -- copied entry is written to the League's audit log like any other team
--- change (audit_league_team_change, below).
+-- change (private.audit_league_team_change).
 create function private.copy_default_team()
 returns trigger
 language plpgsql
@@ -64,7 +64,7 @@ create trigger league_copy_default_team
   for each row execute function private.copy_default_team();
 
 -- Default team changes go to the Association's audit log, for the same
--- reasons as League team changes above.
+-- reasons as League team changes (private.audit_league_team_change).
 create function private.audit_default_team_change()
 returns trigger
 language plpgsql
