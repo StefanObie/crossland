@@ -122,7 +122,9 @@ jobs:
         name: Run Claude
         continue-on-error: true
         timeout-minutes: ${{ fromJSON(inputs.minutes) }}
-        uses: anthropics/claude-code-action@v1
+        # Pinned, because it gets the Claude token and a tag can be moved.
+        # Dependabot updates the commit and the version behind it.
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB can't be set: it turns auto mode off,
         # and then every edit is refused. collect.mjs looks for a leaked token.
         with:
@@ -182,7 +184,8 @@ jobs:
       OUT: /tmp/agent-out
     steps:
       - id: app
-        uses: actions/create-github-app-token@v3
+        # Pinned, because it gets the app's key: see Run Claude.
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
