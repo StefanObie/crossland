@@ -60,8 +60,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000096101', 'admin@names.test'),
   ('00000000-0000-0000-0000-000000096102', 'official@names.test');
 
-insert into association (id, name) overriding system value values
-  (961, 'Names Association');
+insert into association (id, name, sport) overriding system value values
+  (961, 'Names Association', 'biathlon');
 
 insert into association_member (association_id, user_id, is_admin) values
   (961, '00000000-0000-0000-0000-000000096101', true),

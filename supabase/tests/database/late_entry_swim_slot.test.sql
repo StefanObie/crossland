@@ -8,8 +8,8 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(9);
 
-insert into association (id, name) overriding system value values
-  (961, 'Late Entry Association');
+insert into association (id, name, sport) overriding system value values
+  (961, 'Late Entry Association', 'biathlon');
 
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (961, 'League 1', '2027-01-10', 2027, 961);

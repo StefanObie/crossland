@@ -17,9 +17,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@medals.test'),
   ('00000000-0000-0000-0000-00000000000b', 'other-admin@medals.test');
 
-insert into association (id, name) overriding system value values
-  (961, 'Medals Association'),
-  (962, 'Other Association');
+insert into association (id, name, sport) overriding system value values
+  (961, 'Medals Association', 'biathlon'),
+  (962, 'Other Association', 'biathlon');
 
 insert into association_member (association_id, user_id, is_admin) values
   (961, '00000000-0000-0000-0000-0000000000f1', false),

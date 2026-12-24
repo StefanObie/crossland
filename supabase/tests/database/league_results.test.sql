@@ -16,9 +16,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000f1', 'official@results.test'),
   ('00000000-0000-0000-0000-00000000000b', 'other-admin@results.test');
 
-insert into association (id, name) overriding system value values
-  (951, 'Association A'),
-  (952, 'Association B');
+insert into association (id, name, sport) overriding system value values
+  (951, 'Association A', 'biathlon'),
+  (952, 'Association B', 'biathlon');
 
 -- The Organization's name is shown, so it can't be the Association's here.
 update organization set name = 'Crossland GNB' where association_id = 951;

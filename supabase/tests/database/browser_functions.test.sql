@@ -36,7 +36,7 @@ select set_eq(
     ('cancel_invitation(uuid)', false, true),
     ('check_in_late_entry(integer, integer, integer)', false, true),
     ('correct_athlete_age(integer, integer, integer)', false, true),
-    ('create_association(text)', false, true),
+    ('create_association(text, sport, boolean)', false, true),
     ('featured_league()', true, true),
     ('latest_age_categories(integer, integer[])', false, true),
     ('league_medals(integer)', false, true),
