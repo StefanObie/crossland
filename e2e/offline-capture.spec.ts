@@ -1,6 +1,12 @@
 import { execFileSync } from "node:child_process";
 
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 // The seeded heat that hasn't started, with athletes 90021 to 90028.
 const LEAGUE_ID = 1;
@@ -10,7 +16,12 @@ const inHeat = `league_id = ${LEAGUE_ID} and run_heat = ${RUN_HEAT}`;
 // The phone tries every 5 seconds. The rest is for the database to answer.
 const TWO_SWEEPS = 12_000;
 
+// How long the first of two starts runs, to tell their clocks apart.
+const FIRST_CLOCK_MS = 5000;
+
 type CaptureTable = "time_capture" | "position_capture";
+
+const HEAT_START = "**/rest/v1/league_race*";
 
 // Before each test too, because a run that was stopped leaves its rows.
 test.beforeEach(clearHeat);
@@ -111,6 +122,184 @@ test.describe("Timer screen", () => {
     ]);
     await expect.poll(() => sent).toEqual([[kept, undone], [undone], [next]]);
   });
+
+  test("a Reset that hasn't been sent survives a reload", async ({
+    page: phone,
+  }) => {
+    await openHeat(phone, "timer");
+    await startHeat(phone);
+    await expect.poll(heatStarts).toBe(1);
+
+    await phone.route(HEAT_START, (route) =>
+      route.request().method() === "DELETE" ? route.abort() : route.fallback(),
+    );
+    await resetHeat(phone);
+    await phone.reload();
+    await expect(notStarted(phone)).toBeVisible();
+    await expect(startButton(phone)).toBeEnabled();
+    expect(heatStarts()).toBe(1);
+
+    // The page still gets the old start from the server on this reload.
+    await phone.unroute(HEAT_START);
+    await phone.reload();
+    await expect(startButton(phone)).toBeEnabled();
+    await expect.poll(heatStarts, { timeout: TWO_SWEEPS }).toBe(0);
+    await expect(notStarted(phone)).toBeVisible();
+
+    // Next.js keeps the page, with that old start, for when they come back.
+    await phone.getByRole("link", { name: "Previous heat" }).click();
+    await expect(phone.getByRole("button", { name: "Heat 2" })).toBeVisible();
+    // The screen asks for this again on the way back. By the time the answer
+    // is there, the phone's own storage has been read too.
+    const isBack = phone.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        response.url().includes(`run_heat=eq.${RUN_HEAT}`),
+    );
+    await phone.goBack();
+    await isBack;
+    await expect(startButton(phone)).toBeEnabled();
+    await expect(notStarted(phone)).toBeVisible();
+  });
+
+  test("a new start after a Reset made offline reaches other phones", async ({
+    page: phone,
+    browser,
+  }) => {
+    await openHeat(phone, "timer");
+    await startHeat(phone);
+    await expect.poll(heatStarts).toBe(1);
+    // This one has the old start stored when it opens the heat again.
+    const other = await openAnotherPhone(browser);
+    await openHeat(other, "timer");
+    await expect
+      .poll(() => clockMs(other), { timeout: 30_000 })
+      .toBeGreaterThan(FIRST_CLOCK_MS);
+
+    await phone.context().setOffline(true);
+    await resetHeat(phone);
+    const pressedAt = await startHeat(phone);
+    expect(startedAt()).toBeLessThan(pressedAt);
+
+    await phone.context().setOffline(false);
+    await expect
+      .poll(startedAt, { timeout: TWO_SWEEPS })
+      .toBeGreaterThanOrEqual(pressedAt);
+
+    const third = await openAnotherPhone(browser);
+    for (const opened of [other, third]) {
+      await openHeat(opened, "timer");
+      await expect
+        .poll(() => shownStart(opened))
+        .toBeGreaterThanOrEqual(pressedAt);
+      await opened.context().close();
+    }
+  });
+
+  test("a Reset made while the start is being sent is sent too", async ({
+    page: phone,
+  }) => {
+    await openHeat(phone, "timer");
+    const { held, letThrough } = await holdBackNext(phone, "league_race");
+    const resetSent = heatStartAnswer(phone, "DELETE");
+    await startHeat(phone);
+    await held;
+    await resetHeat(phone);
+    letThrough();
+
+    await resetSent;
+    expect(heatStarts()).toBe(0);
+  });
+
+  test("a new start made while the first one is being sent replaces it", async ({
+    page: phone,
+  }) => {
+    await openHeat(phone, "timer");
+    const { held, letThrough } = await holdBackNext(phone, "league_race");
+    await startHeat(phone);
+    await held;
+    await resetHeat(phone);
+    const pressedAt = await startHeat(phone);
+    letThrough();
+
+    await expect
+      .poll(startedAt, { timeout: TWO_SWEEPS })
+      .toBeGreaterThanOrEqual(pressedAt);
+  });
+
+  test("a new start made while the Reset is being sent is sent too", async ({
+    page: phone,
+  }) => {
+    await openHeat(phone, "timer");
+    await startHeat(phone);
+    await expect.poll(heatStarts).toBe(1);
+
+    const { held, letThrough } = await holdBackNext(
+      phone,
+      "league_race",
+      "DELETE",
+    );
+    await resetHeat(phone);
+    await held;
+    const pressedAt = await startHeat(phone);
+    letThrough();
+
+    await expect
+      .poll(startedAt, { timeout: TWO_SWEEPS })
+      .toBeGreaterThanOrEqual(pressedAt);
+  });
+
+  test("the first start wins when two phones start the same heat", async ({
+    page: phone,
+    browser,
+  }) => {
+    const other = await openAnotherPhone(browser);
+    await openHeat(phone, "timer");
+    await openHeat(other, "timer");
+    await expect(startButton(other)).toBeEnabled();
+    await startHeat(phone);
+    await expect.poll(heatStarts).toBe(1);
+    const first = startedAt();
+
+    const sent = heatStartAnswer(other, "PATCH");
+    await startHeat(other);
+    await sent;
+    expect(startedAt()).toBe(first);
+    await other.context().close();
+  });
+
+  for (const startsAgain of [false, true]) {
+    const change = startsAgain ? "a Reset and a new start" : "a Reset";
+    test(`${change} sent after the heat was Closed changes nothing`, async ({
+      page: phone,
+    }) => {
+      await openHeat(phone, "timer");
+      await startHeat(phone);
+      await expect.poll(heatStarts).toBe(1);
+
+      await phone.context().setOffline(true);
+      await resetHeat(phone);
+      if (startsAgain) await startHeat(phone);
+      runSql(
+        `update league_race set closed_at = now(), closed_by = 'official@example.com' where ${inHeat}`,
+      );
+      const closed = heatRow();
+
+      const sent = heatStartAnswer(phone, startsAgain ? "PATCH" : "DELETE");
+      await phone.context().setOffline(false);
+      await sent;
+      expect(heatRow()).toEqual(closed);
+
+      const [{ ms }] = query<{ ms: number }>(
+        `select (extract(epoch from closed_at - started_at) * 1000)::float8 as ms from league_race where ${inHeat}`,
+      );
+      await phone.reload();
+      // The screen shows hundredths of a second.
+      await expect
+        .poll(async () => Math.abs((await clockMs(phone)) - ms))
+        .toBeLessThan(20);
+    });
+  }
 });
 
 test.describe("Position screen", () => {
@@ -217,24 +406,89 @@ async function reconnect(phone: Page, table: CaptureTable) {
   expect((await sentAgain).ok()).toBe(true);
 }
 
+/** Another phone of the same Timekeeper. */
+async function openAnotherPhone(browser: Browser): Promise<Page> {
+  const context = await browser.newContext();
+  return context.newPage();
+}
+
+function startButton(phone: Page): Locator {
+  return phone.getByRole("button", { name: "Start heat" });
+}
+
+/** Only the one in sight: Next.js can keep another heat's screen hidden. */
+function notStarted(phone: Page): Locator {
+  return phone.getByText("Not started").filter({ visible: true });
+}
+
+/** Presses Start heat, and returns a time just before the press. */
+async function startHeat(phone: Page): Promise<number> {
+  await expect(startButton(phone)).toBeEnabled();
+  const before = Date.now();
+  await startButton(phone).click();
+  await expect(phone.getByText("Elapsed")).toBeVisible();
+  return before;
+}
+
+async function resetHeat(phone: Page) {
+  const reset = phone.getByRole("button", { name: "Reset" });
+  await reset.click();
+  await phone
+    .getByRole("dialog")
+    .getByRole("button", { name: "Reset" })
+    .click();
+  await expect(notStarted(phone)).toBeVisible();
+}
+
+/** The clock on the Timer screen, or 0 when it shows no time. */
+async function clockMs(phone: Page): Promise<number> {
+  const clock = phone.getByText(/^\d{2}:\d{2}\.\d{2}$/);
+  if ((await clock.count()) !== 1) return 0;
+  const text = await clock.innerText();
+  const [minutes, seconds] = text.split(":").map(Number);
+  return minutes * 60_000 + seconds * 1000;
+}
+
+/** When the heat started, going by the clock on the screen, or 0. */
+async function shownStart(phone: Page): Promise<number> {
+  const elapsed = await clockMs(phone);
+  return elapsed === 0 ? 0 : Date.now() - elapsed;
+}
+
+/** The server's next answer to the phone changing the heat's start. */
+async function heatStartAnswer(phone: Page, method: "DELETE" | "PATCH") {
+  const answer = await phone.waitForResponse(
+    (response) =>
+      response.request().method() === method &&
+      response.url().includes("/rest/v1/league_race"),
+    { timeout: 30_000 },
+  );
+  expect(answer.ok()).toBe(true);
+}
+
 /**
- * Holds back the next request that sends captures, like a slow signal does.
+ * Holds back the next request that sends a change, like a slow signal does.
  * `held` resolves once the phone has sent it, and `letThrough` lets it go on.
  */
-async function holdBackNext(phone: Page, table: CaptureTable) {
+async function holdBackNext(
+  phone: Page,
+  table: CaptureTable | "league_race",
+  method: "POST" | "DELETE" = "POST",
+) {
   let isHeld = () => {};
   const held = new Promise<void>((resolve) => (isHeld = resolve));
   let letThrough = () => {};
   const released = new Promise<void>((resolve) => (letThrough = resolve));
-  await phone.route(
-    `**/rest/v1/${table}*`,
-    async (route) => {
-      isHeld();
-      await released;
-      await route.continue();
-    },
-    { times: 1 },
-  );
+  let isFirst = true;
+  await phone.route(`**/rest/v1/${table}*`, async (route) => {
+    if (!isFirst || route.request().method() !== method) {
+      return route.fallback();
+    }
+    isFirst = false;
+    isHeld();
+    await released;
+    await route.continue();
+  });
   return { held, letThrough };
 }
 
@@ -310,6 +564,18 @@ function heatStarts(): number {
   return query(
     `select 1 from league_race where ${inHeat} and started_at is not null`,
   ).length;
+}
+
+/** When the heat started, according to the database. */
+function startedAt(): number {
+  const [race] = query<{ ms: number }>(
+    `select (extract(epoch from started_at) * 1000)::float8 as ms from league_race where ${inHeat}`,
+  );
+  return race?.ms ?? 0;
+}
+
+function heatRow() {
+  return query(`select * from league_race where ${inHeat}`);
 }
 
 /** Puts the heat back to not started, as the seed data has it. */
