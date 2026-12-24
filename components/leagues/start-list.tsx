@@ -167,7 +167,10 @@ function StoredDifferences({ differences }: { differences: string[] }) {
           <li key={difference}>{difference}</li>
         ))}
       </ul>
-      <p>Stored athletes were not changed. Ask an Admin to correct them.</p>
+      <p>
+        Stored athletes were not changed. Ask an Association Admin to correct
+        them.
+      </p>
     </div>
   );
 }

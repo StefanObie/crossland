@@ -158,14 +158,25 @@ async function ReconcileHeatSection({
   if (checkInsError) throw new Error(checkInsError.message);
 
   // Who can still capture on the League, to flag captures by anyone who
-  // has since left its team (#36): the team, and the Association's Admins.
-  const { data: admins } = league
-    ? await supabase
-        .from("organization_member")
-        .select("user_id, organization!inner(association_id)")
-        .eq("organization.association_id", league.association_id)
-        .eq("is_admin", true)
-    : { data: [] };
+  // has since left its team (#36): the team, and the Association's Admins of
+  // either kind.
+  const [{ data: organizationAdmins }, { data: associationAdmins }] = league
+    ? await Promise.all([
+        supabase
+          .from("organization_member")
+          .select("user_id, organization!inner(association_id)")
+          .eq("organization.association_id", league.association_id)
+          .eq("is_admin", true),
+        supabase
+          .from("association_admin")
+          .select("user_id")
+          .eq("association_id", league.association_id),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const admins =
+    organizationAdmins && associationAdmins
+      ? [...organizationAdmins, ...associationAdmins]
+      : null;
   const onTeam = [...(team ?? []), ...(admins ?? [])].map((m) => m.user_id);
 
   if (entriesError) {

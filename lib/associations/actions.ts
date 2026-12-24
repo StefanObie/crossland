@@ -13,7 +13,8 @@ export interface CreateAssociationState {
 
 /**
  * Creates an Association, with one Organization of the same name and the
- * signed-in user as its only Admin (#30), then shows them its home. They choose
+ * signed-in user as its only Association Admin and Organization Admin (#30,
+ * #97), then shows them its home. They choose
  * its Sport and accept responsibility for its athletes' personal information.
  */
 export async function createAssociation(

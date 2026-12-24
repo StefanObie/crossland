@@ -6,8 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { LeagueAccess } from "@/lib/access/roles";
 
 /**
- * What the signed-in Member holds on a League: whether they're an Admin of
- * its Association, and their current Roles on its team. Null when they
+ * What the signed-in user holds on a League: whether they're an Admin of
+ * either kind in its Association, and their current Roles on its team. Null when they
  * can't see the League at all — not on its team and not an Admin, or no
  * such League. A League that sits under a different Association than the one
  * named is not found (ADR 0004); RLS remains the access boundary. Cached per
