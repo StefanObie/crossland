@@ -61,6 +61,7 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 | `npm run db:migrate`              | Apply pending migrations                                                           |
 | `npm run db:types`                | Regenerate `lib/supabase/database.types.ts` from the local DB                      |
 | `npm run sign-in <role>`          | Open a phone-sized browser signed in as a seeded user                              |
+| `npm run test:race-day`           | Play through a whole race day in a browser. See below                              |
 | `npm run env:local`               | Write `.env.local` from the running local Supabase; never replaces an existing one |
 | `npm run db:start`                | Start local Supabase without Studio, the mail inbox and other extras               |
 | `npm run format`                  | Format every file with oxfmt. A commit already formats its staged files            |
@@ -79,5 +80,7 @@ CI runs each of these checks with the same command:
 | `npm run db:check-grants`     | A policy without the grant it needs                                                       |
 | `npm run build`               | A broken production build. Needs local Supabase running                                   |
 | `npm run check:personal-data` | Data files, contact details and ID numbers. Also runs before each push                    |
+
+`npm run test:race-day` needs local Supabase running with its seed data, and `.env.local`. It builds the app, starts it on port 3100, plays the race day with [Playwright](https://playwright.dev) and stops the app again. It needs a browser once: `npx playwright install chromium`. Each run leaves a Public League named "Race day" and a number in the local database, dated today, with athletes 90101 to 90103.
 
 Schema changes go in `supabase/schemas/core.sql` first. `npm run db:diff <name>` then writes the migration, which you review and apply with `npm run db:migrate`. `db:diff` and `db:check` need Docker but not your local database: each builds its own temporary one from the files. A new table has no grants until `core.sql` gives it some, the same as in production. Data changes, such as a `points_table` update, can't be diffed: create them with `npm run db:new <name>` so the version is the real time, never a hand-picked one that another branch may also use.
