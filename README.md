@@ -64,7 +64,8 @@ TypeScript, Next.js (App Router) on Vercel, Supabase (Postgres, Auth, RLS, decla
 | `npm run db:types`                | Regenerate `lib/supabase/database.types.ts` from the local DB                      |
 | `npm run sign-in <role>`          | Open a phone-sized browser signed in as a seeded user                              |
 | `npm run env:local`               | Write `.env.local` from the running local Supabase; never replaces an existing one |
-| `npm run db:start`                | Start local Supabase without Studio, the mail inbox and other extras               |
+| `npm run db:start`                | Start local Supabase from the main checkout, without Studio, the inbox and others  |
+| `npm run tidy`                    | After a merge: update the main checkout and local database, remove done worktrees  |
 | `npm run format`                  | Format every file with oxfmt. A commit already formats its staged files            |
 | `npm run typecheck:fast`          | Quick type check with TypeScript 7. Runs before each push; CI uses TypeScript 6    |
 
