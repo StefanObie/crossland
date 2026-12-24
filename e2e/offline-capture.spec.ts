@@ -169,7 +169,12 @@ test.describe("Timer screen", () => {
     await openHeat(phone, "timer");
     await startHeat(phone);
     await expect.poll(heatStarts).toBe(1);
-    await expect.poll(() => clockMs(phone)).toBeGreaterThan(FIRST_CLOCK_MS);
+    // This one has the old start stored when it opens the heat again.
+    const other = await openAnotherPhone(browser);
+    await openHeat(other, "timer");
+    await expect
+      .poll(() => clockMs(other), { timeout: 30_000 })
+      .toBeGreaterThan(FIRST_CLOCK_MS);
 
     await phone.context().setOffline(true);
     await resetHeat(phone);
@@ -181,12 +186,14 @@ test.describe("Timer screen", () => {
       .poll(startedAt, { timeout: TWO_SWEEPS })
       .toBeGreaterThanOrEqual(pressedAt);
 
-    const other = await openAnotherPhone(browser);
-    await openHeat(other, "timer");
-    await expect(other.getByText("Elapsed")).toBeVisible();
-    await expect.poll(() => clockMs(other)).toBeGreaterThan(0);
-    expect(await clockMs(other)).toBeLessThanOrEqual(Date.now() - pressedAt);
-    await other.context().close();
+    const third = await openAnotherPhone(browser);
+    for (const opened of [other, third]) {
+      await openHeat(opened, "timer");
+      await expect
+        .poll(() => shownStart(opened))
+        .toBeGreaterThanOrEqual(pressedAt);
+      await opened.context().close();
+    }
   });
 
   test("a Reset made while the start is being sent is sent too", async ({
@@ -282,6 +289,15 @@ test.describe("Timer screen", () => {
       await phone.context().setOffline(false);
       await sent;
       expect(heatRow()).toEqual(closed);
+
+      const [{ ms }] = query<{ ms: number }>(
+        `select (extract(epoch from closed_at - started_at) * 1000)::float8 as ms from league_race where ${inHeat}`,
+      );
+      await phone.reload();
+      // The screen shows hundredths of a second.
+      await expect
+        .poll(async () => Math.abs((await clockMs(phone)) - ms))
+        .toBeLessThan(20);
     });
   }
 });
@@ -424,11 +440,19 @@ async function resetHeat(phone: Page) {
   await expect(notStarted(phone)).toBeVisible();
 }
 
-/** The running clock on the Timer screen. */
+/** The clock on the Timer screen, or 0 when it shows no time. */
 async function clockMs(phone: Page): Promise<number> {
-  const clock = await phone.getByText(/^\d{2}:\d{2}\.\d{2}$/).innerText();
-  const [minutes, seconds] = clock.split(":").map(Number);
+  const clock = phone.getByText(/^\d{2}:\d{2}\.\d{2}$/);
+  if ((await clock.count()) !== 1) return 0;
+  const text = await clock.innerText();
+  const [minutes, seconds] = text.split(":").map(Number);
   return minutes * 60_000 + seconds * 1000;
+}
+
+/** When the heat started, going by the clock on the screen, or 0. */
+async function shownStart(phone: Page): Promise<number> {
+  const elapsed = await clockMs(phone);
+  return elapsed === 0 ? 0 : Date.now() - elapsed;
 }
 
 /** The server's next answer to the phone changing the heat's start. */
@@ -443,7 +467,7 @@ async function heatStartAnswer(phone: Page, method: "DELETE" | "PATCH") {
 }
 
 /**
- * Holds back the next request that sends captures, like a slow signal does.
+ * Holds back the next request that sends a change, like a slow signal does.
  * `held` resolves once the phone has sent it, and `letThrough` lets it go on.
  */
 async function holdBackNext(

@@ -49,6 +49,7 @@ import {
 import {
   clearLeagueRaceStart,
   loadLeagueRaceStart,
+  refreshLeagueRaceStart,
   startLeagueRace,
   startLeagueRaceSyncSweep,
 } from "@/lib/offline/league-race-queue";
@@ -109,7 +110,7 @@ export function TimeCapture({
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [pendingUndo, setPendingUndo] = useState<LocalTimeCapture | null>(null);
   const startedAtMsRef = useRef<number | null>(null);
-  const usedLeagueRace = useRef<RemoteLeagueRace | null>(null);
+  const appliedSnapshotRef = useRef<RemoteLeagueRace | null>(null);
   const { closed } = useHeatClosed(leagueId, runHeat, remoteHeatClosed);
   const { checkIns } = useCheckIns(leagueId, remoteCheckIns);
   // A League that doesn't use the Call room shows no count at all.
@@ -125,8 +126,9 @@ export function TimeCapture({
   // server snapshot passed down from the page — same id, local is either
   // identical or a not-yet-synced edit), merging in any remote-only rows.
   // Same pattern for the heat's start time: Dexie first, then the server
-  // snapshot if Dexie has nothing yet — whichever phone started the clock
-  // first, every phone converges on that same value.
+  // snapshot if Dexie has nothing yet, then a fresh read of the server —
+  // whichever phone started the clock first, every phone that opens the heat
+  // converges on that same value.
   useEffect(() => {
     let cancelled = false;
     let stopStartSweep = () => {};
@@ -134,8 +136,14 @@ export function TimeCapture({
     // runs this again when they come back. The snapshot is old by then, and
     // could bring back a start that was reset in the meantime.
     const newLeagueRace =
-      usedLeagueRace.current === remoteLeagueRace ? null : remoteLeagueRace;
-    usedLeagueRace.current = remoteLeagueRace;
+      appliedSnapshotRef.current === remoteLeagueRace ? null : remoteLeagueRace;
+    appliedSnapshotRef.current = remoteLeagueRace;
+
+    function showStart(startedAt: string | null) {
+      const startMs = startedAt ? new Date(startedAt).getTime() : null;
+      startedAtMsRef.current = startMs;
+      setStartedAtMs(startMs);
+    }
 
     async function load() {
       const startedAt = await loadLeagueRaceStart(
@@ -164,12 +172,15 @@ export function TimeCapture({
 
       if (cancelled) return;
       setCaptures([...local, ...remoteOnly]);
-      if (startedAt) {
-        const startMs = new Date(startedAt).getTime();
-        startedAtMsRef.current = startMs;
-        setStartedAtMs(startMs);
-      }
+      showStart(startedAt);
       setLoaded(true);
+
+      // The Timekeeper can already use the screen. If they start or reset the
+      // heat before the server answers, theirs is the newer change.
+      const shownMs = startedAtMsRef.current;
+      const refreshed = await refreshLeagueRaceStart(leagueId, runHeat);
+      if (cancelled || startedAtMsRef.current !== shownMs) return;
+      showStart(refreshed);
     }
 
     void load();

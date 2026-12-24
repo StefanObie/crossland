@@ -55,8 +55,8 @@ const db = new LeagueRaceDB();
 
 /**
  * When the heat started, or null when it hasn't. What this phone has stored
- * wins. Otherwise the server's start is stored and used, so that every phone
- * that opens the heat shows the same clock.
+ * wins, and otherwise the start that came with the page is stored and used.
+ * Doesn't wait for the network: refreshLeagueRaceStart then checks the result.
  */
 export async function loadLeagueRaceStart(
   leagueId: number,
@@ -66,7 +66,7 @@ export async function loadLeagueRaceStart(
   const id = toId(leagueId, runHeat);
   return db.transaction("rw", db.league_races, async () => {
     const local = await db.league_races.get(id);
-    if (local) return local.pendingDelete === 1 ? null : local.started_at;
+    if (local) return shownStart(local);
     if (!server) return null;
     await db.league_races.put({
       id,
@@ -78,6 +78,43 @@ export async function loadLeagueRaceStart(
       pendingDelete: 0,
     });
     return server.started_at;
+  });
+}
+
+/**
+ * When the heat started according to the server, for a phone with no change
+ * of its own left to send. What it has stored is only a copy by then, and out
+ * of date if another phone reset or started the heat. Without an answer from
+ * the server, the stored start stays.
+ */
+export async function refreshLeagueRaceStart(
+  leagueId: number,
+  runHeat: number,
+): Promise<string | null> {
+  const id = toId(leagueId, runHeat);
+  const before = await db.league_races.get(id);
+  if (before?.synced === 0) return shownStart(before);
+
+  const { data, error } = await createClient()
+    .from("league_race")
+    .select("league_id, run_heat, started_at, device_id")
+    .eq("league_id", leagueId)
+    .eq("run_heat", runHeat)
+    .maybeSingle();
+
+  return db.transaction("rw", db.league_races, async () => {
+    const local = await db.league_races.get(id);
+    // A change made while the server was answering is newer than the answer.
+    const isChanged =
+      local?.synced !== before?.synced ||
+      local?.started_at !== before?.started_at;
+    if (error || isChanged) return shownStart(local);
+    if (!data) {
+      await db.league_races.delete(id);
+      return null;
+    }
+    await db.league_races.put({ ...data, id, synced: 1, pendingDelete: 0 });
+    return data.started_at;
   });
 }
 
@@ -106,7 +143,7 @@ export async function startLeagueRace(
 }
 
 /**
- * Resets a heat's start (operator pressed Start by accident). The row is
+ * Resets a heat's start (the Timekeeper pressed Start heat by accident). The row is
  * marked rather than removed, so the Reset survives a reload and the sync
  * sweep retries it until the server has it. Recorded time_capture rows for
  * the heat are untouched: the Timer screen refuses a Reset while there are any.
@@ -130,6 +167,11 @@ export async function clearLeagueRaceStart(
     });
   });
   void syncPendingLeagueRaces();
+}
+
+/** The start to show for a stored row, or null when the heat hasn't started. */
+function shownStart(row: StoredLeagueRace | undefined): string | null {
+  return row && row.pendingDelete === 0 ? row.started_at : null;
 }
 
 /** Whether a Reset of this heat still has to reach the server. */
