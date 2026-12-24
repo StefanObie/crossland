@@ -7,7 +7,8 @@ import {
 } from "@playwright/test";
 
 import { leagueToday } from "../lib/leagues/today";
-import { runSql } from "./run-sql";
+import { query, runSql } from "./run-sql";
+import { signedInAs } from "./signed-in";
 
 // Invented athletes, in the order they finish. The start list has them in
 // another order, so a time that lands on the wrong athlete is noticed.
@@ -193,12 +194,7 @@ const SEEDED_LEAGUE = 1;
 const UMAR = "#90021 Umar Fictional";
 
 test.describe("Call room", () => {
-  test.use({
-    storageState: async ({ baseURL }, provide) => {
-      const { signedInState } = await import("../scripts/sign-in.mjs");
-      await provide(await signedInState("caller", baseURL));
-    },
-  });
+  test.use({ storageState: signedInAs("caller") });
 
   // Before each test too, because a run that was stopped leaves its rows.
   test.beforeEach(clearCheckIns);
@@ -319,8 +315,8 @@ async function openHeat(page: Page, league: string, screen: string) {
 
 /** Opens a Call room heat of the seeded League: "1", or "swim/3". */
 async function openCallRoom(page: Page, heat: string) {
-  const [{ association_id }] = JSON.parse(
-    runSql(`select association_id from league where id = ${SEEDED_LEAGUE}`),
+  const [{ association_id }] = query<{ association_id: number }>(
+    `select association_id from league where id = ${SEEDED_LEAGUE}`,
   );
   await page.goto(
     `/associations/${association_id}/leagues/${SEEDED_LEAGUE}/call-room/${heat}`,
@@ -415,10 +411,8 @@ async function showTag(page: Page, athleteNo: number | null) {
 /** The seeded League's check-ins: athlete number and heat. */
 function checkIns(table: "call_room_check_in" | "swim_call_room_check_in") {
   const heat = table === "call_room_check_in" ? "run_heat" : "swim_heat";
-  const rows: { athlete_no: number; heat: number }[] = JSON.parse(
-    runSql(
-      `select athlete_no, ${heat} as heat from ${table} where league_id = ${SEEDED_LEAGUE} order by athlete_no`,
-    ),
+  const rows = query<{ athlete_no: number; heat: number }>(
+    `select athlete_no, ${heat} as heat from ${table} where league_id = ${SEEDED_LEAGUE} order by athlete_no`,
   );
   return rows.map((row) => [row.athlete_no, row.heat]);
 }

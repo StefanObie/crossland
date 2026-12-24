@@ -99,7 +99,7 @@ export function SwimCallRoom({
         : error.message;
     }
     // A move that matched no row: another Caller undid the check-in first.
-    if (data?.length === 0) {
+    if (moving && data?.length === 0) {
       remove(athleteNo);
       return `#${athleteNo} ${fullName} is no longer checked in. Check them in again.`;
     }

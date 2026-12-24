@@ -12,3 +12,8 @@ export function runSql(sql: string): string {
     { stdio: ["ignore", "pipe", "pipe"] },
   ).toString();
 }
+
+/** The rows a select finds in the local database. */
+export function query<Row>(select: string): Row[] {
+  return JSON.parse(runSql(select));
+}

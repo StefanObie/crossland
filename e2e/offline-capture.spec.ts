@@ -6,7 +6,8 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { runSql } from "./run-sql";
+import { query, runSql } from "./run-sql";
+import { signedInAs } from "./signed-in";
 
 // The seeded heat that hasn't started, with athletes 90021 to 90028.
 const LEAGUE_ID = 1;
@@ -391,21 +392,6 @@ test.describe("Position screen", () => {
   });
 });
 
-function signedInAs(role: string) {
-  return async (
-    { baseURL }: { baseURL: string | undefined },
-    provide: (state: SignedInState) => Promise<void>,
-  ) => {
-    // Imported here, because Playwright can't load an ES module at the top.
-    const { signedInState } = await import("../scripts/sign-in.mjs");
-    await provide(await signedInState(role, baseURL));
-  };
-}
-
-type SignedInState = Awaited<
-  ReturnType<(typeof import("../scripts/sign-in.mjs"))["signedInState"]>
->;
-
 async function openHeat(phone: Page, screen: "timer" | "position") {
   const [league] = query<{ association_id: number }>(
     `select association_id from league where id = ${LEAGUE_ID}`,
@@ -614,8 +600,4 @@ function clearHeat() {
   for (const table of ["time_capture", "position_capture", "league_race"]) {
     runSql(`delete from ${table} where ${inHeat}`);
   }
-}
-
-function query<Row>(select: string): Row[] {
-  return JSON.parse(runSql(select));
 }
