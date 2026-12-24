@@ -5,6 +5,8 @@ export type AssociationTab = "leagues" | "members" | "team" | "swim" | "ages";
 /**
  * The tabs of the Association home someone sees, in display order. Like
  * lib/access/roles.ts, it only hides: the database decides what they can do.
+ * The source of truth for what each Role covers is Role in GLOSSARY.md, which
+ * private.is_association_admin and private.is_association_member enforce.
  */
 export function associationTabs({
   isAdmin,

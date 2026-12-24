@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getMyAssociations } from "@/lib/associations/my-associations";
+import { isAssociationAdmin } from "@/lib/associations/my-associations";
 import { createClient } from "@/lib/supabase/server";
 import {
   reconcileAges,
@@ -16,14 +16,6 @@ import { publishedResultsChanged } from "@/lib/results/published";
 const LOOKUP_SIZE = 500;
 
 const NOT_ASSOCIATION_ADMIN = "Only an Association Admin can upload ages.";
-
-async function isAssociationAdmin(associationId: number): Promise<boolean> {
-  const associations = await getMyAssociations();
-  return (
-    associations.find((a) => a.id === associationId)?.isAssociationAdmin ??
-    false
-  );
-}
 
 /**
  * The preview of an age file: which rows would save, which wouldn't, and what

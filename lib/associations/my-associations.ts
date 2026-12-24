@@ -34,3 +34,15 @@ export const getMyAssociations = cache(async (): Promise<MyAssociation[]> => {
   if (adminRolesError) throw new Error(adminRolesError.message);
   return associationsOf(memberships, adminRoles);
 });
+
+/** Whether the signed-in user is an Association Admin of the Association, for
+ * the server actions only that Role may use. */
+export async function isAssociationAdmin(
+  associationId: number,
+): Promise<boolean> {
+  const associations = await getMyAssociations();
+  return (
+    associations.find((a) => a.id === associationId)?.isAssociationAdmin ??
+    false
+  );
+}

@@ -11,6 +11,7 @@ import {
   removeFromDefaultTeam,
   setDefaultTeamRole,
 } from "@/lib/associations/default-team-actions";
+import { loadAssociationAdmins } from "@/lib/associations/association-admins";
 import { getMyAssociations } from "@/lib/associations/my-associations";
 import { associationTabs } from "@/lib/associations/tabs";
 import { teamRows } from "@/lib/associations/team-rows";
@@ -216,7 +217,7 @@ async function MembersTab({
     { data: members, error: membersError },
     { data: leagues, error: leaguesError },
     { data: invitations, error },
-    { data: associationAdmins, error: associationAdminsError },
+    associationAdmins,
   ] = await Promise.all([
     supabase.rpc("organization_members", {
       target_organization_id: organization.id,
@@ -234,15 +235,9 @@ async function MembersTab({
       .is("cancelled_at", null)
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false }),
-    supabase
-      .from("association_admin")
-      .select("user_id")
-      .eq("association_id", associationId),
+    loadAssociationAdmins(associationId),
   ]);
   if (leaguesError) throw new Error(leaguesError.message);
-  if (associationAdminsError) {
-    throw new Error(associationAdminsError.message);
-  }
   const associationAdminIds = new Set(associationAdmins.map((a) => a.user_id));
 
   if (membersError || error) {
@@ -280,7 +275,7 @@ async function MembersTab({
         rows={(members ?? []).map((member) => ({
           userId: member.user_id,
           email: member.email,
-          isAdmin: member.is_admin,
+          isOrganizationAdmin: member.is_admin,
           isAssociationAdmin: associationAdminIds.has(member.user_id),
           isYou: member.user_id === userId,
         }))}
@@ -304,16 +299,20 @@ async function MembersTab({
 async function TeamTab({ associationId }: { associationId: number }) {
   const supabase = await createClient();
   const organization = await onlyOrganization(associationId);
-  const [{ data: members, error }, { data: team, error: teamError }] =
-    await Promise.all([
-      supabase.rpc("organization_members", {
-        target_organization_id: organization.id,
-      }),
-      supabase
-        .from("default_team_member")
-        .select("user_id, role")
-        .eq("organization_id", organization.id),
-    ]);
+  const [
+    { data: members, error },
+    { data: team, error: teamError },
+    associationAdmins,
+  ] = await Promise.all([
+    supabase.rpc("organization_members", {
+      target_organization_id: organization.id,
+    }),
+    supabase
+      .from("default_team_member")
+      .select("user_id, role")
+      .eq("organization_id", organization.id),
+    loadAssociationAdmins(associationId),
+  ]);
   if (teamError) throw new Error(teamError.message);
   if (error) {
     return <p className="text-sm text-destructive">{error.message}</p>;
@@ -329,7 +328,7 @@ async function TeamTab({ associationId }: { associationId: number }) {
           already exist.
         </>
       }
-      rows={teamRows(members ?? [], team ?? [])}
+      rows={teamRows(members ?? [], team ?? [], associationAdmins)}
       setRole={setDefaultTeamRole.bind(null, organization)}
       remove={removeFromDefaultTeam.bind(null, organization)}
     />

@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(56);
+select plan(58);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000098101', 'association-admin@roles.test'),
@@ -292,6 +292,24 @@ select lives_ok(
   $$ insert into swim_folder (association_id, drive_folder_id) values (981, 'folder981') $$,
   'and sets it'
 );
+
+reset role;
+insert into organization_member (organization_id, user_id)
+select id, '00000000-0000-0000-0000-000000098101' from roles_organization;
+set local role authenticated;
+
+select ok(
+  private.is_association_member(981, as_admin => true),
+  'an Association Admin who is an ordinary Member is still Admin'
+);
+select ok(
+  not private.is_association_member(982),
+  'and gets nothing in another Association'
+);
+
+reset role;
+delete from organization_member
+where user_id = '00000000-0000-0000-0000-000000098101';
 
 ---------------------------------------------------------------------------
 -- An Association always keeps at least one Association Admin.

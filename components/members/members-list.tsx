@@ -26,8 +26,7 @@ import { Button } from "@/components/ui/button";
 export interface MemberRow {
   userId: string;
   email: string;
-  /** Organization Admin here. */
-  isAdmin: boolean;
+  isOrganizationAdmin: boolean;
   /** Keeps their access whatever happens to this membership. */
   isAssociationAdmin: boolean;
   isYou: boolean;
@@ -65,7 +64,9 @@ export function MembersList({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <p className="max-w-full truncate font-medium">{row.email}</p>
             {row.isYou && <Badge variant="outline">You</Badge>}
-            {row.isAdmin && <Badge variant="secondary">Admin</Badge>}
+            {row.isOrganizationAdmin && (
+              <Badge variant="secondary">Organization Admin</Badge>
+            )}
             {row.isAssociationAdmin && <Badge>Association Admin</Badge>}
           </div>
           <div className="flex shrink-0 gap-1">
@@ -75,11 +76,15 @@ export function MembersList({
               disabled={isPending}
               onClick={() =>
                 run(() =>
-                  setMemberAdmin(organization, row.userId, !row.isAdmin),
+                  setMemberAdmin(
+                    organization,
+                    row.userId,
+                    !row.isOrganizationAdmin,
+                  ),
                 )
               }
             >
-              {row.isAdmin ? "Demote" : "Make Admin"}
+              {row.isOrganizationAdmin ? "Demote" : "Make Admin"}
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
