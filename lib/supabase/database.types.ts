@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "association": {
                   Row: {
-                    "address_name": string,"id": number,"name": string,"responsibility_accepted_at": string | null,"responsibility_accepted_by": string | null,"sport": Database["public"]['Enums']["sport"]
+                    "address_name": string,"id": number,"may_be_featured": boolean,"name": string,"responsibility_accepted_at": string | null,"responsibility_accepted_by": string | null,"results_hidden": boolean,"sport": Database["public"]['Enums']["sport"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_name"?: string,"id"?: never,"name": string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"sport": Database["public"]['Enums']["sport"]
+                    "address_name"?: string,"id"?: never,"may_be_featured"?: boolean,"name": string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"results_hidden"?: boolean,"sport": Database["public"]['Enums']["sport"]
                   }
                   Update: {
-                    "address_name"?: string,"id"?: never,"name"?: string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"sport"?: Database["public"]['Enums']["sport"]
+                    "address_name"?: string,"id"?: never,"may_be_featured"?: boolean,"name"?: string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"results_hidden"?: boolean,"sport"?: Database["public"]['Enums']["sport"]
                   }
                   Relationships: [
                     

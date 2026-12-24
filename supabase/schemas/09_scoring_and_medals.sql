@@ -163,6 +163,8 @@ revoke execute on function private.league_points_table(integer) from public, ano
 -- that are published, with the points table that applies on the League's
 -- date, and the age bonus. Athlete numbers and birth years are not returned,
 -- and an athlete with no time at all is left out: they did not show up.
+-- Null for a League of an Association whose results are hidden (#93), just like
+-- for a Private League or a slug that no League has.
 create function public.league_results(slug text)
 returns jsonb
 language sql
@@ -208,7 +210,10 @@ as $$
   )
   from public.league l
   join public.organization o on o.id = l.organization_id
-  where l.results_slug = slug and l.visibility <> 'private';
+  join public.association a on a.id = l.association_id
+  where l.results_slug = slug
+    and l.visibility <> 'private'
+    and not a.results_hidden;
 $$;
 
 revoke execute on function public.league_results(text) from public;

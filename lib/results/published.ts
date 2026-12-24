@@ -25,7 +25,7 @@ export interface LeagueResults {
 }
 
 // The published results of a League (#83). Only this module knows how they're
-// cached: whatever changes what they show, or where, calls
+// cached: whatever in the app changes what they show, or where, calls
 // publishedResultsChanged with the League, and needs no slug or Results link.
 
 function leagueTag(leagueId: number): string {
@@ -38,16 +38,22 @@ const NOT_FOUND_TAG = "results:not-found";
 
 /**
  * A League's published results by slug, or null when no Public or Protected
- * League has that slug. Read with no session at all, as a spectator would,
- * so nothing here can see more than the anonymous function returns. Cached
- * until publishedResultsChanged names the League; the hour is only a safety
- * net.
+ * League has that slug or its Association's results are hidden. Read with no
+ * session at all, as a spectator would, so nothing here can see more than the
+ * anonymous function returns. Cached until publishedResultsChanged names the
+ * League, or until the times below run out.
+ *
+ * Nothing calls that when the maintainer hides the Association's results or
+ * shows them again (#93), and that has to show within an hour. An answer can
+ * be kept three times over, so the times together stay under the hour: here
+ * for 15 minutes (`revalidate`), in a stored page made from it for 30
+ * (`expire`), and then in the visitor's browser for 5 (`stale`).
  */
 export async function getLeagueResults(
   slug: string,
 ): Promise<LeagueResults | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife({ stale: 5 * 60, revalidate: 15 * 60, expire: 30 * 60 });
 
   const supabase = createClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
@@ -66,8 +72,8 @@ export async function getLeagueResults(
 /**
  * Says that what these Leagues publish, or their results address, has changed,
  * so the next reload shows it. Call it from a Server Action, once the change
- * is saved. It never throws: the change stands, and the cache's hour catches
- * up.
+ * is saved. It never throws: the change stands, and shows once the cached
+ * answer runs out.
  */
 export function publishedResultsChanged(...leagueIds: number[]): void {
   if (leagueIds.length === 0) return;
