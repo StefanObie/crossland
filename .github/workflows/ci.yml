@@ -106,3 +106,33 @@ jobs:
       - run: npm run db:start
       - run: npm run env:local
       - run: npm run build
+
+  race-day:
+    name: Race day
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --only-shell chromium
+      - run: npm run db:start
+      - run: npm run env:local
+      # It builds the app itself.
+      - run: npm run test:race-day -- --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      # Anyone can download it. It holds only invented athletes and the default
+      # keys of local Supabase.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: race-day-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
