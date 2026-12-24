@@ -221,7 +221,11 @@ async function sendReset(
   return !error;
 }
 
-/** Returns whether the server took the start, or already had one. */
+/**
+ * Returns whether the server took the start, or already had one. A heat that
+ * was Closed without a start takes none until it is reopened, so the start
+ * stays unsent until then.
+ */
 async function sendStart(
   supabase: SupabaseClient,
   row: StoredLeagueRace,
@@ -236,16 +240,23 @@ async function sendStart(
   if (error) return false;
   // Closing a heat that was never started creates its row with no start, and
   // the upsert above leaves an existing row alone — so fill in a start the
-  // row doesn't have yet. First start still wins. While the heat is Closed
-  // the database changes nothing and gives no error, so a start sent then
-  // counts as sent and never reaches the server.
+  // row doesn't have yet. First start still wins.
   const { error: fillError } = await supabase
     .from("league_race")
     .update({ started_at, device_id })
     .eq("league_id", league_id)
     .eq("run_heat", run_heat)
     .is("started_at", null);
-  return !fillError;
+  if (fillError) return false;
+  // While the heat is Closed, that update changes nothing and gives no error.
+  const { data, error: readError } = await supabase
+    .from("league_race")
+    .select("started_at")
+    .eq("league_id", league_id)
+    .eq("run_heat", run_heat)
+    .maybeSingle();
+  // No row means another phone has reset the heat since: this start was taken.
+  return !readError && data?.started_at !== null;
 }
 
 let syncing = false;
