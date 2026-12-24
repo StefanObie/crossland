@@ -275,14 +275,17 @@ export function rowChanges(row: WorkingRow): string[] {
   return changes;
 }
 
-/** A row's athlete: its status and position capture go where it goes. */
+/**
+ * A row's athlete, with what goes where it goes: its status, its position
+ * capture, and whether it is a saved Run result no Capture accounts for.
+ */
 type RowAthlete = Pick<
   WorkingRow,
-  "position" | "athleteNo" | "athleteName" | "status"
+  "position" | "athleteNo" | "athleteName" | "status" | "savedWithoutCapture"
 >;
 
-/** A row's time, with the time capture it came from. */
-type RowTime = Pick<WorkingRow, "time" | "runTime">;
+/** A row's time, with what goes where it goes. */
+type RowTime = Pick<WorkingRow, "time" | "runTime" | "savedWithoutCapture">;
 
 const NO_ATHLETE: RowAthlete = {
   position: null,
@@ -299,11 +302,28 @@ function athleteOf(row: WorkingRow): RowAthlete {
     athleteNo: row.athleteNo,
     athleteName: row.athleteName,
     status: row.status,
+    savedWithoutCapture:
+      row.savedWithoutCapture && !row.position && row.athleteNo !== null,
   };
 }
 
+/**
+ * A saved row that isn't ok has no time, because of its athlete's status. The
+ * status stays with the athlete, so the time gets its captured value back.
+ */
 function timeOf(row: WorkingRow): RowTime {
-  return { time: row.time, runTime: row.runTime };
+  const lostToStatus =
+    row.status !== "ok" && row.runTime === null && !row.time?.isPlaceholder;
+  return {
+    time: row.time,
+    runTime: lostToStatus ? (row.time?.elapsedTime ?? null) : row.runTime,
+    savedWithoutCapture:
+      row.savedWithoutCapture && !row.time && row.runTime !== null,
+  };
+}
+
+function emptyRow(): WorkingRow {
+  return { localId: `added-${ulid()}`, ...NO_ATHLETE, ...NO_TIME };
 }
 
 /** Pairs the athletes and times from row `index` down again, in order. */
@@ -314,21 +334,80 @@ function pairFrom(
   times: RowTime[],
 ): WorkingRow[] {
   const length = Math.max(athletes.length, times.length);
-  const paired = Array.from({ length }, (_, i): WorkingRow => ({
-    localId: rows[index + i]?.localId ?? `added-${ulid()}`,
-    ...(athletes[i] ?? NO_ATHLETE),
-    ...(times[i] ?? NO_TIME),
-  }));
+  const paired = Array.from({ length }, (_, i): WorkingRow => {
+    const athlete = athletes[i] ?? NO_ATHLETE;
+    const time = times[i] ?? NO_TIME;
+    return {
+      ...(rows[index + i] ?? emptyRow()),
+      ...athlete,
+      ...time,
+      savedWithoutCapture:
+        athlete.savedWithoutCapture || time.savedWithoutCapture || undefined,
+    };
+  });
   return [...rows.slice(0, index), ...paired];
 }
 
-/** Puts an empty time in row `index`. The times from there move down one row. */
+/**
+ * Drops the rows at the end with neither a time nor an athlete, but never one
+ * of the first `keep` rows. A Skip or a Missed finish isn't empty: it stands
+ * for a finisher.
+ */
+function dropEmptyEnd(rows: WorkingRow[], keep = 0): WorkingRow[] {
+  const last = rows.findLastIndex(
+    (r) => r.position || r.athleteNo !== null || r.time || r.runTime !== null,
+  );
+  return rows.slice(0, Math.max(last + 1, keep));
+}
+
+/**
+ * Puts an empty time in row `index`: the times from there move down one row,
+ * and the athletes stay. After the last row, it adds an empty row.
+ */
 export function insertTime(rows: WorkingRow[], index: number): WorkingRow[] {
   const below = rows.slice(index);
-  return pairFrom(rows, index, below.map(athleteOf), [
-    NO_TIME,
-    ...below.map(timeOf),
-  ]);
+  const times = [NO_TIME, ...below.map(timeOf)];
+  return dropEmptyEnd(
+    pairFrom(rows, index, below.map(athleteOf), times),
+    index + 1,
+  );
+}
+
+/**
+ * Puts an empty athlete in row `index`: the athletes from there move down one
+ * row, and the times stay. After the last row, it adds an empty row.
+ */
+export function insertAthlete(rows: WorkingRow[], index: number): WorkingRow[] {
+  const below = rows.slice(index);
+  const athletes = [NO_ATHLETE, ...below.map(athleteOf)];
+  return dropEmptyEnd(
+    pairFrom(rows, index, athletes, below.map(timeOf)),
+    index + 1,
+  );
+}
+
+/** Puts an empty row at `index`, for a finisher neither stream captured. */
+export function insertRow(rows: WorkingRow[], index: number): WorkingRow[] {
+  return rows.toSpliced(index, 0, emptyRow());
+}
+
+/** Takes the time out of row `index`: the times below move up one row. */
+export function removeTime(rows: WorkingRow[], index: number): WorkingRow[] {
+  const below = rows.slice(index);
+  const times = below.slice(1).map(timeOf);
+  return dropEmptyEnd(pairFrom(rows, index, below.map(athleteOf), times));
+}
+
+/** Takes the athlete out of row `index`: the athletes below move up one row. */
+export function removeAthlete(rows: WorkingRow[], index: number): WorkingRow[] {
+  const below = rows.slice(index);
+  const athletes = below.slice(1).map(athleteOf);
+  return dropEmptyEnd(pairFrom(rows, index, athletes, below.map(timeOf)));
+}
+
+/** Takes out row `index`, its time and athlete together. */
+export function removeRow(rows: WorkingRow[], index: number): WorkingRow[] {
+  return dropEmptyEnd(rows.toSpliced(index, 1));
 }
 
 /** One row as save_reconciliation takes it. */
