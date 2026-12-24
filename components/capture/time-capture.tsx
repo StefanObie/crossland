@@ -48,10 +48,9 @@ import {
 } from "@/lib/offline/time-capture-queue";
 import {
   clearLeagueRaceStart,
-  getLeagueRace,
-  putLeagueRace,
+  loadLeagueRaceStart,
+  startLeagueRace,
   startLeagueRaceSyncSweep,
-  syncPendingLeagueRaces,
 } from "@/lib/offline/league-race-queue";
 
 export interface RemoteTimeCapture {
@@ -110,6 +109,7 @@ export function TimeCapture({
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [pendingUndo, setPendingUndo] = useState<LocalTimeCapture | null>(null);
   const startedAtMsRef = useRef<number | null>(null);
+  const usedLeagueRace = useRef<RemoteLeagueRace | null>(null);
   const { closed } = useHeatClosed(leagueId, runHeat, remoteHeatClosed);
   const { checkIns } = useCheckIns(leagueId, remoteCheckIns);
   // A League that doesn't use the Call room shows no count at all.
@@ -129,8 +129,24 @@ export function TimeCapture({
   // first, every phone converges on that same value.
   useEffect(() => {
     let cancelled = false;
+    let stopStartSweep = () => {};
+    // Next.js keeps this screen when the Timekeeper goes to another heat, and
+    // runs this again when they come back. The snapshot is old by then, and
+    // could bring back a start that was reset in the meantime.
+    const newLeagueRace =
+      usedLeagueRace.current === remoteLeagueRace ? null : remoteLeagueRace;
+    usedLeagueRace.current = remoteLeagueRace;
 
     async function load() {
+      const startedAt = await loadLeagueRaceStart(
+        leagueId,
+        runHeat,
+        newLeagueRace,
+      );
+      // Only now, because an unsent Reset has to be read before it's sent:
+      // the snapshot still has the start that it clears.
+      if (!cancelled) stopStartSweep = startLeagueRaceSyncSweep();
+
       const local = await getCapturesForHeat(leagueId, runHeat);
       const localIds = new Set(local.map((c) => c.id));
       const remoteOnly: LocalTimeCapture[] = remoteCaptures
@@ -146,23 +162,10 @@ export function TimeCapture({
         await putCapture(row);
       }
 
-      let race = await getLeagueRace(leagueId, runHeat);
-      if (!race && remoteLeagueRace) {
-        race = {
-          league_id: leagueId,
-          run_heat: runHeat,
-          started_at: remoteLeagueRace.started_at,
-          device_id: remoteLeagueRace.device_id,
-          synced: true,
-          pendingDelete: false,
-        };
-        await putLeagueRace(race);
-      }
-
       if (cancelled) return;
       setCaptures([...local, ...remoteOnly]);
-      if (race?.started_at) {
-        const startMs = new Date(race.started_at).getTime();
+      if (startedAt) {
+        const startMs = new Date(startedAt).getTime();
         startedAtMsRef.current = startMs;
         setStartedAtMs(startMs);
       }
@@ -171,7 +174,6 @@ export function TimeCapture({
 
     void load();
     const stopCaptureSweep = startSyncSweep();
-    const stopStartSweep = startLeagueRaceSyncSweep();
     return () => {
       cancelled = true;
       stopCaptureSweep();
@@ -224,15 +226,12 @@ export function TimeCapture({
     const startMs = Date.now();
     startedAtMsRef.current = startMs;
     setStartedAtMs(startMs);
-    await putLeagueRace({
-      league_id: leagueId,
-      run_heat: runHeat,
-      started_at: new Date(startMs).toISOString(),
-      device_id: getDeviceId(),
-      synced: false,
-      pendingDelete: false,
-    });
-    void syncPendingLeagueRaces();
+    await startLeagueRace(
+      leagueId,
+      runHeat,
+      new Date(startMs).toISOString(),
+      getDeviceId(),
+    );
   }
 
   async function handleResetStart() {
