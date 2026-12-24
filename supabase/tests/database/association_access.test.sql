@@ -169,7 +169,7 @@ update league set name = 'Hijacked' where id = 901;
 delete from league where id = 901;
 update entry set run_heat = 9 where league_id = 901;
 delete from entry where league_id = 901;
-update league_race set closed_at = now(), closed_by = 'b' where league_id = 901;
+update league_race set started_at = null where league_id = 901;
 delete from league_race where league_id = 901;
 update time_capture set voided = true where league_id = 901;
 select throws_ok(
@@ -207,7 +207,7 @@ select results_eq(
     select
       (select name from league where id = 901),
       (select run_heat from entry where league_id = 901),
-      (select closed_at is null from league_race where league_id = 901),
+      (select started_at is not null from league_race where league_id = 901),
       (select voided from time_capture where id = 'tc-a'),
       (select voided from position_capture where id = 'pc-a'),
       (select status from run_result where league_id = 901),
@@ -260,8 +260,8 @@ select lives_ok(
   'a Member of A adds a position capture to A'
 );
 select lives_ok(
-  $$ update league_race set closed_at = now(), closed_by = 'a' where league_id = 901 and run_heat = 1 $$,
-  'a Member of A closes a heat in A'
+  $$ insert into league_race (league_id, run_heat, started_at, device_id) values (901, 2, now(), 'dev') $$,
+  'a Member of A starts a heat in A'
 );
 select lives_ok(
   $$ insert into audit_log (league_id, actor, entity, action) values (901, 'a', 'league_race', 'close') $$,
