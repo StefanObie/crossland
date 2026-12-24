@@ -428,7 +428,10 @@ async function standInForCamera(page: Page) {
   });
 }
 
-/** Holds an athlete's Race tag up to the camera, or none. Returns once read. */
+/**
+ * Holds an athlete's Race tag up to the camera, or none. Returns after a few
+ * reads of it, which gives the screen time to react.
+ */
 async function showTag(page: Page, athleteNo: number | null) {
   const before = await page.evaluate(
     (tag) => {
