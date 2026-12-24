@@ -1,14 +1,10 @@
-import type { Gender } from "./age-category";
+import { genderText } from "./age-category";
 import type { ParsedEntryRow } from "./entry-row";
 import type { StoredAthlete } from "@/lib/leagues/association-athletes";
 
 /** Capitals and spaces don't make it another name. */
 function comparableName(name: string): string {
   return name.replace(/\s+/g, "").toLowerCase();
-}
-
-function genderText(gender: Gender): string {
-  return gender === "F" ? "female" : "male";
 }
 
 /**

@@ -6,7 +6,7 @@ Owning athletes used to be the Organization's job. When the Association level wa
 
 ## Consequences
 
-- **Only an Association Admin changes, merges or removes a stored athlete.** Officials add athletes and fill in empty details. Any other change, from a person or an import, is a Suggestion.
+- **Only an Association Admin changes, merges or removes a stored athlete.** Officials add athletes and fill in empty details. Any other change, from a person or an import, is a Suggestion. Until Suggestions are built, a start list import leaves stored athletes as they are and lists where the file differs.
 - **An Athlete number is unique in a Sport**, across Associations, and is never reused. Someone on two Associations' lists has the same number on both. That keeps one shared list per Sport possible later. The app must never reveal whose number it is to someone outside their Association, except through public results.
 - **Results point at a permanent internal athlete record**, not at the Athlete number, so numbers can change and lists can be linked later without rewriting results.
 - After a merge an athlete keeps the other record's number as an older one. It still finds them, and results are saved under the main number.

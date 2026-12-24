@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import type { ParsedEntryRow } from "@/lib/import/entry-row";
-import { parseAgeCategory } from "@/lib/import/age-category";
+import { genderText, parseAgeCategory } from "@/lib/import/age-category";
 import { storedDifferences } from "@/lib/import/stored-differences";
 import { loadAssociationAthletes } from "@/lib/leagues/association-athletes";
 import {
@@ -435,7 +435,7 @@ export async function addLateEntry(
   if (decision.kind === "existing-athlete") {
     if (decision.gender !== ageCategory.gender) {
       return {
-        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age category.`,
+        error: `${decision.fullName} is stored as ${genderText(decision.gender)}. Choose a matching age category.`,
       };
     }
   } else {
@@ -596,7 +596,7 @@ export async function addReconcileLateEntries(
       return { error: `Choose an age category for #${athleteNo}.` };
     if (ageCategory.gender !== decision.gender) {
       return {
-        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age category.`,
+        error: `${decision.fullName} is stored as ${genderText(decision.gender)}. Choose a matching age category.`,
       };
     }
     entries.push({

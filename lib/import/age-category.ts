@@ -1,5 +1,10 @@
 export type Gender = "M" | "F";
 
+/** A gender as messages say it. */
+export function genderText(gender: Gender): string {
+  return gender === "F" ? "female" : "male";
+}
+
 export interface ParsedAgeCategory {
   code: string;
   gender: Gender;

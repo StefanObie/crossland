@@ -74,7 +74,7 @@ describe("storedDifferences", () => {
     "ADA FICTIONAL",
     "ada fictional",
     " Ada  Fictional ",
-    "Ada Fictional",
+    "Ada\u00a0Fictional",
     "AdaFictional",
   ])(
     'doesn\'t count "%s", which differs only in capitals or spaces',
