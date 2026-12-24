@@ -16,18 +16,21 @@ const FINISHERS = [
   {
     athleteNo: 90102,
     name: "Bruno Pretend",
+    swimTime: "00:28.45",
     ageCategory: "U/15 BOYS",
     resultsTab: "Boys/Men",
   },
   {
     athleteNo: 90103,
     name: "Cora Madeup",
+    swimTime: "00:44.10",
     ageCategory: "MASTERS 70+ WOMEN",
     resultsTab: "Girls/Ladies",
   },
   {
     athleteNo: 90101,
     name: "Ada Fictional",
+    swimTime: "00:31.20",
     ageCategory: "U/15 GIRLS",
     resultsTab: "Girls/Ladies",
   },
@@ -184,6 +187,42 @@ test("a biathlon race day, from a new League to its public results", async ({
     const leak = new RegExp(`birth|(?<![\\d.])${birthYear}(?![\\d.])`, "i");
     expect(shown.join("\n")).not.toMatch(leak);
     expect(data).not.toMatch(leak);
+  });
+
+  await test.step("A spectator finds the swim times an Official imports", async () => {
+    // The results are still open, so the page was cached before the import.
+    const athlete = spectator
+      .getByRole("listitem")
+      .filter({ hasText: FINISHERS[0].name });
+    await spectator
+      .getByRole("button", { name: FINISHERS[0].resultsTab })
+      .click();
+    await expect(athlete).toBeVisible();
+    await expect(spectator.getByText(FINISHERS[0].swimTime)).toBeHidden();
+
+    await openScreen(official, league, "League settings");
+    await official.getByRole("link", { name: "Swim import" }).click();
+    const fileChooser = official.waitForEvent("filechooser");
+    await official.getByRole("button", { name: "Browse for file" }).click();
+    await (
+      await fileChooser
+    ).setFiles({
+      name: "swim-results.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(swimResults()),
+    });
+    await official
+      .getByRole("button", { name: "Confirm and save 3 results" })
+      .click();
+    await expect(official.getByText("Saved 3 swim results.")).toBeVisible();
+
+    await spectator.reload();
+    for (const { name, resultsTab, swimTime } of FINISHERS) {
+      await spectator.getByRole("button", { name: resultsTab }).click();
+      await expect(
+        spectator.getByRole("listitem").filter({ hasText: name }),
+      ).toContainText(swimTime);
+    }
   });
 });
 
@@ -426,13 +465,39 @@ function clearCheckIns() {
   }
 }
 
+/** The finishers in the order of their swim lanes. */
+function byLane() {
+  return FINISHERS.toSorted((a, b) => a.athleteNo - b.athleteNo);
+}
+
 function startListCsv(): string {
-  const rows = FINISHERS.toSorted((a, b) => a.athleteNo - b.athleteNo).map(
-    (a, index) => [a.ageCategory, a.name, a.athleteNo, 1, 1, index + 1],
-  );
+  const rows = byLane().map((a, index) => [
+    a.ageCategory,
+    a.name,
+    a.athleteNo,
+    1,
+    1,
+    index + 1,
+  ]);
   return [
     "Age Category,Athlete name,Athlete No,Run Heat,Swim Heat,Swim Lane",
     ...rows.map((row) => row.join(",")),
+  ].join("\n");
+}
+
+/** A Time Drops export of the start list's only swim heat. */
+function swimResults(): string {
+  const lanes = byLane().map(({ athleteNo, name, swimTime }, index) => {
+    const swimmer = `${name} (${athleteNo})`.padEnd(30);
+    return `   ${index + 1}      ${index + 1}  ${swimmer}  ${swimTime}`;
+  });
+  return [
+    "Event #1   Heat 1    Race 1      Open 25 SC Meter Freestyle    (Start: 14:05:47)",
+    " ",
+    "LANE  PLACE  NAME                                TIME",
+    " ",
+    ...lanes,
+    " ",
   ].join("\n");
 }
 
