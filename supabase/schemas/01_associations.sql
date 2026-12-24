@@ -15,6 +15,112 @@ alter default privileges in schema public revoke all on tables from anon, authen
 alter default privileges in schema public revoke all on sequences from anon, authenticated, service_role;
 alter default privileges in schema public revoke all on functions from anon, authenticated, service_role;
 
+-- Lowercase letters and digits with single hyphens between them, and no
+-- hyphen at either end. Mirrors normaliseSlug in lib/results/slug.ts.
+create function private.normalise_slug(input text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select trim(both '-' from regexp_replace(lower(input), '[^a-z0-9]+', '-', 'g'));
+$$;
+
+-- Address names (#101, ADR 0004): what an Association, Organization or League
+-- is called in an address. The database makes them when a row is created, and
+-- changing the row's name or date later leaves them as they are.
+
+-- Associations sit at the top level of the address, so they can't have the
+-- name of a page there. The first line is the pages the app has now, which
+-- lib/associations/reserved-address-names.test.ts checks; the rest are kept
+-- free for later.
+create function private.reserved_address_names()
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array[
+    'associations', 'auth', 'leagues', 'profile', 'results',
+    'about', 'admin', 'api', 'athletes', 'contact', 'help', 'login', 'new',
+    'org', 'privacy', 'register', 'settings', 'sign-in', 'sign-up', 'support',
+    'terms'
+  ];
+$$;
+
+-- The first address name that isn't taken: the name, or the fallback when it
+-- has no usable letters or digits, then a League's date, then a counter from
+-- -2. At most 80 characters, like a Results slug; only the name is cut short.
+create function private.free_address_name(
+  name text,
+  fallback text,
+  taken text[],
+  league_date date default null
+)
+returns text
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  base text := coalesce(nullif(private.normalise_slug(name), ''), fallback);
+  date_part text := coalesce('-' || to_char(league_date, 'YYYY-MM-DD'), '');
+  ending text := date_part;
+  candidate text;
+  n integer := 1;
+begin
+  loop
+    candidate := trim(both '-' from left(base, 80 - char_length(ending))) || ending;
+    exit when candidate <> all (taken);
+    n := n + 1;
+    ending := date_part || '-' || n;
+  end loop;
+  return candidate;
+end;
+$$;
+
+-- Always overwrites what the writer sent, so nobody can choose one. security
+-- definer so it sees every name that is taken, also those RLS hides.
+create function private.set_address_name()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- Two rows created at the same moment take turns, so the second one sees
+  -- the first one's name.
+  perform pg_advisory_xact_lock(hashtext('address_name'));
+
+  case tg_table_name
+    when 'association' then
+      new.address_name := private.free_address_name(
+        new.name, 'association',
+        private.reserved_address_names()
+          || array(select a.address_name from public.association a)
+      );
+    when 'organization' then
+      new.address_name := private.free_address_name(
+        new.name, 'organization',
+        array(
+          select o.address_name from public.organization o
+          where o.association_id = new.association_id
+        )
+      );
+    when 'league' then
+      new.address_name := private.free_address_name(
+        new.name, 'league',
+        array(
+          select l.address_name from public.league l
+          where l.organization_id = new.organization_id
+        ),
+        new.league_date
+      );
+  end case;
+  return new;
+end;
+$$;
+
 create type sport as enum ('biathlon', 'cross_country');
 
 -- Associations (#10, #29). Its Organizations host its Leagues and have its
@@ -32,6 +138,9 @@ create table association (
   -- user's account.
   responsibility_accepted_by uuid,
   responsibility_accepted_at timestamptz,
+  -- Its part of an address, such as fictional-north. Always made by
+  -- association_set_address_name below, so the default is never stored.
+  address_name text not null default '',
   -- The maintainer's two switches (#93), changed in the Supabase dashboard:
   -- the browser has no update grant here. league_results and featured_league
   -- read them. A hidden Association is never featured, whatever
@@ -39,11 +148,18 @@ create table association (
   results_hidden boolean not null default false,
   may_be_featured boolean not null default false,
   constraint association_responsibility_check
-    check ((responsibility_accepted_by is null) = (responsibility_accepted_at is null))
+    check ((responsibility_accepted_by is null) = (responsibility_accepted_at is null)),
+  constraint association_address_name_key unique (address_name),
+  constraint association_address_name_format
+    check (address_name ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(address_name) <= 80)
 );
 
 alter table association enable row level security;
 grant select on association to authenticated;
+
+create trigger association_set_address_name
+  before insert on association
+  for each row execute function private.set_address_name();
 
 -- Organizations (#63). An Organization hosts Leagues and belongs to one
 -- Association. For now every Association has exactly one, made along with it
@@ -55,11 +171,21 @@ create table organization (
   name text not null check (name <> ''),
   unique (association_id, name),
   -- What a League's foreign key points at, so the two Associations agree.
-  unique (id, association_id)
+  unique (id, association_id),
+  -- Its part of an address, such as fictional-high. Always made by
+  -- organization_set_address_name below, so the default is never stored.
+  address_name text not null default '',
+  constraint organization_address_name_key unique (association_id, address_name),
+  constraint organization_address_name_format
+    check (address_name ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(address_name) <= 80)
 );
 
 alter table organization enable row level security;
 grant select on organization to authenticated;
+
+create trigger organization_set_address_name
+  before insert on organization
+  for each row execute function private.set_address_name();
 
 -- A trigger rather than a step in create_association, so that no way of
 -- creating an Association can leave it without an Organization.
@@ -117,9 +243,10 @@ as $$
   );
 $$;
 
--- Whether the current user may manage the Organization's Members: any Admin of
--- its Association may, whichever of its Organizations they are Admin of. False
--- for an Organization that doesn't exist.
+-- Whether the current user may manage the Organization's Members, Invitations
+-- and Default team: any Admin of its Association may, whichever of its
+-- Organizations they are Admin of. False for an Organization that doesn't
+-- exist.
 create function private.can_manage_members(target_organization_id integer)
 returns boolean
 language sql

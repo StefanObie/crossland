@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/client";
-import { publishLeagueResults } from "@/lib/results/actions";
+import { refreshLeagueResults } from "@/lib/results/actions";
 import {
   addReconcileLateEntries,
   loadLatestAgeCategories,
@@ -696,7 +696,7 @@ export function Reconcile({
     }
     setClosed({ closedAt, closedBy: actor });
     // A closed heat's results are published.
-    await publishLeagueResults(leagueId).catch(() => {});
+    await refreshLeagueResults(leagueId).catch(() => {});
 
     toast.success("Reconciliation saved. Heat closed.");
   }
@@ -721,7 +721,7 @@ export function Reconcile({
         return;
       }
       setClosed(OPEN_HEAT);
-      await publishLeagueResults(leagueId).catch(() => {});
+      await refreshLeagueResults(leagueId).catch(() => {});
       setReopening(false);
       setReopenReason("");
       toast.success("Heat reopened. Its capture screens take captures again.");

@@ -7,6 +7,7 @@ import {
   sendInvitation,
   type SendInvitationState,
 } from "@/lib/invitations/actions";
+import type { OrganizationRef } from "@/lib/members/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,18 +24,19 @@ const selectClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs";
 
 export function InviteForm({
-  associationId,
+  organization,
   leagues = [],
   league,
 }: {
-  associationId: number;
+  organization: OrganizationRef;
+  /** The Leagues it hosts, to choose a team from. */
   leagues?: { id: number; name: string }[];
   /** Invites to this League's team only: the Role is required, and there's
    * no team to choose. */
   league?: { id: number; name: string };
 }) {
   const [state, formAction, pending] = useActionState(
-    sendInvitation.bind(null, associationId),
+    sendInvitation.bind(null, organization),
     initialState,
   );
 

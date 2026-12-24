@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "association": {
                   Row: {
-                    "id": number,"may_be_featured": boolean,"name": string,"responsibility_accepted_at": string | null,"responsibility_accepted_by": string | null,"results_hidden": boolean,"sport": Database["public"]['Enums']["sport"]
+                    "address_name": string,"id": number,"may_be_featured": boolean,"name": string,"responsibility_accepted_at": string | null,"responsibility_accepted_by": string | null,"results_hidden": boolean,"sport": Database["public"]['Enums']["sport"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: never,"may_be_featured"?: boolean,"name": string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"results_hidden"?: boolean,"sport": Database["public"]['Enums']["sport"]
+                    "address_name"?: string,"id"?: never,"may_be_featured"?: boolean,"name": string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"results_hidden"?: boolean,"sport": Database["public"]['Enums']["sport"]
                   }
                   Update: {
-                    "id"?: never,"may_be_featured"?: boolean,"name"?: string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"results_hidden"?: boolean,"sport"?: Database["public"]['Enums']["sport"]
+                    "address_name"?: string,"id"?: never,"may_be_featured"?: boolean,"name"?: string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"results_hidden"?: boolean,"sport"?: Database["public"]['Enums']["sport"]
                   }
                   Relationships: [
                     
@@ -111,22 +111,22 @@ isOneToOne: true
                   ]
                 },"default_team_member": {
                   Row: {
-                    "association_id": number,"role": Database["public"]['Enums']["league_role"],"user_id": string
+                    "organization_id": number,"role": Database["public"]['Enums']["league_role"],"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "association_id": number,"role": Database["public"]['Enums']["league_role"],"user_id": string
+                    "organization_id": number,"role": Database["public"]['Enums']["league_role"],"user_id": string
                   }
                   Update: {
-                    "association_id"?: number,"role"?: Database["public"]['Enums']["league_role"],"user_id"?: string
+                    "organization_id"?: number,"role"?: Database["public"]['Enums']["league_role"],"user_id"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "default_team_member_association_id_fkey"
-      columns: ["association_id"]
+      foreignKeyName: "default_team_member_organization_id_user_id_fkey"
+      columns: ["organization_id","user_id"]
 isOneToOne: false
-      referencedRelation: "association"
-      referencedColumns: ["id"]
+      referencedRelation: "organization_member"
+      referencedColumns: ["organization_id","user_id"]
     }
                   ]
                 },"entry": {
@@ -157,34 +157,34 @@ isOneToOne: false
                   ]
                 },"invitation": {
                   Row: {
-                    "accepted_at": string | null,"association_id": number,"cancelled_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"invited_by_email": string,"league_id": number | null,"role": Database["public"]['Enums']["league_role"] | null,"secret_hash": string
+                    "accepted_at": string | null,"cancelled_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"invited_by_email": string,"league_id": number | null,"organization_id": number,"role": Database["public"]['Enums']["league_role"] | null,"secret_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"association_id": number,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"invited_by": string,"invited_by_email": string,"league_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash": string
+                    "accepted_at"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"invited_by": string,"invited_by_email": string,"league_id"?: number | null,"organization_id": number,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash": string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"association_id"?: number,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"invited_by_email"?: string,"league_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash"?: string
+                    "accepted_at"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"invited_by_email"?: string,"league_id"?: number | null,"organization_id"?: number,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "invitation_association_id_fkey"
-      columns: ["association_id"]
+      foreignKeyName: "invitation_organization_id_fkey"
+      columns: ["organization_id"]
 isOneToOne: false
-      referencedRelation: "association"
+      referencedRelation: "organization"
       referencedColumns: ["id"]
     }
                   ]
                 },"league": {
                   Row: {
-                    "association_id": number,"id": number,"league_date": string,"name": string,"organization_id": number,"pool_length_m": number,"results_slug": string | null,"season": number,"visibility": Database["public"]['Enums']["league_visibility"]
+                    "address_name": string,"association_id": number,"id": number,"league_date": string,"name": string,"organization_id": number,"pool_length_m": number,"results_slug": string | null,"season": number,"visibility": Database["public"]['Enums']["league_visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "association_id": number,"id"?: never,"league_date": string,"name": string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season": number,"visibility"?: Database["public"]['Enums']["league_visibility"]
+                    "address_name"?: string,"association_id": number,"id"?: never,"league_date": string,"name": string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season": number,"visibility"?: Database["public"]['Enums']["league_visibility"]
                   }
                   Update: {
-                    "association_id"?: number,"id"?: never,"league_date"?: string,"name"?: string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season"?: number,"visibility"?: Database["public"]['Enums']["league_visibility"]
+                    "address_name"?: string,"association_id"?: number,"id"?: never,"league_date"?: string,"name"?: string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season"?: number,"visibility"?: Database["public"]['Enums']["league_visibility"]
                   }
                   Relationships: [
                     {
@@ -303,14 +303,14 @@ isOneToOne: false
                   ]
                 },"organization": {
                   Row: {
-                    "association_id": number,"id": number,"name": string
+                    "address_name": string,"association_id": number,"id": number,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "association_id": number,"id"?: never,"name": string
+                    "address_name"?: string,"association_id": number,"id"?: never,"name": string
                   }
                   Update: {
-                    "association_id"?: number,"id"?: never,"name"?: string
+                    "address_name"?: string,"association_id"?: number,"id"?: never,"name"?: string
                   }
                   Relationships: [
                     {
@@ -566,7 +566,7 @@ isOneToOne: false
                            },
 "my_pending_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
-              "association_name": string,"expires_at": string
+              "expires_at": string,"organization_name": string
             }[]
                            },
 "organization_members":
@@ -587,7 +587,7 @@ isOneToOne: false
 { Args: { "reconciliation": Json,"target_league_id": number,"target_run_heat": number }; Returns: string
                            },
 "send_invitation":
-{ Args: { "invitee_email": string,"invitee_league_id": number,"invitee_role": Database["public"]['Enums']["league_role"],"inviter_id": string,"new_secret_hash": string,"target_association_id": number }; Returns: string
+{ Args: { "invitee_email": string,"invitee_league_id": number,"invitee_role": Database["public"]['Enums']["league_role"],"inviter_id": string,"new_secret_hash": string,"target_organization_id": number }; Returns: string
                            },
 "set_late_entry_age":
 { Args: { "age": number,"target_athlete_no": number,"target_league_id": number }; Returns: (number)[]

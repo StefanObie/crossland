@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { getLeagueResults } from "@/lib/results/query";
+import { getLeagueResults } from "@/lib/results/published";
 import { shapeResults } from "@/lib/results/shape";
 import { ResultsView } from "@/components/results/results-view";
 

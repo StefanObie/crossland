@@ -74,6 +74,10 @@ _Avoid_: Privacy, sharing
 The part of a League's results address that identifies it. Public Leagues have a readable slug an Admin can change, which starts as the Organization and League names and the League's full date, hyphenated. Protected Leagues have a random slug, which is the Results link. Private Leagues have none. No two Leagues ever share a slug, and a League can't share one with an Association's public page.
 _Avoid_: Permalink, handle
 
+**Address name**:
+What an Association, Organization or League is called in an address. It is made from the name, for a League with its full date, when the Association, Organization or League is created, and renaming it later doesn't change it. Unique for an Association in the whole app, for an Organization within its Association and for a League within its Organization. Not the Results slug, which only identifies a League's results.
+_Avoid_: Slug, handle, URL name
+
 **Results link**:
 The unguessable link that shows a Protected League's results. An Admin can regenerate it, and the old link then stops working.
 _Avoid_: Share link, secret URL

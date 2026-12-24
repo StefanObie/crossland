@@ -256,9 +256,10 @@ select results_eq(
 -- Removing someone from one Organization leaves the other alone.
 ---------------------------------------------------------------------------
 
-insert into default_team_member (association_id, user_id, role) values
-  (951, '00000000-0000-0000-0000-000000095002', 'placer'),
-  (951, '00000000-0000-0000-0000-000000095003', 'caller');
+insert into default_team_member (organization_id, user_id, role) values
+  (9511, '00000000-0000-0000-0000-000000095002', 'placer'),
+  (9512, '00000000-0000-0000-0000-000000095002', 'placer'),
+  (9511, '00000000-0000-0000-0000-000000095003', 'caller');
 
 select lives_ok(
   $$ select public.remove_member(9511, '00000000-0000-0000-0000-000000095002') $$,
@@ -276,9 +277,11 @@ select results_eq(
   'and only on the teams of the other''s Leagues'
 );
 select results_eq(
-  $$ select user_id::text from default_team_member where association_id = 951 order by 1 $$,
-  $$ values ('00000000-0000-0000-0000-000000095002'), ('00000000-0000-0000-0000-000000095003') $$,
-  'and on the Association''s Default team, until they leave its last Organization'
+  $$ select organization_id, user_id::text from default_team_member order by 1, 2 $$,
+  $$ values
+       (9511, '00000000-0000-0000-0000-000000095003'),
+       (9512, '00000000-0000-0000-0000-000000095002') $$,
+  'and only on the other''s Default team'
 );
 select results_eq(
   $$ select action, association_id, organization_id from audit_log where entity = 'member' order by action, organization_id $$,
@@ -289,13 +292,13 @@ select results_eq(
   'every audit entry about a Member names the Organization'
 );
 
--- "high" is on the Default team but isn't a Member of Imaginary Club.
+-- "high" is on Fictional High's Default team, not Imaginary Club's.
 insert into league (id, association_id, organization_id, name, league_date, season) overriding system value values
   (9513, 951, 9512, 'Club League 2', '2026-11-01', 2026);
 select results_eq(
   $$ select user_id::text from league_team_member where league_id = 9513 $$,
   $$ values ('00000000-0000-0000-0000-000000095002') $$,
-  'a new League only copies Default team Members who belong to its Organization'
+  'a new League copies the Default team of its own Organization'
 );
 
 select lives_ok(
