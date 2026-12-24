@@ -74,6 +74,7 @@ export type Database = {
           first_name: string;
           full_name: string;
           gender: Database["public"]["Enums"]["gender"];
+          id: number;
           last_name: string;
         };
         ComputedFields: never;
@@ -84,6 +85,7 @@ export type Database = {
           first_name: string;
           full_name?: never;
           gender: Database["public"]["Enums"]["gender"];
+          id?: never;
           last_name: string;
         };
         Update: {
@@ -93,6 +95,7 @@ export type Database = {
           first_name?: string;
           full_name?: never;
           gender?: Database["public"]["Enums"]["gender"];
+          id?: never;
           last_name?: string;
         };
         Relationships: [
@@ -224,6 +227,7 @@ export type Database = {
         Row: {
           age_category_code: string;
           association_id: number;
+          athlete_id: number;
           athlete_no: number;
           league_id: number;
           run_heat: number;
@@ -234,6 +238,7 @@ export type Database = {
         Insert: {
           age_category_code: string;
           association_id?: number;
+          athlete_id?: number;
           athlete_no: number;
           league_id: number;
           run_heat: number;
@@ -243,6 +248,7 @@ export type Database = {
         Update: {
           age_category_code?: string;
           association_id?: number;
+          athlete_id?: number;
           athlete_no?: number;
           league_id?: number;
           run_heat?: number;
@@ -251,11 +257,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "entry_association_id_athlete_no_fkey";
-            columns: ["association_id", "athlete_no"];
+            foreignKeyName: "entry_athlete_fkey";
+            columns: ["athlete_id", "association_id", "athlete_no"];
             isOneToOne: false;
             referencedRelation: "athlete";
-            referencedColumns: ["association_id", "athlete_no"];
+            referencedColumns: ["id", "association_id", "athlete_no"];
           },
           {
             foreignKeyName: "entry_league_id_fkey";
@@ -640,6 +646,7 @@ export type Database = {
       position_capture: {
         Row: {
           association_id: number;
+          athlete_id: number | null;
           athlete_no: number | null;
           author_id: string | null;
           device_id: string;
@@ -654,6 +661,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           association_id?: number;
+          athlete_id?: number | null;
           athlete_no?: number | null;
           author_id?: string | null;
           device_id: string;
@@ -667,6 +675,7 @@ export type Database = {
         };
         Update: {
           association_id?: number;
+          athlete_id?: number | null;
           athlete_no?: number | null;
           author_id?: string | null;
           device_id?: string;
@@ -680,11 +689,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "position_capture_association_id_athlete_no_fkey";
-            columns: ["association_id", "athlete_no"];
+            foreignKeyName: "position_capture_athlete_fkey";
+            columns: ["athlete_id", "association_id", "athlete_no"];
             isOneToOne: false;
             referencedRelation: "athlete";
-            referencedColumns: ["association_id", "athlete_no"];
+            referencedColumns: ["id", "association_id", "athlete_no"];
           },
           {
             foreignKeyName: "position_capture_league_id_fkey";
@@ -754,6 +763,7 @@ export type Database = {
       run_result: {
         Row: {
           association_id: number;
+          athlete_id: number;
           athlete_no: number;
           league_id: number;
           overridden_by: string | null;
@@ -767,6 +777,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           association_id?: number;
+          athlete_id?: number;
           athlete_no: number;
           league_id: number;
           overridden_by?: string | null;
@@ -779,6 +790,7 @@ export type Database = {
         };
         Update: {
           association_id?: number;
+          athlete_id?: number;
           athlete_no?: number;
           league_id?: number;
           overridden_by?: string | null;
@@ -791,11 +803,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "run_result_association_id_athlete_no_fkey";
-            columns: ["association_id", "athlete_no"];
+            foreignKeyName: "run_result_athlete_fkey";
+            columns: ["athlete_id", "association_id", "athlete_no"];
             isOneToOne: false;
             referencedRelation: "athlete";
-            referencedColumns: ["association_id", "athlete_no"];
+            referencedColumns: ["id", "association_id", "athlete_no"];
           },
           {
             foreignKeyName: "run_result_league_id_fkey";
@@ -866,6 +878,7 @@ export type Database = {
       swim_result: {
         Row: {
           association_id: number;
+          athlete_id: number;
           athlete_no: number;
           distance_m: number | null;
           event_no: number;
@@ -885,6 +898,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           association_id?: number;
+          athlete_id?: number;
           athlete_no: number;
           distance_m?: number | null;
           event_no: number;
@@ -903,6 +917,7 @@ export type Database = {
         };
         Update: {
           association_id?: number;
+          athlete_id?: number;
           athlete_no?: number;
           distance_m?: number | null;
           event_no?: number;
@@ -921,11 +936,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "swim_result_association_id_athlete_no_fkey";
-            columns: ["association_id", "athlete_no"];
+            foreignKeyName: "swim_result_athlete_fkey";
+            columns: ["athlete_id", "association_id", "athlete_no"];
             isOneToOne: false;
             referencedRelation: "athlete";
-            referencedColumns: ["association_id", "athlete_no"];
+            referencedColumns: ["id", "association_id", "athlete_no"];
           },
           {
             foreignKeyName: "swim_result_league_id_fkey";

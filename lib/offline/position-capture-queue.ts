@@ -4,12 +4,12 @@ import { pushRows } from "@/lib/offline/push-rows";
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
 
-// association_id and author_id are left out: the database always sets
-// them, from the league and the session, so the phone never needs to know
-// them.
+// association_id, athlete_id and author_id are left out: the database always
+// sets them, from the league, the athlete number and the session, so the phone
+// never needs to know them.
 type PositionCaptureRow = Omit<
   Database["public"]["Tables"]["position_capture"]["Row"],
-  "association_id" | "author_id"
+  "association_id" | "athlete_id" | "author_id"
 >;
 
 /** Local mirror of position_capture, plus a sync flag. Never mutate rows
