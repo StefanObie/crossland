@@ -61,8 +61,16 @@ import {
   type WorkingRow,
 } from "@/lib/reconcile/join";
 import {
+  emptyRow,
+  insertAthlete,
+  insertRow,
+  insertTime,
+  isSavedWithoutCapture,
   openReconciliation,
   reconciliationPayload,
+  removeAthlete,
+  removeRow,
+  removeTime,
   rowChanges,
   unplacedCaptures,
   voidedCapture,
@@ -90,6 +98,7 @@ import {
   type AthleteOption,
 } from "@/components/capture/athlete-combobox";
 import { RowInsertDivider } from "@/components/capture/row-insert-divider";
+import { RowRemoveMenu } from "@/components/capture/row-remove-menu";
 import { HeatContextBar } from "@/components/leagues/heat-context-bar";
 import type { HeatMode } from "@/lib/access/roles";
 import type { Json } from "@/lib/supabase/database.types";
@@ -340,7 +349,7 @@ export function Reconcile({
   const [reopenBusy, setReopenBusy] = useState(false);
 
   // Notes sit on the row holding the capture they were written after, so
-  // they move with it when a gap is inserted or a row removed.
+  // they move with it when a time, an athlete or a row is inserted or removed.
   const notes = useMemo(
     () =>
       placeNotes(
@@ -535,16 +544,13 @@ export function Reconcile({
     setRows((prev) => [
       ...prev,
       {
-        localId: `added-${position.id}`,
+        ...emptyRow(),
         position,
-        time: null,
         athleteNo: position.athleteNo,
         athleteName:
           position.athleteNo === null
             ? null
             : (associationNames.get(position.athleteNo) ?? null),
-        runTime: null,
-        status: "ok",
       },
     ]);
   }
@@ -553,36 +559,11 @@ export function Reconcile({
     setRows((prev) => [
       ...prev,
       {
-        localId: `added-${time.id}`,
-        position: null,
+        ...emptyRow(),
         time,
-        athleteNo: null,
-        athleteName: null,
         runTime: time.isPlaceholder ? null : time.elapsedTime,
-        status: "ok",
       },
     ]);
-  }
-
-  function insertGapAt(index: number) {
-    setRows((prev) => {
-      const gap: WorkingRow = {
-        localId: `gap-${Date.now()}-${Math.random()}`,
-        position: null,
-        time: null,
-        athleteNo: null,
-        athleteName: null,
-        runTime: null,
-        status: "ok",
-      };
-      const next = [...prev];
-      next.splice(index, 0, gap);
-      return next;
-    });
-  }
-
-  function removeRowAt(index: number) {
-    setRows((prev) => prev.filter((_, i) => i !== index));
   }
 
   function updateRow(localId: string, patch: Partial<WorkingRow>) {
@@ -747,6 +728,14 @@ export function Reconcile({
     }
   }
 
+  const insertDivider = (index: number) => (
+    <RowInsertDivider
+      onInsertTime={() => setRows((r) => insertTime(r, index))}
+      onInsertAthlete={() => setRows((r) => insertAthlete(r, index))}
+      onInsertRow={() => setRows((r) => insertRow(r, index))}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
@@ -812,10 +801,11 @@ export function Reconcile({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {editable && <RowInsertDivider onInsert={() => insertGapAt(0)} />}
+          {editable && insertDivider(0)}
           {rows.map((row, index) => {
             const mismatch = mismatchFor(row);
             const changes = rowChanges(row);
+            const savedOnly = isSavedWithoutCapture(row);
             const voided = voidedCapture(row, positionFacts, timeFacts);
             const rowNotes = notes.byRow.get(row.localId);
             const rowHints =
@@ -881,13 +871,15 @@ export function Reconcile({
                   </TableCell>
                   <TableCell className="text-right">
                     {editable && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeRowAt(index)}
-                      >
-                        Remove
-                      </Button>
+                      <RowRemoveMenu
+                        onRemoveTime={() =>
+                          setRows((r) => removeTime(r, index))
+                        }
+                        onRemoveAthlete={() =>
+                          setRows((r) => removeAthlete(r, index))
+                        }
+                        onRemoveRow={() => setRows((r) => removeRow(r, index))}
+                      />
                     )}
                   </TableCell>
                 </TableRow>
@@ -902,12 +894,12 @@ export function Reconcile({
                         <span
                           key={change}
                           className={
-                            row.savedWithoutCapture
+                            savedOnly
                               ? "text-amber-700 dark:text-amber-400"
                               : "text-muted-foreground"
                           }
                         >
-                          {row.savedWithoutCapture ? `⚠ ${change}` : change}
+                          {savedOnly ? `⚠ ${change}` : change}
                         </span>
                       ))}
                       {voided && (
@@ -958,9 +950,7 @@ export function Reconcile({
                     </TableCell>
                   </TableRow>
                 )}
-                {editable && (
-                  <RowInsertDivider onInsert={() => insertGapAt(index + 1)} />
-                )}
+                {editable && insertDivider(index + 1)}
               </Fragment>
             );
           })}

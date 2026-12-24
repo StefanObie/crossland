@@ -5,8 +5,8 @@
  * when it was written — `time_capture.seq` on the Timer screen,
  * `position_capture.position` on the Position screen — and 0 before the
  * first finisher. Anchoring on a capture rather than a row number keeps the
- * note beside that capture while the official inserts gaps or removes rows
- * on reconciliation.
+ * note beside that capture while the official inserts or removes times,
+ * athletes and rows on reconciliation.
  */
 
 /** Which capture screen an operator note was written on. */

@@ -4,8 +4,8 @@
  * A note carries its anchor: the seq (Timer screen) or position (Position
  * screen) of the latest active capture when it was written — see
  * lib/capture/operator-note.ts. It is placed on whichever working row holds
- * that capture, so it follows the capture when the official inserts a gap
- * or removes a row.
+ * that capture, so it follows the capture when the official inserts or
+ * removes a time, an athlete or a row.
  */
 
 import type { CaptureScreen } from "@/lib/capture/operator-note";
