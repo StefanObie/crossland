@@ -70,7 +70,7 @@ export function AddLateEntryForm({
         <UserPlusIcon />
         Add athlete
       </Button>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add a late entry</DialogTitle>
         </DialogHeader>
