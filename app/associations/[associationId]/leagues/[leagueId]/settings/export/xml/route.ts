@@ -5,6 +5,7 @@ import { canUse } from "@/lib/access/roles";
 import { getLeagueAccess } from "@/lib/access/league-access";
 import { buildResultsXml } from "@/lib/export/build-xml";
 import { getExportData } from "@/lib/export/query";
+import { selectXmlRows } from "@/lib/export/select-rows";
 
 export async function GET(
   _request: Request,
@@ -24,15 +25,16 @@ export async function GET(
 
   const supabase = await createClient();
   const { rows, leagueDate } = await getExportData(supabase, leagueIdNum);
+  const xmlRows = selectXmlRows(rows);
 
-  if (rows.length === 0) {
+  if (xmlRows.length === 0) {
     return NextResponse.json(
-      { error: "No results to export" },
+      { error: "No athlete has both a swim and a run time" },
       { status: 409 },
     );
   }
 
-  const xml = buildResultsXml(rows);
+  const xml = buildResultsXml(xmlRows);
   const suffix = leagueDate ?? String(leagueIdNum);
 
   return new NextResponse(xml, {

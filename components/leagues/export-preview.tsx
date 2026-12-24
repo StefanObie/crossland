@@ -3,7 +3,7 @@
 import { leagueAddress } from "@/lib/leagues/address";
 import { DownloadIcon } from "lucide-react";
 
-import type { ExportPreviewRow } from "@/lib/export/select-rows";
+import { hasBothTimes, type ExportPreviewRow } from "@/lib/export/select-rows";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -72,6 +72,7 @@ export function ExportPreview({
 
   const missingSwim = rows.filter((row) => row.swimTime === null).length;
   const missingRun = rows.filter((row) => row.runTime === null).length;
+  const notInXml = rows.filter((row) => !hasBothTimes(row)).length;
   const nonOk = rows.filter(
     (row) => isFlagged(row.swimStatus) || isFlagged(row.runStatus),
   ).length;
@@ -91,6 +92,9 @@ export function ExportPreview({
           )}
           {missingRun > 0 && (
             <Badge variant="outline">{missingRun} missing run</Badge>
+          )}
+          {notInXml > 0 && (
+            <Badge variant="outline">{notInXml} not in XML</Badge>
           )}
           {nonOk > 0 && <Badge variant="outline">{nonOk} dns/dnf/dq</Badge>}
           {offRoster > 0 && (
@@ -113,12 +117,21 @@ export function ExportPreview({
         </div>
 
         <div className="flex gap-2">
-          <Button asChild>
-            <a href={leagueAddress({ associationId, leagueId }, "export-xml")}>
+          {notInXml < rows.length ? (
+            <Button asChild>
+              <a
+                href={leagueAddress({ associationId, leagueId }, "export-xml")}
+              >
+                <DownloadIcon />
+                Download XML
+              </a>
+            </Button>
+          ) : (
+            <Button disabled>
               <DownloadIcon />
               Download XML
-            </a>
-          </Button>
+            </Button>
+          )}
           <Button asChild variant="outline">
             <a href={leagueAddress({ associationId, leagueId }, "export-xlsx")}>
               <DownloadIcon />
@@ -132,7 +145,8 @@ export function ExportPreview({
 
       <p className="text-sm text-muted-foreground">
         Every recorded time is exported as recorded, including dns, dnf and dq.
-        Remove anything that should not reach SA Biathlon from the file by hand.
+        The XML holds only athletes with both a swim and a run time. The Excel
+        file holds everyone below.
       </p>
 
       <Table>
@@ -161,6 +175,9 @@ export function ExportPreview({
                 )}
               </TableCell>
               <TableCell className="flex flex-wrap gap-1">
+                {!hasBothTimes(row) && (
+                  <Badge variant="outline">not in XML</Badge>
+                )}
                 {isFlagged(row.swimStatus) && (
                   <Badge variant="outline">swim {row.swimStatus}</Badge>
                 )}

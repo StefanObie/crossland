@@ -1,4 +1,4 @@
-import type { ExportRow } from "@/lib/export/build-xml";
+import type { ExportRow, XmlRow } from "@/lib/export/build-xml";
 
 export interface ExportPreviewRow extends ExportRow {
   runHeat: number;
@@ -123,6 +123,21 @@ export function selectExportRows({
     openHeatAthleteCount,
     openHeats: [...openHeats].sort((a, b) => a - b),
   };
+}
+
+/**
+ * Whether a row goes in the XML: SA Biathlon's system refuses a result with
+ * only one of the two times. The Excel file holds every row either way.
+ */
+export function hasBothTimes<Row extends ExportRow>(
+  row: Row,
+): row is Row & XmlRow {
+  return row.swimTime !== null && row.runTime !== null;
+}
+
+/** The export rows that go in the XML, in the order given. */
+export function selectXmlRows(rows: ExportRow[]): XmlRow[] {
+  return rows.filter(hasBothTimes);
 }
 
 /**

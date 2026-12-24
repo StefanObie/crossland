@@ -187,6 +187,8 @@ Passthrough — no formatting logic needed since times are already canonical:
 
 **Provisional — blocked on §9 item 1.** `athlete.full_name` is stored as one field (§6.1) because the real entry export has a single "Athlete name" column with no reliable split rule (names like "Van Der Merwe" don't split on a fixed word boundary), and matching for import already keys off athlete number / (swim heat, lane), never name (§4.6). The sample above passes `full_name` through as one `<athleteName>` element rather than inventing a `<athleteName>`/`<athleteSurname>` split. If SA Biathlon's actual contract (§9 item 1) requires two separate name elements, that split has to be sourced from somewhere other than this data — resolve the contract question first rather than guessing at a split now.
 
+**Only athletes with both times.** SA Biathlon's system refuses a result with only a run time or only a swim time, so the XML leaves those athletes out. The Excel file keeps them, and the export screen shows who is left out.
+
 **UTF-8 mandatory** — real data contains accented characters such as `é` and `ü`. Use `xmlbuilder2`, never string templates (§5.10).
 
 ---
@@ -482,7 +484,7 @@ Justifies §5.7/§3: `time_capture`/`position_capture` rows are constructed and 
 
 ## 9. Open technical questions
 
-1. **XML contract.** XSD or documented format from SA Biathlon? Does `mm:SS.ss` match expectation? Behaviour for an athlete with only one of the two times — empty element, omitted element, or sentinel? _Blocks Phase 2._
+1. **XML contract.** XSD or documented format from SA Biathlon? Does `mm:SS.ss` match expectation? (An athlete with only one of the two times is refused, so the XML leaves them out: §4.7.) _Blocks Phase 2._
 2. **PDF example discrepancy.** `02:48.52` → `988.96` in the source PDF; formula gives `996.96` (§2, Finding 6). Row is internally consistent with 988.96, so either the time or points figure is a source typo — needs resolution before Phase 4 points engine is built against it.
 3. **Tie-break rule** for hand-timed run placings, given ~200ms real-world precision vs centisecond storage (§6.4).
 4. **Mobile coverage** at actual venues — informs whether §5.7's write-queue margin is adequate or whether a stronger offline posture is warranted for any specific location.

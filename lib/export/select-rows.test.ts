@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   selectExportRows,
+  selectXmlRows,
   type ExportEntry,
   type ExportRun,
   type ExportSwim,
@@ -204,5 +205,42 @@ describe("selectExportRows", () => {
     });
 
     expect(result.rows[0]).toMatchObject({ runTime: "02:10.00", ranInHeat: 7 });
+  });
+});
+
+describe("selectXmlRows", () => {
+  it("leaves out athletes without both times, who stay in the export rows", () => {
+    const { rows } = selectExportRows({
+      entries: [entry(1, 1), entry(2, 1), entry(3, 1), entry(4, 1)],
+      swims: [swim(1), swim(3), swim(4)],
+      runs: [run(1, 1), run(2, 1), run(4, 1)],
+      closedHeats: new Set([1]),
+    });
+
+    expect(rows.map((row) => row.athleteNo)).toEqual([1, 2, 3, 4]);
+    expect(selectXmlRows(rows).map((row) => row.athleteNo)).toEqual([1, 4]);
+  });
+
+  it("looks at the times and not at the status", () => {
+    const { rows } = selectExportRows({
+      entries: [entry(1, 1), entry(2, 1)],
+      swims: [swim(1), swim(2)],
+      runs: [run(1, 1, "02:11.20", "dq"), run(2, 1, null, "dnf")],
+      closedHeats: new Set([1]),
+    });
+
+    expect(selectXmlRows(rows).map((row) => row.athleteNo)).toEqual([1]);
+  });
+
+  it("picks nobody when no athlete has both times", () => {
+    const { rows } = selectExportRows({
+      entries: [entry(1, 1), entry(2, 1)],
+      swims: [swim(1)],
+      runs: [run(2, 1)],
+      closedHeats: new Set([1]),
+    });
+
+    expect(rows).toHaveLength(2);
+    expect(selectXmlRows(rows)).toEqual([]);
   });
 });
