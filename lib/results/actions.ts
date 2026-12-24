@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
@@ -10,7 +10,7 @@ import {
   normaliseSlug,
   randomSlug,
 } from "@/lib/results/slug";
-import { resultsTag } from "@/lib/results/query";
+import { publishedResultsChanged } from "@/lib/results/published";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Visibility = Database["public"]["Enums"]["league_visibility"];
@@ -24,11 +24,6 @@ const NOT_ADMIN = "Only an Admin of the association can change this.";
 // Enough for a League name that many others share, or bad luck with a
 // random slug; a real run of collisions is a bug worth surfacing.
 const MAX_ATTEMPTS = 25;
-
-/** Expires the cached results page at each of these slugs. */
-function expireResults(...slugs: (string | null | undefined)[]) {
-  for (const slug of new Set(slugs)) if (slug) updateTag(resultsTag(slug));
-}
 
 /**
  * Writes a League's Visibility and slug. RLS only lets an Admin of its
@@ -44,7 +39,7 @@ async function writeResults(
   visibility: Visibility,
   nextSlug: (attempt: number) => string | null,
   retry: boolean,
-): Promise<ResultsSettingsResult & { slug?: string | null }> {
+): Promise<ResultsSettingsResult> {
   for (let attempt = 1; attempt <= (retry ? MAX_ATTEMPTS : 1); attempt++) {
     const slug = nextSlug(attempt);
     const { data, error } = await supabase
@@ -55,7 +50,7 @@ async function writeResults(
     if (error?.code === "23505") continue;
     if (error) return { error: error.message };
     if (data.length === 0) return { error: NOT_ADMIN };
-    return { slug };
+    return {};
   }
   return {
     error: retry
@@ -102,7 +97,7 @@ export async function setVisibility(
   );
   if (result.error) return { error: result.error };
 
-  expireResults(league.results_slug, result.slug);
+  publishedResultsChanged(leagueId);
   revalidatePath(leagueAddress(ref, "results"));
   return {};
 }
@@ -142,7 +137,7 @@ export async function setResultsSlug(
   );
   if (result.error) return { error: result.error };
 
-  expireResults(league.results_slug, slug);
+  publishedResultsChanged(leagueId);
   revalidatePath(leagueAddress(ref, "results"));
   return { slug };
 }
@@ -168,20 +163,18 @@ export async function regenerateResultsLink(
   );
   if (result.error) return { error: result.error };
 
-  expireResults(league.results_slug, result.slug);
+  publishedResultsChanged(leagueId);
   revalidatePath(leagueAddress(ref, "results"));
   return {};
 }
 
 /**
- * Refreshes a League's results page after one of its heats is closed or
- * reopened, or its Pool length changes, so it shows the change without
- * waiting for the cache to expire.
- * Anyone on the League's team can call it, and all it does is expire a
- * cache entry.
+ * For the changes the browser makes itself, closing and reopening a heat:
+ * says the League's published results have changed. Anyone on the League's
+ * team can call it, and all it does is expire a cache entry.
  */
 export async function publishLeagueResults(leagueId: number): Promise<void> {
   const supabase = await createClient();
   const league = await currentSettings(supabase, leagueId);
-  expireResults(league?.results_slug);
+  if (league) publishedResultsChanged(leagueId);
 }

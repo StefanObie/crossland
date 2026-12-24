@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import type { Json } from "@/lib/supabase/database.types";
 import type { PoolLength } from "@/lib/results/points";
-import { publishLeagueResults } from "@/lib/results/actions";
+import { publishedResultsChanged } from "@/lib/results/published";
 import { timeError } from "@/lib/scan/time";
 
 export interface SwimResultInput {
@@ -130,6 +130,7 @@ export async function saveSwimResults(
     console.error("swim import: audit log write failed", auditError);
   }
 
+  publishedResultsChanged(leagueId);
   revalidatePath(leagueAddress(league, "swim"));
   return { saved: rows.length };
 }
@@ -200,6 +201,7 @@ export async function autoSaveSwimResults(
     console.error("swim auto-save: audit log write failed", auditError);
   }
 
+  publishedResultsChanged(leagueId);
   revalidatePath(leagueAddress(league, "swim"));
   return { saved: toSave.length, held };
 }
@@ -284,8 +286,7 @@ async function upsertSwimResults(
 
 /**
  * Sets the Pool length the League's swim session was held in (#70). It
- * decides the Short course adjustment, so the results page is refreshed to
- * rescore the swim points.
+ * decides the Short course adjustment, so the published swim points change.
  */
 export async function setPoolLength(
   league: LeagueRef,
@@ -298,7 +299,7 @@ export async function setPoolLength(
   });
   if (error) return { error: error.message };
 
-  await publishLeagueResults(league.leagueId);
+  publishedResultsChanged(league.leagueId);
   revalidatePath(leagueAddress(league, "swim"));
   return {};
 }
