@@ -2,16 +2,19 @@
 -- League a readable name for its address (ADR 0004), whoever creates it and
 -- however. Nobody can choose or change one from the browser.
 --
--- Association A (Admin) and Association B share names on purpose.
+-- Association A has an Admin in each of two Organizations and an Official;
+-- Association B has an Admin. They share names on purpose.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(34);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000001010a', 'admin@address.test'),
-  ('00000000-0000-0000-0000-00000001010b', 'other-admin@address.test');
+  ('00000000-0000-0000-0000-00000001010b', 'other-admin@address.test'),
+  ('00000000-0000-0000-0000-00000001010c', 'second-organization@address.test'),
+  ('00000000-0000-0000-0000-00000001010f', 'official@address.test');
 
 ---------------------------------------------------------------------------
 -- Associations: unique in the whole app, and never one of the app's pages.
@@ -55,11 +58,8 @@ select reserved, 'biathlon' from unnest(array[
 ]) reserved;
 
 select is_empty(
-  $$ select address_name from association where address_name in (
-       'associations', 'auth', 'leagues', 'profile', 'results',
-       'about', 'admin', 'api', 'athletes', 'contact', 'help', 'login', 'new', 'org',
-       'privacy', 'register', 'settings', 'sign-in', 'sign-up', 'support', 'terms'
-     ) $$,
+  $$ select reserved.name from association reserved
+     join association other on other.address_name = reserved.name $$,
   'no Association gets a name that is kept for the app''s own pages'
 );
 
@@ -158,7 +158,7 @@ select is(
 );
 
 ---------------------------------------------------------------------------
--- Every row has one, including the ones that were there already.
+-- No row is without one: not these, and not the seeded ones.
 ---------------------------------------------------------------------------
 
 select is_empty(
@@ -177,7 +177,11 @@ select is_empty(
 
 insert into organization_member (organization_id, user_id, is_admin) values
   (1021, '00000000-0000-0000-0000-00000001010a', true),
-  (1023, '00000000-0000-0000-0000-00000001010b', true);
+  (1023, '00000000-0000-0000-0000-00000001010b', true),
+  (1022, '00000000-0000-0000-0000-00000001010c', true),
+  (1021, '00000000-0000-0000-0000-00000001010f', false);
+insert into league_team_member (league_id, user_id, role) values
+  (1031, '00000000-0000-0000-0000-00000001010f', 'official');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000001010a", "role": "authenticated", "email": "admin@address.test"}';
@@ -228,8 +232,24 @@ select results_eq(
 );
 
 ---------------------------------------------------------------------------
--- An Admin of another Association, and someone who is signed out.
+-- An Admin of another Organization, an Official, an Admin of another
+-- Association, and someone who is signed out.
 ---------------------------------------------------------------------------
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000001010c", "role": "authenticated", "email": "second-organization@address.test"}';
+
+select throws_ok(
+  $$ update league set address_name = 'hijacked' where id = 1031 $$,
+  'P0001', 'A league''s address name cannot be changed',
+  'an Admin of another Organization can''t change a League''s address name'
+);
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000001010f", "role": "authenticated", "email": "official@address.test"}';
+
+select is_empty(
+  $$ update league set address_name = 'hijacked' where id = 1031 returning 1 $$,
+  'an Official can''t change their League''s address name'
+);
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000001010b", "role": "authenticated", "email": "other-admin@address.test"}';
 

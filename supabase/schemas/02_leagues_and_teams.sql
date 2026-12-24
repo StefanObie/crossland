@@ -107,8 +107,9 @@ create trigger league_set_address_name
   before insert on league
   for each row execute function private.set_address_name();
 
--- An Admin may update a League, but not its address name. Associations and
--- Organizations have no update grant, so they need no such trigger.
+-- An Admin may update a League, but not its address name until that is built
+-- (ADR 0004). Associations and Organizations have no update grant, so they
+-- need no such trigger.
 create function private.league_address_name_is_fixed()
 returns trigger
 language plpgsql

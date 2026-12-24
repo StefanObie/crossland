@@ -75,7 +75,7 @@ The part of a League's results address that identifies it. Public Leagues have a
 _Avoid_: Permalink, handle
 
 **Address name**:
-What an Association, Organization or League is called in an address. It is made from the name, for a League with its full date, when the Association, Organization or League is created, and renaming it later doesn't change it. Unique for an Association in the whole app, for an Organization within its Association and for a League within its Organization. Not the Results slug, which a League has as well.
+What an Association, Organization or League is called in an address. It is made from the name, for a League with its full date, when the Association, Organization or League is created, and renaming it later doesn't change it. Unique for an Association in the whole app, for an Organization within its Association and for a League within its Organization. Not the Results slug, which only identifies a League's results.
 _Avoid_: Slug, handle, URL name
 
 **Results link**:

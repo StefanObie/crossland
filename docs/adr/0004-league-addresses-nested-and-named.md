@@ -4,7 +4,7 @@ Every League belongs to exactly one Organization, and every Organization to one 
 
 `/fictional-north/org/fictional-high/leagues/league-1-2027-03-06`
 
-We first used numeric ids, because names needed a schema change. We now use names, because people share and read these addresses. A League's part always includes its full date, since League names repeat from season to season. The app makes each name and an Admin can change it.
+We first used numeric ids, because names needed a schema change. We now use names, because people share and read these addresses. A League's part always includes its full date, since League names repeat from season to season. The database makes each name when the Association, Organization or League is created. An Admin will be able to change it, but until that is built the database refuses it.
 
 ## Consequences
 
