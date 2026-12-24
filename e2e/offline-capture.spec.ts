@@ -7,6 +7,9 @@ const LEAGUE_ID = 1;
 const RUN_HEAT = 3;
 const inHeat = `league_id = ${LEAGUE_ID} and run_heat = ${RUN_HEAT}`;
 
+// The phone tries every 5 seconds. The rest is for the database to answer.
+const TWO_SWEEPS = 12_000;
+
 type CaptureTable = "time_capture" | "position_capture";
 
 // Before each test too, because a run that was stopped leaves its rows.
@@ -69,6 +72,44 @@ test.describe("Timer screen", () => {
         [3, third, "finish", "operator undo"],
       ]);
     });
+  });
+
+  test("a time undone while it is being sent is voided", async ({
+    page: phone,
+  }) => {
+    const start = phone.getByRole("button", { name: "Start heat" });
+    const press = phone.getByRole("button", { name: "Record finish" });
+    await openHeat(phone, "timer");
+    await expect(start).toBeEnabled();
+    await phone.context().setOffline(true);
+    await start.click();
+    await press.click();
+    const kept = await timeOf(row(phone, "#1 "));
+    await press.click();
+    const undone = await timeOf(row(phone, "#2 "));
+
+    const sent = recordSentTimes(phone);
+    const { held, letThrough } = await holdBackNext(phone, "time_capture");
+    await phone.context().setOffline(false);
+    await held;
+    await undo(phone, "#2 ");
+    expect(timeCaptures()).toEqual([]);
+    letThrough();
+
+    await expect.poll(timeCaptures, { timeout: TWO_SWEEPS }).toEqual([
+      [1, kept, "finish", "active"],
+      [2, undone, "finish", "operator undo"],
+    ]);
+
+    // The next press sends everything the phone still has to send.
+    await press.click();
+    const next = await timeOf(row(phone, "#2 "));
+    await expect.poll(timeCaptures).toEqual([
+      [1, kept, "finish", "active"],
+      [2, undone, "finish", "operator undo"],
+      [2, next, "finish", "active"],
+    ]);
+    await expect.poll(() => sent).toEqual([[kept, undone], [undone], [next]]);
   });
 });
 
@@ -174,6 +215,39 @@ async function reconnect(phone: Page, table: CaptureTable) {
   const sentAgain = phone.waitForResponse(address, { timeout: 20_000 });
   await phone.context().setOffline(false);
   expect((await sentAgain).ok()).toBe(true);
+}
+
+/**
+ * Holds back the next request that sends captures, like a slow signal does.
+ * `held` resolves once the phone has sent it, and `letThrough` lets it go on.
+ */
+async function holdBackNext(phone: Page, table: CaptureTable) {
+  let isHeld = () => {};
+  const held = new Promise<void>((resolve) => (isHeld = resolve));
+  let letThrough = () => {};
+  const released = new Promise<void>((resolve) => (letThrough = resolve));
+  await phone.route(
+    `**/rest/v1/${table}*`,
+    async (route) => {
+      isHeld();
+      await released;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return { held, letThrough };
+}
+
+/** The times in each request that reaches the server from now on. */
+function recordSentTimes(phone: Page): string[][] {
+  const sent: string[][] = [];
+  phone.on("requestfinished", (request) => {
+    if (request.method() !== "POST") return;
+    if (!request.url().includes("/rest/v1/time_capture")) return;
+    const times: { elapsed_time: string }[] = request.postDataJSON();
+    sent.push(times.map((t) => t.elapsed_time));
+  });
+  return sent;
 }
 
 /** The capture on the screen that starts with `text`, like "#2 skip". */
