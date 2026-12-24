@@ -20,8 +20,14 @@ create table league (
   -- The default of 0 is never stored, it only lets writers leave the column
   -- out (see league_choose_organization below).
   organization_id integer not null default 0,
+  -- Its part of an address (ADR 0004), such as league-1-2027-03-06. Always
+  -- made by league_set_address_name below, so the default is never stored.
+  address_name text not null default '',
   constraint league_organization_fkey foreign key (organization_id, association_id)
-    references organization (id, association_id)
+    references organization (id, association_id),
+  constraint league_address_name_key unique (organization_id, address_name),
+  constraint league_address_name_format
+    check (address_name ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(address_name) <= 80)
 );
 
 alter table league enable row level security;
@@ -91,11 +97,34 @@ end;
 $$;
 
 -- Triggers on one table run in order of their names, and
--- league_default_results_slug needs the Organization, so this name has to
--- sort before that one.
+-- league_default_results_slug and league_set_address_name need the
+-- Organization, so this name has to sort before those.
 create trigger league_choose_organization
   before insert on league
   for each row execute function private.choose_league_organization();
+
+create trigger league_set_address_name
+  before insert on league
+  for each row execute function private.set_address_name();
+
+-- An Admin may update a League, but not its address name. Associations and
+-- Organizations have no update grant, so they need no such trigger.
+create function private.league_address_name_is_fixed()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.address_name is distinct from old.address_name then
+    raise exception 'A league''s address name cannot be changed';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger league_address_name_is_fixed
+  before update on league
+  for each row execute function private.league_address_name_is_fixed();
 
 -- Rows that name an athlete (entry, position_capture, run_result,
 -- swim_result) carry their League's Association, which decides whose athlete
@@ -469,16 +498,6 @@ create trigger league_team_member_validate_member
 -- part of the results address that identifies the League. A Public League
 -- has a readable slug an Admin can change, a Protected League a random one
 -- (which is its Results link), and a Private League none.
--- Lowercase letters and digits with single hyphens between them, and no
--- hyphen at either end. Mirrors normaliseSlug in lib/results/slug.ts.
-create function private.normalise_slug(input text)
-returns text
-language sql
-immutable
-set search_path = ''
-as $$
-  select trim(both '-' from regexp_replace(lower(input), '[^a-z0-9]+', '-', 'g'));
-$$;
 
 -- The default Public slug: the Organization name and League name,
 -- hyphenated, with a counter (-2, -3, ...) until no League has it. Mirrors

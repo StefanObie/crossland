@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "association": {
                   Row: {
-                    "id": number,"name": string,"responsibility_accepted_at": string | null,"responsibility_accepted_by": string | null,"sport": Database["public"]['Enums']["sport"]
+                    "address_name": string,"id": number,"name": string,"responsibility_accepted_at": string | null,"responsibility_accepted_by": string | null,"sport": Database["public"]['Enums']["sport"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: never,"name": string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"sport": Database["public"]['Enums']["sport"]
+                    "address_name"?: string,"id"?: never,"name": string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"sport": Database["public"]['Enums']["sport"]
                   }
                   Update: {
-                    "id"?: never,"name"?: string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"sport"?: Database["public"]['Enums']["sport"]
+                    "address_name"?: string,"id"?: never,"name"?: string,"responsibility_accepted_at"?: string | null,"responsibility_accepted_by"?: string | null,"sport"?: Database["public"]['Enums']["sport"]
                   }
                   Relationships: [
                     
@@ -177,14 +177,14 @@ isOneToOne: false
                   ]
                 },"league": {
                   Row: {
-                    "association_id": number,"id": number,"league_date": string,"name": string,"organization_id": number,"pool_length_m": number,"results_slug": string | null,"season": number,"visibility": Database["public"]['Enums']["league_visibility"]
+                    "address_name": string,"association_id": number,"id": number,"league_date": string,"name": string,"organization_id": number,"pool_length_m": number,"results_slug": string | null,"season": number,"visibility": Database["public"]['Enums']["league_visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "association_id": number,"id"?: never,"league_date": string,"name": string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season": number,"visibility"?: Database["public"]['Enums']["league_visibility"]
+                    "address_name"?: string,"association_id": number,"id"?: never,"league_date": string,"name": string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season": number,"visibility"?: Database["public"]['Enums']["league_visibility"]
                   }
                   Update: {
-                    "association_id"?: number,"id"?: never,"league_date"?: string,"name"?: string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season"?: number,"visibility"?: Database["public"]['Enums']["league_visibility"]
+                    "address_name"?: string,"association_id"?: number,"id"?: never,"league_date"?: string,"name"?: string,"organization_id"?: number,"pool_length_m"?: number,"results_slug"?: string | null,"season"?: number,"visibility"?: Database["public"]['Enums']["league_visibility"]
                   }
                   Relationships: [
                     {
@@ -303,14 +303,14 @@ isOneToOne: false
                   ]
                 },"organization": {
                   Row: {
-                    "association_id": number,"id": number,"name": string
+                    "address_name": string,"association_id": number,"id": number,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "association_id": number,"id"?: never,"name": string
+                    "address_name"?: string,"association_id": number,"id"?: never,"name": string
                   }
                   Update: {
-                    "association_id"?: number,"id"?: never,"name"?: string
+                    "address_name"?: string,"association_id"?: number,"id"?: never,"name"?: string
                   }
                   Relationships: [
                     {
