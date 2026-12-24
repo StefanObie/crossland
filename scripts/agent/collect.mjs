@@ -67,7 +67,16 @@ const files = existsSync(".agent")
 const leaked =
   files.some((file) => holdsToken(readFileSync(file, "latin1"))) ||
   holdsToken(
-    git("log", "-p", "--text", "agent-result", "--not", "--remotes=origin"),
+    // Without -m, a merge commit shows no changes.
+    git(
+      "log",
+      "-p",
+      "-m",
+      "--text",
+      "agent-result",
+      "--not",
+      "--remotes=origin",
+    ),
   );
 
 if (commits > 0 && !leaked) {
