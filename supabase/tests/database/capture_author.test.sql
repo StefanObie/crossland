@@ -33,8 +33,8 @@ insert into association_member (association_id, user_id, is_admin) values
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (911, 'League 1', '2026-01-01', 2026, 911);
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (911, 7, 'Test Athlete', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (911, 7, 'Test', 'Athlete', 'M');
 
 -- The team's history is written with its real times, which the history
 -- trigger would otherwise replace with now().

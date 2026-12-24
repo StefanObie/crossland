@@ -17,11 +17,11 @@ insert into league (id, name, league_date, season, association_id, visibility, r
 overriding system value values
   (971, 'Off-roster League', '2027-03-01', 2027, 971, 'public', 'off-roster-league');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (971, 1, 'Roster Heat Wins', 'F'),
-  (971, 2, 'Ok Beats DNS', 'F'),
-  (971, 3, 'Lowest Heat Wins', 'F'),
-  (971, 4, 'Only Off-roster', 'F');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (971, 1, 'Roster Heat', 'Wins', 'F'),
+  (971, 2, 'Ok Beats', 'DNS', 'F'),
+  (971, 3, 'Lowest Heat', 'Wins', 'F'),
+  (971, 4, 'Only', 'Off-roster', 'F');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (971, 1, 7, 1, 1, 'U13'),

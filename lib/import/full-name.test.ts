@@ -36,7 +36,7 @@ const CASES: [fullName: string, firstName: string, lastName: string][] = [
   ["Ada Mae van", "Ada Mae", "van"],
   // Extra spaces go, a non-breaking one from a spreadsheet included
   ["  Ada   Mae \t Fictional ", "Ada Mae", "Fictional"],
-  ["Ada van  der Fictional ", "Ada", "van der Fictional"],
+  ["Ada\u00a0van\u00a0 der Fictional\u00a0", "Ada", "van der Fictional"],
   ["   ", "", ""],
 ];
 
@@ -48,10 +48,10 @@ describe("splitFullName", () => {
 
 describe("tidySpaces", () => {
   it("leaves one space between words and none around them", () => {
-    expect(tidySpaces("  van  der\tFictional ")).toBe("van der Fictional");
+    expect(tidySpaces(" \u00a0van  der\tFictional ")).toBe("van der Fictional");
   });
 
   it("leaves nothing of a name that is only spaces", () => {
-    expect(tidySpaces("   ")).toBe("");
+    expect(tidySpaces(" \u00a0 ")).toBe("");
   });
 });

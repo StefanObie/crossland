@@ -37,13 +37,13 @@ insert into league_team_member (league_id, user_id, role) values
   (971, '00000000-0000-0000-0000-0000000001d1', 'placer'),
   (972, '00000000-0000-0000-0000-0000000001cb', 'caller');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (971, 7, 'Athlete Seven', 'M'),
-  (971, 8, 'Athlete Eight', 'F'),
-  (971, 9, 'Athlete Nine', 'F'),
-  (971, 90104, 'Raced Before', 'M'),
-  (971, 90105, 'Never Entered', 'F'),
-  (972, 5000, 'Other Association Athlete', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (971, 7, 'Athlete', 'Seven', 'M'),
+  (971, 8, 'Athlete', 'Eight', 'F'),
+  (971, 9, 'Athlete', 'Nine', 'F'),
+  (971, 90104, 'Raced', 'Before', 'M'),
+  (971, 90105, 'Never', 'Entered', 'F'),
+  (972, 5000, 'Other Association', 'Athlete', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (971, 7, 1, 1, 1, 'U13'),
@@ -144,8 +144,8 @@ select results_eq(
   'a Caller still can''t change an existing entry'
 );
 select throws_ok(
-  $$ insert into athlete (association_id, athlete_no, full_name, gender)
-     values (971, 7777, 'Brand New', 'M') $$,
+  $$ insert into athlete (association_id, athlete_no, first_name, last_name, gender)
+     values (971, 7777, 'Brand', 'New', 'M') $$,
   '42501', null,
   'a Caller still can''t create an athlete'
 );

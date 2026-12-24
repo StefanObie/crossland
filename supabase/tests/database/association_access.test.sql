@@ -36,9 +36,9 @@ insert into league_team_member (league_id, user_id, role) values
   (901, '00000000-0000-0000-0000-0000000000aa', 'official'),
   (902, '00000000-0000-0000-0000-00000000000b', 'official');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (901, 9001, 'Test Athlete', 'M'),
-  (902, 9001, 'Test Athlete', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (901, 9001, 'Test', 'Athlete', 'M'),
+  (902, 9001, 'Test', 'Athlete', 'M');
 
 insert into points_table (
   effective_from, gender, age_category_code, age_category_label, sort_order, age_from, age_to,

@@ -13,10 +13,10 @@ insert into association (id, name) overriding system value values
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (691, 'League 1', '2027-02-01', 2027, 691);
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (691, 12, 'Scanned Athlete', 'M'),
-  (691, 34, 'Actual Athlete', 'M'),
-  (691, 56, 'Added Athlete', 'F');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (691, 12, 'Scanned', 'Athlete', 'M'),
+  (691, 34, 'Actual', 'Athlete', 'M'),
+  (691, 56, 'Added', 'Athlete', 'F');
 
 insert into entry (league_id, athlete_no, run_heat, age_category_code) values
   (691, 12, 1, 'U13'),
