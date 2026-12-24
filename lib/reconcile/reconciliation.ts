@@ -1,3 +1,5 @@
+import { ulid } from "ulid";
+
 import {
   buildWorkingRows,
   type PositionEntry,
@@ -271,6 +273,62 @@ export function rowChanges(row: WorkingRow): string[] {
     }
   }
   return changes;
+}
+
+/** A row's athlete: its status and position capture go where it goes. */
+type RowAthlete = Pick<
+  WorkingRow,
+  "position" | "athleteNo" | "athleteName" | "status"
+>;
+
+/** A row's time, with the time capture it came from. */
+type RowTime = Pick<WorkingRow, "time" | "runTime">;
+
+const NO_ATHLETE: RowAthlete = {
+  position: null,
+  athleteNo: null,
+  athleteName: null,
+  status: "ok",
+};
+
+const NO_TIME: RowTime = { time: null, runTime: null };
+
+function athleteOf(row: WorkingRow): RowAthlete {
+  return {
+    position: row.position,
+    athleteNo: row.athleteNo,
+    athleteName: row.athleteName,
+    status: row.status,
+  };
+}
+
+function timeOf(row: WorkingRow): RowTime {
+  return { time: row.time, runTime: row.runTime };
+}
+
+/** Pairs the athletes and times from row `index` down again, in order. */
+function pairFrom(
+  rows: WorkingRow[],
+  index: number,
+  athletes: RowAthlete[],
+  times: RowTime[],
+): WorkingRow[] {
+  const length = Math.max(athletes.length, times.length);
+  const paired = Array.from({ length }, (_, i): WorkingRow => ({
+    localId: rows[index + i]?.localId ?? `added-${ulid()}`,
+    ...(athletes[i] ?? NO_ATHLETE),
+    ...(times[i] ?? NO_TIME),
+  }));
+  return [...rows.slice(0, index), ...paired];
+}
+
+/** Puts an empty time in row `index`. The times from there move down one row. */
+export function insertTime(rows: WorkingRow[], index: number): WorkingRow[] {
+  const below = rows.slice(index);
+  return pairFrom(rows, index, below.map(athleteOf), [
+    NO_TIME,
+    ...below.map(timeOf),
+  ]);
 }
 
 /** One row as save_reconciliation takes it. */

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { RunStatus } from "@/lib/reconcile/join";
+import type { RunStatus, WorkingRow } from "@/lib/reconcile/join";
+import { placeNotes, type OperatorNote } from "@/lib/reconcile/notes";
 import { FILLED } from "@/lib/scan/position";
 
 import {
+  insertTime,
   openReconciliation,
   reconciliationPayload,
   rowChanges,
@@ -334,5 +336,54 @@ describe("reconciliationPayload", () => {
         time_capture_id: "t2",
       },
     ]);
+  });
+});
+
+describe("inserting and removing a time or an athlete", () => {
+  const positions = [
+    position("p1", 1, 90001),
+    position("p2", 2, 90002),
+    position("p3", 3, 90003),
+  ];
+  const times = [
+    time("t1", 1, "05:01.00"),
+    time("t2", 2, "05:02.00"),
+    time("t3", 3, "05:03.00"),
+  ];
+
+  /** A heat of three athletes and three times, opened from its Captures. */
+  function open(): WorkingRow[] {
+    return openReconciliation({
+      saved: [],
+      positions,
+      times,
+      runResults: [],
+      names: new Map(),
+    });
+  }
+
+  /** Each row's athlete and time, with the Captures they came from. */
+  function pairs(rows: WorkingRow[]) {
+    return rows.map((r) => [
+      r.athleteNo,
+      r.position?.id ?? null,
+      r.runTime,
+      r.time?.id ?? null,
+    ]);
+  }
+
+  describe("insertTime", () => {
+    it("moves the times below down one row, past the end, and leaves the athletes", () => {
+      const rows = insertTime(open(), 1);
+
+      expect(pairs(rows)).toEqual([
+        [90001, "p1", "05:01.00", "t1"],
+        [90002, "p2", null, null],
+        [90003, "p3", "05:02.00", "t2"],
+        [null, null, "05:03.00", "t3"],
+      ]);
+      expect(rows.flatMap(rowChanges)).toEqual([]);
+      expect(new Set(rows.map((r) => r.localId)).size).toBe(4);
+    });
   });
 });
