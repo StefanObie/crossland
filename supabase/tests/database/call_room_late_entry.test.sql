@@ -19,9 +19,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000001d1', 'placer@late-check-in.test'),
   ('00000000-0000-0000-0000-0000000001cb', 'other-caller@late-check-in.test');
 
-insert into association (id, name) overriding system value values
-  (971, 'Late Check-in Association'),
-  (972, 'Other Association');
+insert into association (id, name, sport) overriding system value values
+  (971, 'Late Check-in Association', 'biathlon'),
+  (972, 'Other Association', 'biathlon');
 
 insert into association_member (association_id, user_id) values
   (971, '00000000-0000-0000-0000-0000000001ca'),

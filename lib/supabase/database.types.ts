@@ -27,15 +27,24 @@ export type Database = {
         Row: {
           id: number;
           name: string;
+          responsibility_accepted_at: string | null;
+          responsibility_accepted_by: string | null;
+          sport: Database["public"]["Enums"]["sport"];
         };
         ComputedFields: never;
         Insert: {
           id?: never;
           name: string;
+          responsibility_accepted_at?: string | null;
+          responsibility_accepted_by?: string | null;
+          sport: Database["public"]["Enums"]["sport"];
         };
         Update: {
           id?: never;
           name?: string;
+          responsibility_accepted_at?: string | null;
+          responsibility_accepted_by?: string | null;
+          sport?: Database["public"]["Enums"]["sport"];
         };
         Relationships: [];
       };
@@ -1032,7 +1041,14 @@ export type Database = {
         Args: { age: number; target_association_id: number; target_athlete_no: number };
         Returns: number[];
       };
-      create_association: { Args: { association_name: string }; Returns: number };
+      create_association: {
+        Args: {
+          association_name: string;
+          association_sport: Database["public"]["Enums"]["sport"];
+          responsibility_accepted: boolean;
+        };
+        Returns: number;
+      };
       featured_league: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1095,6 +1111,7 @@ export type Database = {
       gender: "M" | "F";
       league_role: "official" | "timekeeper" | "placer" | "caller";
       league_visibility: "public" | "protected" | "private";
+      sport: "biathlon" | "cross_country";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -1216,6 +1233,7 @@ export const Constants = {
       gender: ["M", "F"],
       league_role: ["official", "timekeeper", "placer", "caller"],
       league_visibility: ["public", "protected", "private"],
+      sport: ["biathlon", "cross_country"],
     },
   },
 } as const;

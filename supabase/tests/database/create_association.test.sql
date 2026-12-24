@@ -1,13 +1,22 @@
 -- Signing up creates an Association (#30).
 --
 -- Any signed-in user can create an Association and becomes its only
--- Admin. Nobody can make themselves a Member or Admin of an Association
--- that already exists.
+-- Admin. They choose its Sport and accept responsibility for its athletes'
+-- personal information, and both are stored (#94). Nobody can make themselves a
+-- Member or Admin of an Association that already exists.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(25);
+
+-- Before the fixtures: the Association that was there before Sports were.
+select results_eq(
+  $$ select sport::text, responsibility_accepted_by, responsibility_accepted_at
+     from association where name = 'Gauteng North Biathlon' $$,
+  $$ values ('biathlon', null::uuid, null::timestamptz) $$,
+  'an Association from before Sports is Biathlon, with no record of a tick'
+);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -15,8 +24,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin-a@example.com'),
   ('00000000-0000-0000-0000-00000000000c', 'newcomer@example.com');
 
-insert into association (id, name) overriding system value values
-  (901, 'Association A');
+insert into association (id, name, sport) overriding system value values
+  (901, 'Association A', 'biathlon');
 
 insert into association_member (association_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-00000000000a', true);
@@ -29,18 +38,44 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "role": "authenticated"}';
 
 select throws_ok(
-  $$ select public.create_association('  ') $$,
+  $$ select public.create_association('  ', 'biathlon', true) $$,
   '22023', 'An association needs a name',
   'an Association needs a name'
 );
+select throws_ok(
+  $$ select public.create_association('No Sport', null, true) $$,
+  '22023', 'An association needs a sport',
+  'an Association needs a Sport'
+);
+select throws_ok(
+  $$ select public.create_association('Wrong Sport', 'triathlon', true) $$,
+  '22P02', null,
+  'the Sport is Biathlon or Cross-country'
+);
+select throws_ok(
+  $$ select public.create_association('No Tick', 'biathlon', false) $$,
+  '22023', 'Accept responsibility for the athletes'' personal information',
+  'an Association needs the tick'
+);
+select throws_ok(
+  $$ select public.create_association('Unknown Tick', 'biathlon', null) $$,
+  '22023', 'Accept responsibility for the athletes'' personal information',
+  'a missing tick is refused like an empty one'
+);
 
 create temporary table created on commit drop as
-  select public.create_association('  Association C  ') as id;
+  select public.create_association('  Association C  ', 'cross_country', true) as id;
 
 select results_eq(
   $$ select name from association where id = (select id from created) $$,
   $$ values ('Association C') $$,
   'the creator can read the new Association, its name trimmed'
+);
+select results_eq(
+  $$ select sport::text, responsibility_accepted_by, responsibility_accepted_at
+     from association where id = (select id from created) $$,
+  $$ values ('cross_country', '00000000-0000-0000-0000-00000000000c'::uuid, now()) $$,
+  'the Sport, who ticked the box and when are stored with it'
 );
 select results_eq(
   $$ select user_id, is_admin from association_member where association_id = (select id from created) $$,
@@ -63,6 +98,19 @@ select results_eq(
 );
 
 ---------------------------------------------------------------------------
+-- Not even its Admin can change what was chosen and accepted.
+---------------------------------------------------------------------------
+
+select throws_ok(
+  $$ update association set sport = 'biathlon' where id = (select id from created) $$,
+  '42501', null, 'an Admin can''t change their Association''s Sport'
+);
+select throws_ok(
+  $$ update association set responsibility_accepted_by = '00000000-0000-0000-0000-00000000000a' where id = (select id from created) $$,
+  '42501', null, 'an Admin can''t change who accepted responsibility'
+);
+
+---------------------------------------------------------------------------
 -- They can't make themselves a Member or Admin of an existing Association.
 ---------------------------------------------------------------------------
 
@@ -75,7 +123,7 @@ select throws_ok(
   '42501', null, 'a user can''t make themselves an Admin of an existing Association'
 );
 select throws_ok(
-  $$ insert into association (name) values ('Direct Insert') $$,
+  $$ insert into association (name, sport) values ('Direct Insert', 'biathlon') $$,
   '42501', null, 'Associations are only created through create_association'
 );
 
@@ -91,7 +139,7 @@ select throws_ok(
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated"}';
 
 select lives_ok(
-  $$ select public.create_association('Association D') $$,
+  $$ select public.create_association('Association D', 'biathlon', true) $$,
   'a Member of an Association can create another one'
 );
 select results_eq(
@@ -108,8 +156,12 @@ set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 
 select throws_ok(
-  $$ select public.create_association('Association E') $$,
+  $$ select public.create_association('Association E', 'biathlon', true) $$,
   '42501', null, 'anonymous users can''t create an Association'
+);
+select throws_ok(
+  $$ update association set sport = 'cross_country' where id = 901 $$,
+  '42501', null, 'anonymous users can''t change an Association''s Sport'
 );
 
 reset role;
@@ -134,7 +186,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "role": "authenticated"}';
 do $$
 begin
-  perform public.create_association('Association F');
+  perform public.create_association('Association F', 'biathlon', true);
 exception when check_violation then
   null;
 end;

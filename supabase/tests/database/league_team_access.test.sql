@@ -24,8 +24,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000099', 'bystander@team.test'),
   ('00000000-0000-0000-0000-000000000088', 'outsider@team.test');
 
-insert into association (id, name) overriding system value values
-  (901, 'Association A');
+insert into association (id, name, sport) overriding system value values
+  (901, 'Association A', 'biathlon');
 
 insert into association_member (association_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-00000000000a', true),

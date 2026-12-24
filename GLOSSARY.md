@@ -9,7 +9,7 @@ Some of these terms are decided but not built yet: see [Spec: cross-country and 
 ### Associations, Organizations and people
 
 **Sport**:
-Biathlon or cross-country. An Association runs exactly one. Rules that hold for a whole Sport belong to the Sport and not to an Association: its Age categories, its points table and its usual season dates.
+Biathlon or cross-country. An Association runs exactly one, chosen when it is created and never changed. Rules that hold for a whole Sport belong to the Sport and not to an Association: its Age categories, its points table and its usual season dates.
 
 **Association**:
 A body that keeps its own list of athletes in one Sport, whether provincial or national. It has one or more Organizations, and they all use its athletes.

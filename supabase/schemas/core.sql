@@ -16,15 +16,29 @@ alter default privileges in schema public revoke all on functions from anon, aut
 
 create type gender as enum ('M', 'F');
 
+create type sport as enum ('biathlon', 'cross_country');
+
 create type league_visibility as enum ('public', 'protected', 'private');
 
 -- Associations (#10, #29). Its Organizations host its Leagues; its
 -- Members are users, and the Admin flag lives on the membership rather than being a
 -- per-League Role. Signing up creates an Association (see
 -- create_association below); inviting Members comes in a later ticket.
+--
+-- No default for sport, so nothing can make an Association without choosing
+-- one. The browser has no update grant here, so the Sport never changes.
 create table association (
   id integer primary key generated always as identity,
-  name text not null check (name <> '')
+  name text not null check (name <> ''),
+  sport sport not null,
+  -- Who ticked that they are responsible for the athletes' personal
+  -- information, and when (#94). Both are empty for an Association from before
+  -- that was asked. Like author_id, no foreign key, so the record outlives the
+  -- user's account.
+  responsibility_accepted_by uuid,
+  responsibility_accepted_at timestamptz,
+  constraint association_responsibility_check
+    check ((responsibility_accepted_by is null) = (responsibility_accepted_at is null))
 );
 
 alter table association enable row level security;
@@ -524,12 +538,20 @@ revoke execute on function public.association_members(integer) from public, anon
 grant execute on function public.association_members(integer) to authenticated;
 
 -- Signing up creates an Association (#30): any signed-in user can create
--- one and becomes its only Admin. Its Organization is made by
+-- one and becomes its only Admin, once they choose its Sport and accept
+-- responsibility for its athletes' personal information. Its Organization is made by
 -- association_create_organization in the same transaction. There are no
 -- insert policies on association or association_member, so this security
 -- definer RPC is the only way in, and it only ever adds the caller to the
 -- Association it just made.
-create function public.create_association(association_name text)
+--
+-- What it refuses is the rule. The createAssociation server action repeats it
+-- only to say what is missing next to each field.
+create function public.create_association(
+  association_name text,
+  association_sport sport,
+  responsibility_accepted boolean
+)
 returns integer
 language plpgsql
 security definer
@@ -544,9 +566,17 @@ begin
   if coalesce(trim(association_name), '') = '' then
     raise exception 'An association needs a name' using errcode = '22023';
   end if;
+  if association_sport is null then
+    raise exception 'An association needs a sport' using errcode = '22023';
+  end if;
+  if responsibility_accepted is not true then
+    raise exception 'Accept responsibility for the athletes'' personal information'
+      using errcode = '22023';
+  end if;
 
-  insert into public.association (name)
-  values (trim(association_name))
+  insert into public.association
+    (name, sport, responsibility_accepted_by, responsibility_accepted_at)
+  values (trim(association_name), association_sport, (select auth.uid()), now())
   returning id into new_id;
 
   insert into public.association_member (association_id, user_id, is_admin)
@@ -556,8 +586,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.create_association(text) from public, anon;
-grant execute on function public.create_association(text) to authenticated;
+revoke execute on function public.create_association(text, sport, boolean) from public, anon;
+grant execute on function public.create_association(text, sport, boolean) to authenticated;
 
 -- age_category_code is intentionally not an FK to points_table: that table's key
 -- includes effective_from/gender, which entry doesn't carry. Validated at

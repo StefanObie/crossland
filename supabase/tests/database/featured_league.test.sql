@@ -8,9 +8,9 @@ select plan(8);
 -- Hide the local seed data so it can't be featured.
 update league set visibility = 'private', results_slug = null;
 
-insert into association (id, name) overriding system value values
-  (961, 'Featured Association A'),
-  (962, 'Featured Association B');
+insert into association (id, name, sport) overriding system value values
+  (961, 'Featured Association A', 'biathlon'),
+  (962, 'Featured Association B', 'biathlon');
 
 -- The Organization's name is shown, so it can't be the Association's here.
 update organization set name = 'Featured Host B' where association_id = 962;
