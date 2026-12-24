@@ -370,59 +370,78 @@ function dropEmptyEnd(rows: WorkingRow[], keep = 0): WorkingRow[] {
 }
 
 /**
- * Whether moving times pass over a row: a DNF, DNS or DQ with neither a time
- * nor a time capture has no place among the times.
+ * Whether moving times and athletes pass over a row: a DNF, DNS or DQ with
+ * neither a time nor a time capture has no place among the times (ADR 0006).
  */
 function isPassedOver(row: WorkingRow): boolean {
   return row.status !== "ok" && row.runTime === null && row.time === null;
 }
 
-/** The times from row `index` down that move, in order. */
-function movingTimes(rows: WorkingRow[], index: number): RowTime[] {
-  return rows
-    .slice(index)
-    .filter((r) => !isPassedOver(r))
-    .map(timeOf);
+/** The rows from row `index` down whose times and athletes move, in order. */
+function movingRows(rows: WorkingRow[], index: number): WorkingRow[] {
+  return rows.slice(index).filter((r) => !isPassedOver(r));
 }
 
 /**
- * Gives `times` to the rows from row `index` down, in order, except the rows
- * that are passed over. Times left over get rows of their own at the end.
+ * Lines `moving` times or athletes up with the rows `below`, in order. A row
+ * that is passed over keeps its `own`, a row they don't reach gets `none`, and
+ * those left over come after the last row.
  */
+function lineUp<T>(
+  below: WorkingRow[],
+  moving: T[],
+  own: (row: WorkingRow) => T,
+  none: T,
+): T[] {
+  const left = [...moving];
+  const placed = below.map((r) =>
+    isPassedOver(r) ? own(r) : (left.shift() ?? none),
+  );
+  return [...placed, ...left];
+}
+
+/** Gives `times` to the rows from row `index` down that take part, in order. */
 function placeTimes(
   rows: WorkingRow[],
   index: number,
   times: RowTime[],
 ): WorkingRow[] {
   const below = rows.slice(index);
-  const left = [...times];
-  const placed = below.map((r) =>
-    isPassedOver(r) ? NO_TIME : (left.shift() ?? NO_TIME),
-  );
-  return pairFrom(rows, index, below.map(athleteOf), [...placed, ...left]);
+  const linedUp = lineUp(below, times, timeOf, NO_TIME);
+  return pairFrom(rows, index, below.map(athleteOf), linedUp);
+}
+
+/** Gives `athletes` to the rows from row `index` down that take part, in order. */
+function placeAthletes(
+  rows: WorkingRow[],
+  index: number,
+  athletes: RowAthlete[],
+): WorkingRow[] {
+  const below = rows.slice(index);
+  const linedUp = lineUp(below, athletes, athleteOf, NO_ATHLETE);
+  return pairFrom(rows, index, linedUp, below.map(timeOf));
 }
 
 /**
  * Puts an empty time in row `index`, or below the rows it passes over: the
  * times from there move down one row, and the athletes stay. After the last
- * row, it adds an empty row.
+ * row, it adds an empty row. When every row from there is passed over, nothing
+ * changes.
  */
 export function insertTime(rows: WorkingRow[], index: number): WorkingRow[] {
-  const times = [NO_TIME, ...movingTimes(rows, index)];
+  const times = [NO_TIME, ...movingRows(rows, index).map(timeOf)];
   return dropEmptyEnd(placeTimes(rows, index, times), index + 1);
 }
 
 /**
- * Puts an empty athlete in row `index`: the athletes from there move down one
- * row, and the times stay. After the last row, it adds an empty row.
+ * Puts an empty athlete in row `index`, or below the rows it passes over: the
+ * athletes from there move down one row, and the times stay. After the last
+ * row, it adds an empty row. When every row from there is passed over, nothing
+ * changes.
  */
 export function insertAthlete(rows: WorkingRow[], index: number): WorkingRow[] {
-  const below = rows.slice(index);
-  const athletes = [NO_ATHLETE, ...below.map(athleteOf)];
-  return dropEmptyEnd(
-    pairFrom(rows, index, athletes, below.map(timeOf)),
-    index + 1,
-  );
+  const athletes = [NO_ATHLETE, ...movingRows(rows, index).map(athleteOf)];
+  return dropEmptyEnd(placeAthletes(rows, index, athletes), index + 1);
 }
 
 /** Puts an empty row at `index`, for a finisher with no Capture. */
@@ -436,14 +455,18 @@ export function insertRow(rows: WorkingRow[], index: number): WorkingRow[] {
  */
 export function removeTime(rows: WorkingRow[], index: number): WorkingRow[] {
   if (isPassedOver(rows[index])) return rows;
-  return dropEmptyEnd(placeTimes(rows, index, movingTimes(rows, index + 1)));
+  const times = movingRows(rows, index + 1).map(timeOf);
+  return dropEmptyEnd(placeTimes(rows, index, times));
 }
 
-/** Takes the athlete out of row `index`: the athletes below move up one row. */
+/**
+ * Takes the athlete out of row `index`: the athletes below move up one row. A
+ * row that athletes pass over goes as a whole, as it has no time to leave.
+ */
 export function removeAthlete(rows: WorkingRow[], index: number): WorkingRow[] {
-  const below = rows.slice(index);
-  const athletes = below.slice(1).map(athleteOf);
-  return dropEmptyEnd(pairFrom(rows, index, athletes, below.map(timeOf)));
+  if (isPassedOver(rows[index])) return removeRow(rows, index);
+  const athletes = movingRows(rows, index + 1).map(athleteOf);
+  return dropEmptyEnd(placeAthletes(rows, index, athletes));
 }
 
 /** Takes out row `index`, its time and athlete together. */
