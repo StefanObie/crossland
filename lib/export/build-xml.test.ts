@@ -4,7 +4,8 @@ import { buildResultsXml, type XmlRow } from "./build-xml";
 
 const row = (overrides: Partial<XmlRow> = {}): XmlRow => ({
   athleteNo: 90106,
-  fullName: "Ada van der Fictional",
+  firstName: "Ada",
+  lastName: "van der Fictional",
   swimTime: "01:01.50",
   runTime: "02:11.20",
   ...overrides,
@@ -24,20 +25,20 @@ describe("buildResultsXml", () => {
     expect(xml).toContain("<athleteNo>90106</athleteNo>");
     expect(xml).toContain("<swimtime>01:01.50</swimtime>");
     expect(xml).toContain("<runtime>02:11.20</runtime>");
-    expect(xml).toContain("<athleteName>Ada van der Fictional</athleteName>");
+    expect(xml).toContain("<athleteName>Ada</athleteName>");
+    expect(xml).toContain("<athleteSurname>van der Fictional</athleteSurname>");
   });
 
   it("emits an explicit empty pair for an empty name", () => {
-    const xml = buildResultsXml([row({ fullName: "" })]);
+    const xml = buildResultsXml([row({ firstName: "", lastName: "" })]);
     expect(xml).toContain("<athleteName></athleteName>");
     expect(xml).not.toContain("<athleteName/>");
   });
 
-  it("repeats the full name in athleteSurname", () => {
-    const xml = buildResultsXml([row()]);
-    expect(xml).toContain(
-      "<athleteSurname>Ada van der Fictional</athleteSurname>",
-    );
+  it("gives an athlete known by one name that name as the surname too", () => {
+    const xml = buildResultsXml([row({ firstName: "Ada", lastName: "" })]);
+    expect(xml).toContain("<athleteName>Ada</athleteName>");
+    expect(xml).toContain("<athleteSurname>Ada</athleteSurname>");
   });
 
   it("orders the fields athleteNo, athleteName, athleteSurname, runtime, swimtime", () => {
@@ -62,9 +63,10 @@ describe("buildResultsXml", () => {
 
   it("escapes characters that would otherwise malform the file", () => {
     const xml = buildResultsXml([
-      row({ fullName: "Renée Müller & Sons <test>" }),
+      row({ firstName: "Renée", lastName: "Müller & Sons <test>" }),
     ]);
-    expect(xml).toContain("Renée Müller &amp; Sons &lt;test&gt;");
+    expect(xml).toContain("<athleteName>Renée</athleteName>");
+    expect(xml).toContain("Müller &amp; Sons &lt;test&gt;");
     expect(xml).not.toContain("& Sons");
   });
 

@@ -2,7 +2,9 @@ import { create } from "xmlbuilder2";
 
 export interface ExportRow {
   athleteNo: number;
-  fullName: string;
+  firstName: string;
+  /** Empty for an athlete known by one name. */
+  lastName: string;
   swimTime: string | null;
   runTime: string | null;
 }
@@ -14,14 +16,18 @@ export interface XmlRow extends ExportRow {
 }
 
 /**
- * Builds the SA Biathlon results XML (spec §4.7).
+ * The names both export files hold. SA Biathlon's import needs a surname, so
+ * an athlete known by one name has it in both fields.
+ */
+export function exportNames({ firstName, lastName }: ExportRow) {
+  return { athleteName: firstName, athleteSurname: lastName || firstName };
+}
+
+/**
+ * Builds the SA Biathlon results XML.
  *
  * Times pass through verbatim — both columns already store canonical
  * `mm:SS.ss`, so there is no formatting step to get wrong.
- *
- * `athleteName` and `athleteSurname` both carry the whole `full_name`: the
- * SA Biathlon import needs a non-empty surname, and it isn't known yet whether
- * it accepts the separate names (spec §4.7).
  *
  * Status (dns/dnf/dq) is deliberately not consulted — a recorded time is
  * exported as recorded, and anything that should not reach SA Biathlon is
@@ -33,16 +39,17 @@ export function buildResultsXml(rows: XmlRow[]): string {
   });
 
   for (const row of rows) {
+    const { athleteName, athleteSurname } = exportNames(row);
     doc
       .ele("result")
       .ele("athleteNo")
       .txt(String(row.athleteNo))
       .up()
       .ele("athleteName")
-      .txt(row.fullName)
+      .txt(athleteName)
       .up()
       .ele("athleteSurname")
-      .txt(row.fullName)
+      .txt(athleteSurname)
       .up()
       .ele("runtime")
       .txt(row.runTime)

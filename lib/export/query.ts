@@ -28,7 +28,7 @@ export async function getExportData(
   ] = await Promise.all([
     supabase
       .from("entry")
-      .select("athlete_no, run_heat, athlete(full_name)")
+      .select("athlete_no, run_heat, athlete(first_name, last_name, full_name)")
       .eq("league_id", leagueId)
       .order("athlete_no"),
     supabase
@@ -60,6 +60,8 @@ export async function getExportData(
     entries: (entries ?? []).map((entry) => ({
       athleteNo: entry.athlete_no,
       runHeat: entry.run_heat,
+      firstName: entry.athlete?.first_name ?? `Athlete ${entry.athlete_no}`,
+      lastName: entry.athlete?.last_name ?? "",
       fullName: entry.athlete?.full_name ?? `Athlete ${entry.athlete_no}`,
     })),
     swims: (swims ?? []).map((swim) => ({

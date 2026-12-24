@@ -6,7 +6,8 @@ import { buildResultsXlsx } from "./build-xlsx";
 
 const row = (overrides: Partial<ExportRow> = {}): ExportRow => ({
   athleteNo: 90106,
-  fullName: "Ada van der Fictional",
+  firstName: "Ada",
+  lastName: "van der Fictional",
   swimTime: "01:01.50",
   runTime: "02:11.20",
   ...overrides,
@@ -33,16 +34,22 @@ describe("buildResultsXlsx", () => {
     header.eachCell((cell) => expect(cell.font?.bold).toBe(true));
   });
 
-  it("writes a row as text, repeating the full name as the surname", async () => {
+  it("writes a row as text, with the first and last name apart", async () => {
     const sheet = await read([row()]);
     expect(sheet.getRow(2).values).toEqual([
       undefined,
       "90106",
-      "Ada van der Fictional",
-      "Ada van der Fictional",
+      "Ada",
+      "van der Fictional",
       "02:11.20",
       "01:01.50",
     ]);
+  });
+
+  it("gives an athlete known by one name that name as the surname too", async () => {
+    const sheet = await read([row({ firstName: "Ada", lastName: "" })]);
+    expect(sheet.getRow(2).getCell(2).value).toBe("Ada");
+    expect(sheet.getRow(2).getCell(3).value).toBe("Ada");
   });
 
   it("leaves a missing time as an empty text cell", async () => {
