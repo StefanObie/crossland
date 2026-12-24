@@ -80,6 +80,10 @@ create trigger association_create_organization
 -- Athletes belong to an Association (ADR 0002): two Associations can use
 -- the same Athlete number for different people.
 create table athlete (
+  -- The permanent internal number that results point at (#62), so that an
+  -- Athlete number can change later. The database gives it out and no screen
+  -- shows it.
+  id integer not null generated always as identity unique,
   association_id integer not null references association (id),
   athlete_no integer not null,
   first_name text not null,
@@ -89,7 +93,10 @@ create table athlete (
   full_name text not null generated always as (trim(first_name || ' ' || last_name)) stored,
   gender gender not null,
   birth_year integer,
-  primary key (association_id, athlete_no)
+  primary key (association_id, athlete_no),
+  -- What the rows that name an athlete point at (see set_athlete_id below), so
+  -- their internal number, Athlete number and Association always agree.
+  unique (id, association_id, athlete_no)
 );
 
 comment on column athlete.birth_year is
@@ -234,8 +241,8 @@ create trigger league_choose_organization
   for each row execute function private.choose_league_organization();
 
 -- Rows that name an athlete (entry, position_capture, run_result,
--- swim_result) carry their League's Association so they can reference the
--- athlete by (association_id, athlete_no). The Association is always taken
+-- swim_result) carry their League's Association, which decides whose athlete
+-- their Athlete number means. The Association is always taken
 -- from the League, never from the writer: a phone syncing a capture doesn't
 -- know its Association, and a mismatched one would point at another
 -- Association's athlete. The column's default of 0 is never stored, it only
@@ -251,6 +258,32 @@ begin
   select association_id into new.association_id
   from public.league
   where id = new.league_id;
+  return new;
+end;
+$$;
+
+-- The same rows also hold the athlete's internal number (#62), found from that
+-- Association and the Athlete number, never taken from the writer. A Skip has
+-- neither number. An Athlete number the Association doesn't use gets 0, which
+-- no athlete has, so the foreign key refuses the row. It isn't refused here,
+-- because this runs before RLS: someone outside the League would get a
+-- different error for a number in use than for one that isn't. security definer
+-- because a removed Placer's phone can still sync a scan when they can no
+-- longer read athletes.
+create function private.set_athlete_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.athlete_id := case when new.athlete_no is not null then coalesce(
+    (
+      select a.id from public.athlete a
+      where a.association_id = new.association_id and a.athlete_no = new.athlete_no
+    ),
+    0
+  ) end;
   return new;
 end;
 $$;
@@ -533,6 +566,7 @@ create table entry (
   league_id integer not null references league (id),
   association_id integer not null default 0,
   athlete_no integer not null,
+  athlete_id integer not null default 0,
   run_heat integer not null,
   -- A Late entry's swim slot can stay unknown, but never half known.
   swim_heat integer,
@@ -540,7 +574,8 @@ create table entry (
   age_category_code text not null,
   primary key (league_id, athlete_no),
   constraint entry_swim_slot_check check ((swim_heat is null) = (swim_lane is null)),
-  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
+  constraint entry_athlete_fkey foreign key (athlete_id, association_id, athlete_no)
+    references athlete (id, association_id, athlete_no)
 );
 
 alter table entry enable row level security;
@@ -549,6 +584,14 @@ grant select, insert, update, delete on entry to authenticated;
 create trigger entry_set_association
   before insert or update on entry
   for each row execute function private.set_association_from_league();
+
+-- Triggers run in order of their names, so this one after the one above, whose
+-- Association it needs. The same goes for the other three tables.
+create trigger entry_set_athlete_id
+  before insert or update on entry
+  for each row execute function private.set_athlete_id();
+
+create index entry_athlete_idx on entry (athlete_id);
 
 create index entry_run_heat_idx on entry (league_id, run_heat);
 create index entry_swim_heat_lane_idx on entry (league_id, swim_heat, swim_lane);
@@ -816,12 +859,15 @@ create table position_capture (
   position integer not null,
   association_id integer not null default 0,
   athlete_no integer, -- null = skip, no scan attempted
+  athlete_id integer, -- null = skip as well
   device_id text not null,
   scanned_at timestamptz not null,
   voided boolean not null default false,
   void_reason text,
   author_id uuid,
-  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
+  constraint position_capture_athlete_check check ((athlete_no is null) = (athlete_id is null)),
+  constraint position_capture_athlete_fkey foreign key (athlete_id, association_id, athlete_no)
+    references athlete (id, association_id, athlete_no)
 );
 
 alter table position_capture enable row level security;
@@ -830,6 +876,12 @@ grant select, insert, update on position_capture to authenticated;
 create trigger position_capture_set_association
   before insert or update on position_capture
   for each row execute function private.set_association_from_league();
+
+create trigger position_capture_set_athlete_id
+  before insert or update on position_capture
+  for each row execute function private.set_athlete_id();
+
+create index position_capture_athlete_idx on position_capture (athlete_id);
 
 create trigger position_capture_set_author
   before insert or update on position_capture
@@ -894,6 +946,7 @@ create table run_result (
   league_id integer not null references league (id),
   association_id integer not null default 0,
   athlete_no integer not null,
+  athlete_id integer not null default 0,
   run_heat integer not null,
   run_time text check (run_time ~ '^\d{2}:\d{2}\.\d{2}$'),
   run_time_cs integer generated always as (
@@ -908,7 +961,8 @@ create table run_result (
   overridden_by text,
   override_reason text,
   primary key (league_id, athlete_no, run_heat),
-  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
+  constraint run_result_athlete_fkey foreign key (athlete_id, association_id, athlete_no)
+    references athlete (id, association_id, athlete_no)
 );
 
 alter table run_result enable row level security;
@@ -917,6 +971,12 @@ grant select on run_result to authenticated;
 create trigger run_result_set_association
   before insert or update on run_result
   for each row execute function private.set_association_from_league();
+
+create trigger run_result_set_athlete_id
+  before insert or update on run_result
+  for each row execute function private.set_athlete_id();
+
+create index run_result_athlete_idx on run_result (athlete_id);
 
 create index run_result_run_heat_idx
   on run_result (league_id, run_heat);
@@ -1196,6 +1256,7 @@ create table swim_result (
   league_id integer not null references league (id),
   association_id integer not null default 0,
   athlete_no integer not null,
+  athlete_id integer not null default 0,
   event_no integer not null,
   heat integer not null,
   lane integer not null,
@@ -1225,7 +1286,8 @@ create table swim_result (
   -- backup columns disagreeing with the official TIME column (§4.6).
   needs_review boolean not null default false,
   primary key (league_id, athlete_no),
-  foreign key (association_id, athlete_no) references athlete (association_id, athlete_no)
+  constraint swim_result_athlete_fkey foreign key (athlete_id, association_id, athlete_no)
+    references athlete (id, association_id, athlete_no)
 );
 
 alter table swim_result enable row level security;
@@ -1234,6 +1296,12 @@ grant select, insert, update, delete on swim_result to authenticated;
 create trigger swim_result_set_association
   before insert or update on swim_result
   for each row execute function private.set_association_from_league();
+
+create trigger swim_result_set_athlete_id
+  before insert or update on swim_result
+  for each row execute function private.set_athlete_id();
+
+create index swim_result_athlete_idx on swim_result (athlete_id);
 
 create index swim_result_heat_lane_idx on swim_result (league_id, heat, lane);
 
@@ -2169,9 +2237,11 @@ $$;
 -- bonus comes from the points table row that applies on the League's date, for
 -- the age category on the entry, so an Unclassified athlete has a null bonus.
 -- missing_age says the row has a bonus rate above 0 but no birth year to use it
--- with. birth_year is never returned.
+-- with. birth_year is never returned. athlete_id is for the callers to look
+-- athletes up by, not to pass on.
 create function private.published_times(target_league_id integer)
 returns table (
+  athlete_id integer,
   athlete_no integer,
   full_name text,
   gender public.gender,
@@ -2185,19 +2255,18 @@ language sql
 stable
 set search_path = ''
 as $$
-  select e.athlete_no, a.full_name, a.gender, e.age_category_code,
+  select e.athlete_id, e.athlete_no, a.full_name, a.gender, e.age_category_code,
     run.run_time, swim.swim_time, bonus.bonus_points,
     coalesce(bonus.missing_age, false)
   from public.entry e
-  join public.athlete a
-    on a.association_id = e.association_id and a.athlete_no = e.athlete_no
+  join public.athlete a on a.id = e.athlete_id
   left join lateral (
     select rr.run_time
     from public.run_result rr
     join public.league_race r
       on r.league_id = rr.league_id and r.run_heat = rr.run_heat
     where rr.league_id = e.league_id
-      and rr.athlete_no = e.athlete_no
+      and rr.athlete_id = e.athlete_id
       and rr.status = 'ok'
       and rr.run_time is not null
       and r.closed_at is not null
@@ -2208,7 +2277,7 @@ as $$
     select sr.swim_time
     from public.swim_result sr
     where sr.league_id = e.league_id
-      and sr.athlete_no = e.athlete_no
+      and sr.athlete_id = e.athlete_id
       and sr.status = 'ok'
       and sr.swim_time is not null
   ) swim on true
@@ -2687,7 +2756,7 @@ begin
             'roster_heat_closed', (
               select private.heat_is_closed(e.league_id, e.run_heat)
               from public.entry e
-              where e.league_id = l.id and e.athlete_no = t.athlete_no
+              where e.league_id = l.id and e.athlete_id = t.athlete_id
             )
           )
           order by t.full_name, t.athlete_no
