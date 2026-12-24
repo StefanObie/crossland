@@ -25,7 +25,7 @@ export interface LeagueResults {
 }
 
 // The published results of a League (#83). Only this module knows how they're
-// cached: whatever changes what they show, or where, calls
+// cached: whatever in the app changes what they show, or where, calls
 // publishedResultsChanged with the League, and needs no slug or Results link.
 
 function leagueTag(leagueId: number): string {
@@ -41,7 +41,7 @@ const NOT_FOUND_TAG = "results:not-found";
  * League has that slug or its Association's results are hidden. Read with no
  * session at all, as a spectator would, so nothing here can see more than the
  * anonymous function returns. Cached until publishedResultsChanged names the
- * League.
+ * League, or until the times below run out.
  *
  * Nothing calls that when the maintainer hides the Association's results or
  * shows them again (#93), and that has to show within an hour. An answer can
