@@ -80,12 +80,13 @@ export function SwimCallRoom({
     const { athleteNo, fullName } = athlete;
     const supabase = createClient();
     const moving = checkIns.some((c) => c.athleteNo === athleteNo);
-    const { error } = moving
+    const { data, error } = moving
       ? await supabase
           .from("swim_call_room_check_in")
           .update({ swim_heat: swimHeat })
           .eq("league_id", leagueId)
           .eq("athlete_no", athleteNo)
+          .select("athlete_no")
       : await supabase.from("swim_call_room_check_in").insert({
           league_id: leagueId,
           athlete_no: athleteNo,
@@ -96,6 +97,11 @@ export function SwimCallRoom({
       return error.code === "23505"
         ? `#${athleteNo} ${fullName} is already checked in.`
         : error.message;
+    }
+    // A move that matched no row: another Caller undid the check-in first.
+    if (data?.length === 0) {
+      remove(athleteNo);
+      return `#${athleteNo} ${fullName} is no longer checked in. Check them in again.`;
     }
     apply({ athleteNo, swimHeat });
     toast.success(`Checked in: #${athleteNo} ${fullName}`);
@@ -155,16 +161,22 @@ export function SwimCallRoom({
   }
 
   async function handleUndo(athlete: SwimCallRoomEntry) {
-    const { error } = await createClient()
+    const { data, error } = await createClient()
       .from("swim_call_room_check_in")
       .delete()
       .eq("league_id", leagueId)
-      .eq("athlete_no", athlete.athleteNo);
+      .eq("athlete_no", athlete.athleteNo)
+      .select("athlete_no");
     if (error) {
       toast.error(error.message);
       return;
     }
     remove(athlete.athleteNo);
+    // Another Caller undid it first.
+    if (data.length === 0) {
+      toast(`#${athlete.athleteNo} ${athlete.fullName} was already undone.`);
+      return;
+    }
     toast.success(`Undone: #${athlete.athleteNo} ${athlete.fullName}`);
   }
 
