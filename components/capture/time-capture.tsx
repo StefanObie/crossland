@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ulid } from "ulid";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -33,19 +32,15 @@ import { OperatorNotes } from "@/components/capture/operator-notes";
 import { HeatBanner } from "@/components/capture/heat-banner";
 import { HeatClosedNotice } from "@/components/capture/heat-closed-notice";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
+import {
+  timeCaptures,
+  useRaceCaptures,
+} from "@/components/capture/use-race-captures";
 import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { noteAnchor } from "@/lib/capture/operator-note";
 import { captureScreenState } from "@/lib/capture/screen-state";
 import { getDeviceId } from "@/lib/offline/device-id";
-import { formatElapsed, nextSeq } from "@/lib/scan/time";
-import {
-  getCapturesForHeat,
-  putCapture,
-  startSyncSweep,
-  syncPendingCaptures,
-  voidCapture,
-  type LocalTimeCapture,
-} from "@/lib/offline/time-capture-queue";
+import { formatElapsed } from "@/lib/scan/time";
 import {
   clearLeagueRaceStart,
   loadLeagueRaceStart,
@@ -53,17 +48,7 @@ import {
   startLeagueRace,
   startLeagueRaceSyncSweep,
 } from "@/lib/offline/league-race-queue";
-
-export interface RemoteTimeCapture {
-  id: string;
-  seq: number;
-  elapsed_time: string;
-  is_placeholder: boolean;
-  voided: boolean;
-  void_reason: string | null;
-  captured_at: string;
-  device_id: string;
-}
+import type { TimeCapture as Capture } from "@/lib/offline/race-captures";
 
 export interface RemoteLeagueRace {
   started_at: string | null;
@@ -94,13 +79,15 @@ export function TimeCapture({
   rosterAthleteNos: number[];
   /** The League's run check-ins. */
   remoteCheckIns: CheckInFacts[];
-  remoteCaptures: RemoteTimeCapture[];
+  remoteCaptures: Capture[];
   remoteLeagueRace: RemoteLeagueRace | null;
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
 }) {
-  const [captures, setCaptures] = useState<LocalTimeCapture[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const race = useRaceCaptures(timeCaptures, leagueId, runHeat, remoteCaptures);
+  const { captures } = race;
+  const [startLoaded, setStartLoaded] = useState(false);
+  const loaded = startLoaded && race.loaded;
   // Wall-clock ms (Date.now() epoch), not performance.now() — this value
   // has to outlive the tab (refresh, dropped phone handed to someone else),
   // so it's read from the synced league_race row rather than kept only
@@ -108,7 +95,7 @@ export function TimeCapture({
   const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
   const [now, setNow] = useState<number | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
-  const [pendingUndo, setPendingUndo] = useState<LocalTimeCapture | null>(null);
+  const [pendingUndo, setPendingUndo] = useState<Capture | null>(null);
   const startedAtMsRef = useRef<number | null>(null);
   const appliedSnapshotRef = useRef<RemoteLeagueRace | null>(null);
   const { closed } = useHeatClosed(leagueId, runHeat, remoteHeatClosed);
@@ -122,13 +109,10 @@ export function TimeCapture({
             c.runHeat === runHeat && rosterAthleteNos.includes(c.athleteNo),
         ).length;
 
-  // Load Dexie rows first (unsynced local state wins on conflict with the
-  // server snapshot passed down from the page — same id, local is either
-  // identical or a not-yet-synced edit), merging in any remote-only rows.
-  // Same pattern for the heat's start time: Dexie first, then the server
-  // snapshot if Dexie has nothing yet, then a fresh read of the server —
-  // whichever phone started the clock first, every phone that opens the heat
-  // converges on that same value.
+  // Load the heat's start time: Dexie first, then the server snapshot if
+  // Dexie has nothing yet, then a fresh read of the server — whichever phone
+  // started the clock first, every phone that opens the heat converges on
+  // that same value.
   useEffect(() => {
     let cancelled = false;
     let stopStartSweep = () => {};
@@ -155,25 +139,9 @@ export function TimeCapture({
       // the snapshot still has the start that it clears.
       if (!cancelled) stopStartSweep = startLeagueRaceSyncSweep();
 
-      const local = await getCapturesForHeat(leagueId, runHeat);
-      const localIds = new Set(local.map((c) => c.id));
-      const remoteOnly: LocalTimeCapture[] = remoteCaptures
-        .filter((c) => !localIds.has(c.id))
-        .map((c) => ({
-          ...c,
-          league_id: leagueId,
-          run_heat: runHeat,
-          synced: true,
-        }));
-
-      for (const row of remoteOnly) {
-        await putCapture(row);
-      }
-
       if (cancelled) return;
-      setCaptures([...local, ...remoteOnly]);
       showStart(startedAt);
-      setLoaded(true);
+      setStartLoaded(true);
 
       // The Timekeeper can already use the screen. If they start or reset the
       // heat before the server answers, theirs is the newer change.
@@ -184,10 +152,8 @@ export function TimeCapture({
     }
 
     void load();
-    const stopCaptureSweep = startSyncSweep();
     return () => {
       cancelled = true;
-      stopCaptureSweep();
       stopStartSweep();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,7 +178,6 @@ export function TimeCapture({
   }, [startedAtMs, locked]);
 
   const activeSeqs = captures.filter((c) => !c.voided).map((c) => c.seq);
-  const seq = nextSeq(activeSeqs);
   const allCaptures = [...captures]
     .filter((c) => !c.voided)
     .sort((a, b) => b.seq - a.seq);
@@ -250,7 +215,7 @@ export function TimeCapture({
     // clock that recorded finishes are still measured against — bad data
     // otherwise (the operator must undo captures first, this isn't a
     // reachable UI path but the invariant should hold regardless).
-    if (allCaptures.length > 0 || locked) return;
+    if (!loaded || allCaptures.length > 0 || locked) return;
     startedAtMsRef.current = null;
     setStartedAtMs(null);
     setConfirmingReset(false);
@@ -262,23 +227,11 @@ export function TimeCapture({
     // Only ever runs from a button press, never during render.
     // eslint-disable-next-line react-hooks/purity
     const elapsedMs = Date.now() - startedAtMsRef.current;
-    const row: LocalTimeCapture = {
-      id: ulid(),
-      league_id: leagueId,
-      run_heat: runHeat,
-      seq,
+    navigator.vibrate?.(30);
+    await race.record({
       elapsed_time: formatElapsed(elapsedMs),
       is_placeholder: isPlaceholder,
-      device_id: getDeviceId(),
-      captured_at: new Date().toISOString(),
-      voided: false,
-      void_reason: null,
-      synced: false,
-    };
-    navigator.vibrate?.(30);
-    await putCapture(row);
-    setCaptures((prev) => [...prev, row]);
-    void syncPendingCaptures();
+    });
   }
 
   async function handleFinish() {
@@ -292,17 +245,9 @@ export function TimeCapture({
   // Only the highest active seq can be undone at a time — voiding a middle
   // press while later ones stay active would break the contiguous counter.
   // Mirrors position-capture's single-step undo.
-  async function handleUndoTop(capture: LocalTimeCapture) {
+  async function handleUndoTop(capture: Capture) {
     if (locked) return;
-    await voidCapture(capture.id, "operator undo");
-    setCaptures((prev) =>
-      prev.map((c) =>
-        c.id === capture.id
-          ? { ...c, voided: true, void_reason: "operator undo", synced: false }
-          : c,
-      ),
-    );
-    void syncPendingCaptures();
+    await race.voidCapture(capture.id, "operator undo");
     setPendingUndo(null);
     toast.success("Capture undone");
   }
@@ -366,7 +311,7 @@ export function TimeCapture({
               variant="destructive"
               className="h-12 w-12 shrink-0 p-0 text-sm"
               onClick={() => setConfirmingReset(true)}
-              disabled={allCaptures.length > 0 || locked}
+              disabled={!loaded || allCaptures.length > 0 || locked}
               title={
                 allCaptures.length > 0
                   ? "Undo all recorded finishes before resetting the clock"

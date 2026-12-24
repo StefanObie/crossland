@@ -40,13 +40,3 @@ export function timeError(time: string | null): string | null {
   if (!match) return "time must be mm:SS.ss";
   return Number(match[1]) < 60 ? null : "seconds must be below 60";
 }
-
-/**
- * Next seq for a heat's timer: one past the highest seq captured so far,
- * voided or not — mirrors `nextPosition` (lib/scan/position.ts). A fresh
- * heat starts at 1.
- */
-export function nextSeq(seqs: number[]): number {
-  if (seqs.length === 0) return 1;
-  return Math.max(...seqs) + 1;
-}

@@ -11,3 +11,4 @@ The app stays a web page. We considered a native app and rejected it: a browser 
 - The screens never wait for the network before they confirm a Capture. Operator notes and the start of a heat are saved on the phone first too.
 - **Opening or reloading a page needs signal**, because there is no service worker. The maintainer judged the mobile signal good enough at every venue (December 2026), so we don't build one. A venue with weak signal would reopen this.
 - A Capture can arrive after its Race has Closed. ADR 0001 says what happens then.
+- The phone and the server can hold different copies of a Capture. It only ever changes by being voided (ADR 0006), so it is voided if either copy is. Sending a Capture that isn't voided therefore never overwrites the server's copy.

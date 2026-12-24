@@ -1,5 +1,11 @@
-// Postgres's "insufficient privilege", which RLS raises for a refused row.
-const REFUSED = "42501";
+/**
+ * Whether the database refused a row, going by Postgres's error code: RLS
+ * raises 42501, and codes starting with 23 are broken constraints, such as an
+ * athlete who no longer exists.
+ */
+function isRefused(code: string): boolean {
+  return code === "42501" || code.startsWith("23");
+}
 
 /**
  * Pushes a sync queue's pending rows in one batch and returns the ids that
@@ -15,7 +21,7 @@ export async function pushRows<Row extends { id: string }>(
 ): Promise<Set<string>> {
   const { error } = await upsert(rows);
   if (!error) return new Set(rows.map((r) => r.id));
-  if (error.code !== REFUSED || rows.length === 1) return new Set();
+  if (!isRefused(error.code) || rows.length === 1) return new Set();
 
   const landed = new Set<string>();
   for (const row of rows) {

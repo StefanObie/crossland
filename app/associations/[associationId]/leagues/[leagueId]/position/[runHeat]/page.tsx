@@ -68,7 +68,7 @@ async function PositionHeatSection({
     supabase
       .from("position_capture")
       .select(
-        "id, position, athlete_no, voided, void_reason, scanned_at, device_id",
+        "id, league_id, run_heat, position, athlete_no, voided, void_reason, scanned_at, device_id",
       )
       .eq("league_id", leagueIdNum)
       .eq("run_heat", runHeatNum)
