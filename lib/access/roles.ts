@@ -2,7 +2,7 @@
  * What each Role lets a Member do on a League (#32). The UI uses this to
  * hide links and to show "no access" on a screen someone can't use. It
  * isn't a security boundary: the database's access rules
- * (private.has_league_role in supabase/schemas/core.sql) decide what can
+ * (private.has_league_role in supabase/schemas/) decide what can
  * actually be read and written, and this mirrors them.
  */
 

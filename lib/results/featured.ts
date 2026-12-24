@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { isLeagueToday } from "@/lib/leagues/today";
 import type { Database } from "@/lib/supabase/database.types";
 
-/** What featured_league (supabase/schemas/core.sql) returns, and whether it's
+/** What featured_league (supabase/schemas/) returns, and whether it's
  * being hosted today rather than being the latest one before today. */
 export interface FeaturedLeague {
   name: string;

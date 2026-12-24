@@ -23,7 +23,7 @@ export async function createAssociation(
   const name = String(formData.get("name") ?? "").trim();
   const sport = formData.get("sport");
   const responsible = formData.has("responsibility");
-  // The rule is create_association's, in supabase/schemas/core.sql. Checking it
+  // The rule is create_association's, in supabase/schemas/. Checking it
   // here too says everything that is missing at once, next to its field.
   if (!name || !isSport(sport) || !responsible) {
     return {

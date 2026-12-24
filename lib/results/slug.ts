@@ -42,7 +42,7 @@ export function isRandomSlug(slug: string): boolean {
  * `attempt` is 1 for the first try; from 2 a counter is appended
  * (`-2`, `-3`, …), so a caller that hits a collision asks again with the
  * next attempt. Mirrors private.default_results_slug in
- * supabase/schemas/core.sql.
+ * supabase/schemas/.
  */
 export function defaultSlug(
   organizationName: string,

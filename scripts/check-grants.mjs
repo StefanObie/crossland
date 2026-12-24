@@ -1,20 +1,28 @@
 #!/usr/bin/env node
 // Every command an RLS policy allows a role must also be granted to that role
-// explicitly in supabase/schemas/core.sql (#94).
+// explicitly in supabase/schemas/ (#94).
 //
 // A new table has no grants, so without one a policy does nothing and the query
 // fails with "permission denied for table". A policy only filters rows the role
 // is already granted. pgTAP finds this only where a test uses the table; this
 // finds it everywhere, without a database.
 //
-// Usage: node scripts/check-grants.mjs [path/to/core.sql]
+// It always reads the whole folder, because a policy and its grant may be in
+// different files. The names of changed files, which lint-staged passes, are
+// ignored.
+//
+// Usage: node scripts/check-grants.mjs
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const COMMANDS = ["select", "insert", "update", "delete"];
-const file = process.argv[2] ?? "supabase/schemas/core.sql";
+const folder = "supabase/schemas";
 
-const sql = readFileSync(file, "utf8")
+const sql = readdirSync(folder)
+  .filter((name) => name.endsWith(".sql"))
+  .map((name) => readFileSync(join(folder, name), "utf8"))
+  .join("\n")
   .replace(/\$\$[\s\S]*?\$\$/g, "$$$$") // function bodies
   .replace(/--.*$/gm, "");
 
@@ -67,7 +75,7 @@ const missing = [...needed].filter(([key]) => !granted.has(key));
 
 if (missing.length > 0) {
   console.error(
-    `${file}: policies allow commands that are never granted. A new table has` +
+    `${folder}: policies allow commands that are never granted. A new table has` +
       " no default privileges, so these fail with" +
       ' "permission denied for table" (#94). Add a grant next to the table:\n',
   );
@@ -80,4 +88,4 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-console.log(`${file}: every policy's commands are granted.`);
+console.log(`${folder}: every policy's commands are granted.`);

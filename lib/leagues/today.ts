@@ -1,7 +1,7 @@
 /**
  * Today's date as `YYYY-MM-DD`, in South African time: the same "today" the
  * database uses for the Featured league (featured_league in
- * supabase/schemas/core.sql), so the app and the database never disagree
+ * supabase/schemas/), so the app and the database never disagree
  * between midnight and 02:00.
  */
 export function leagueToday(now: Date = new Date()): string {

@@ -1,0 +1,231 @@
+-- The schema for helpers and the default privileges, then Associations, their
+-- Members and their Organizations.
+
+-- Holds security definer helpers and trigger functions. Not in the API's
+-- exposed schemas, so nothing here is callable as an RPC.
+create schema private;
+
+grant usage on schema private to authenticated;
+
+-- Every grant is written out in these files. Supabase gives anon, authenticated and
+-- service_role some privileges on every new table by default, truncate among
+-- them, and RLS does not cover truncate. These lines turn that off.
+-- scripts/check-grants.mjs checks that each command a policy allows is granted.
+alter default privileges in schema public revoke all on tables from anon, authenticated, service_role;
+alter default privileges in schema public revoke all on sequences from anon, authenticated, service_role;
+alter default privileges in schema public revoke all on functions from anon, authenticated, service_role;
+
+create type sport as enum ('biathlon', 'cross_country');
+
+-- Associations (#10, #29). Its Organizations host its Leagues; its
+-- Members are users, and the Admin flag lives on the membership rather than being a
+-- per-League Role. Signing up creates an Association (see
+-- create_association below); inviting Members comes in a later ticket.
+--
+-- No default for sport, so nothing can make an Association without choosing
+-- one. The browser has no update grant here, so the Sport never changes.
+create table association (
+  id integer primary key generated always as identity,
+  name text not null check (name <> ''),
+  sport sport not null,
+  -- Who ticked that they are responsible for the athletes' personal
+  -- information, and when (#94). Both are empty for an Association from before
+  -- that was asked. Like author_id, no foreign key, so the record outlives the
+  -- user's account.
+  responsibility_accepted_by uuid,
+  responsibility_accepted_at timestamptz,
+  constraint association_responsibility_check
+    check ((responsibility_accepted_by is null) = (responsibility_accepted_at is null))
+);
+
+alter table association enable row level security;
+grant select on association to authenticated;
+
+create table association_member (
+  association_id integer not null references association (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  is_admin boolean not null default false,
+  primary key (association_id, user_id)
+);
+
+alter table association_member enable row level security;
+grant select on association_member to authenticated;
+
+create index association_member_user_idx on association_member (user_id);
+
+-- Organizations (#63). An Organization hosts Leagues and belongs to one
+-- Association. For now every Association has exactly one, made along with it
+-- (association_create_organization below), and nobody can add, change or
+-- remove one from the browser. Roles are still held on the Association, so an
+-- Organization decides nothing about access.
+create table organization (
+  id integer primary key generated always as identity,
+  association_id integer not null references association (id) on delete cascade,
+  name text not null check (name <> ''),
+  unique (association_id, name),
+  -- What a League's foreign key points at, so the two Associations agree.
+  unique (id, association_id)
+);
+
+alter table organization enable row level security;
+grant select on organization to authenticated;
+
+-- A trigger rather than a step in create_association, so that no way of
+-- creating an Association can leave it without an Organization.
+create function private.create_organization_for_association()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  insert into public.organization (association_id, name)
+  values (new.id, new.name);
+  return null;
+end;
+$$;
+
+create trigger association_create_organization
+  after insert on association
+  for each row execute function private.create_organization_for_association();
+
+-- Whether the current user is a Member of the Association, or with
+-- as_admin, an Admin of it.
+create function private.is_association_member(target_association_id integer, as_admin boolean default false)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.association_member
+    where association_id = target_association_id
+      and user_id = (select auth.uid())
+      and (is_admin or not as_admin)
+  );
+$$;
+
+-- An Association's Members with their emails, for its Admins to build
+-- League teams from. Emails live in auth.users, which the API can't read,
+-- so this is a security definer RPC that returns nothing to anyone but an
+-- Admin of the Association.
+create function public.association_members(target_association_id integer)
+returns table (user_id uuid, email text, is_admin boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.user_id, u.email::text, m.is_admin
+  from public.association_member m
+  join auth.users u on u.id = m.user_id
+  where m.association_id = target_association_id
+    and private.is_association_member(target_association_id, as_admin => true)
+  order by u.email;
+$$;
+
+revoke execute on function public.association_members(integer) from public, anon;
+grant execute on function public.association_members(integer) to authenticated;
+
+-- Signing up creates an Association (#30): any signed-in user can create
+-- one and becomes its only Admin, once they choose its Sport and accept
+-- responsibility for its athletes' personal information. Its Organization is made by
+-- association_create_organization in the same transaction. There are no
+-- insert policies on association or association_member, so this security
+-- definer RPC is the only way in, and it only ever adds the caller to the
+-- Association it just made.
+--
+-- What it refuses is the rule. The createAssociation server action repeats it
+-- only to say what is missing next to each field.
+create function public.create_association(
+  association_name text,
+  association_sport sport,
+  responsibility_accepted boolean
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_id integer;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Sign in to create an association' using errcode = '42501';
+  end if;
+  if coalesce(trim(association_name), '') = '' then
+    raise exception 'An association needs a name' using errcode = '22023';
+  end if;
+  if association_sport is null then
+    raise exception 'An association needs a sport' using errcode = '22023';
+  end if;
+  if responsibility_accepted is not true then
+    raise exception 'Accept responsibility for the athletes'' personal information'
+      using errcode = '22023';
+  end if;
+
+  insert into public.association
+    (name, sport, responsibility_accepted_by, responsibility_accepted_at)
+  values (trim(association_name), association_sport, (select auth.uid()), now())
+  returning id into new_id;
+
+  insert into public.association_member (association_id, user_id, is_admin)
+  values (new_id, (select auth.uid()), true);
+
+  return new_id;
+end;
+$$;
+
+revoke execute on function public.create_association(text, sport, boolean) from public, anon;
+grant execute on function public.create_association(text, sport, boolean) to authenticated;
+
+create policy "Members can read their associations"
+  on association for select
+  to authenticated
+  using (private.is_association_member(id));
+
+create policy "Members can read their associations' organizations"
+  on organization for select
+  to authenticated
+  using (private.is_association_member(association_id));
+
+create policy "Members can read their associations' memberships"
+  on association_member for select
+  to authenticated
+  using (private.is_association_member(association_id));
+
+-- An Association never loses its last Admin: the database refuses to
+-- demote or remove the only one, however the change is made. A Member
+-- going because the Association itself is being deleted is not a loss.
+create function private.keep_last_admin()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and not (old.is_admin and not new.is_admin) then
+    return new;
+  end if;
+  if not old.is_admin then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'DELETE'
+    and not exists (select 1 from public.association where id = old.association_id)
+  then
+    return old;
+  end if;
+  if not exists (
+    select 1 from public.association_member m
+    where m.association_id = old.association_id
+      and m.user_id <> old.user_id
+      and m.is_admin
+  ) then
+    raise exception 'An association must keep at least one Admin' using errcode = '23514';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+create trigger association_member_keep_last_admin
+  before update or delete on association_member
+  for each row execute function private.keep_last_admin();

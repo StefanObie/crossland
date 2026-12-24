@@ -20,7 +20,7 @@ export function tidySpaces(name: string): string {
 /**
  * Splits a Full name into a first and a last name, by the rule under "Full
  * name" in GLOSSARY.md. Its SQL copy is private.split_full_name in
- * supabase/schemas/core.sql, which split the names stored before #61: change
+ * supabase/schemas/, which split the names stored before #61: change
  * and test both together.
  */
 export function splitFullName(fullName: string): {

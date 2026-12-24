@@ -1,0 +1,575 @@
+-- Leagues, their teams, who may do what on them, and the audit log.
+
+create type league_visibility as enum ('public', 'protected', 'private');
+
+-- A League's Association and Organization are fixed once it's created (see
+-- league_association_is_fixed and league_organization_is_fixed below). It
+-- keeps its Association next to its Organization because every access rule
+-- reads it. The foreign key on both columns makes sure they agree.
+create table league (
+  id integer primary key generated always as identity,
+  name text not null,
+  league_date date not null,
+  season integer not null,
+  association_id integer not null references association (id),
+  visibility league_visibility not null default 'public',
+  results_slug text,
+  -- The pool its swim session is held in, which decides the Short course
+  -- adjustment (#70).
+  pool_length_m integer not null default 25 check (pool_length_m in (25, 50)),
+  -- The default of 0 is never stored, it only lets writers leave the column
+  -- out (see league_choose_organization below).
+  organization_id integer not null default 0,
+  constraint league_organization_fkey foreign key (organization_id, association_id)
+    references organization (id, association_id)
+);
+
+alter table league enable row level security;
+grant select, insert, update, delete on league to authenticated;
+
+create index league_association_idx on league (association_id);
+create index league_organization_idx on league (organization_id);
+
+create function private.league_association_is_fixed()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.association_id is distinct from old.association_id then
+    raise exception 'A league''s association cannot be changed';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger league_association_is_fixed
+  before update on league
+  for each row execute function private.league_association_is_fixed();
+
+create function private.league_organization_is_fixed()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.organization_id is distinct from old.organization_id then
+    raise exception 'A league''s organization cannot be changed';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger league_organization_is_fixed
+  before update on league
+  for each row execute function private.league_organization_is_fixed();
+
+-- A League created without naming its Organization gets the Association's
+-- only one, and is refused when there are more. It counts the Organizations
+-- the writer can read, so it says nothing about another Association's: there
+-- the writer sees none, and RLS refuses the League itself.
+create function private.choose_league_organization()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  organization_ids integer[];
+begin
+  if coalesce(new.organization_id, 0) = 0 then
+    select array_agg(o.id) into organization_ids
+    from public.organization o
+    where o.association_id = new.association_id;
+    if cardinality(organization_ids) > 1 then
+      raise exception 'This association has more than one organization. Say which one hosts the league.'
+        using errcode = '22023';
+    end if;
+    new.organization_id := coalesce(organization_ids[1], 0);
+  end if;
+  return new;
+end;
+$$;
+
+-- Triggers on one table run in order of their names, and
+-- league_default_results_slug needs the Organization, so this name has to
+-- sort before that one.
+create trigger league_choose_organization
+  before insert on league
+  for each row execute function private.choose_league_organization();
+
+-- Rows that name an athlete (entry, position_capture, run_result,
+-- swim_result) carry their League's Association, which decides whose athlete
+-- their Athlete number means. The Association is always taken
+-- from the League, never from the writer: a phone syncing a capture doesn't
+-- know its Association, and a mismatched one would point at another
+-- Association's athlete. The column's default of 0 is never stored, it only
+-- lets writers leave the column out. security definer so the League is
+-- found even when RLS hides it, leaving RLS to refuse the write itself.
+create function private.set_association_from_league()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  select association_id into new.association_id
+  from public.league
+  where id = new.league_id;
+  return new;
+end;
+$$;
+
+-- League teams (#32). A Member has no access to a League unless they're on
+-- its team or are an Admin of its Association. Each row is one Role held
+-- by one Member; a Member holding several Roles has several rows. Removing
+-- a Role ends its row (ended_at) rather than deleting it, so the team's
+-- history is kept, and a row once ended stays ended: giving the Role back
+-- adds a new row. Admin isn't a team Role — it's association_member.is_admin.
+create type league_role as enum ('official', 'timekeeper', 'placer', 'caller');
+
+-- association_id is copied from the League by set_association_from_league
+-- (above), and league_team_member_requires_member (below) then only lets the
+-- League's own Association's Members on its team. It's a trigger rather
+-- than a foreign key because a removed Member's ended entries stay.
+create table league_team_member (
+  id integer primary key generated always as identity,
+  league_id integer not null references league (id),
+  association_id integer not null default 0,
+  user_id uuid not null,
+  role league_role not null,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  check (ended_at is null or ended_at >= started_at)
+);
+
+alter table league_team_member enable row level security;
+grant select, insert, update on league_team_member to authenticated;
+
+-- One current entry per (League, Member, Role); ended ones pile up freely.
+create unique index league_team_member_current_idx
+  on league_team_member (league_id, user_id, role)
+  where ended_at is null;
+
+create index league_team_member_user_idx on league_team_member (user_id);
+
+create index league_team_member_member_idx
+  on league_team_member (association_id, user_id);
+
+-- Times on a team entry are when the database recorded them, whatever the
+-- writer sent, so an entry can't be backdated or start already ended, and
+-- once written it can only be ended.
+create function private.league_team_member_keeps_history()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.started_at := now();
+    new.ended_at := null;
+    return new;
+  end if;
+
+  if old.ended_at is not null
+    or new.league_id is distinct from old.league_id
+    or new.user_id is distinct from old.user_id
+    or new.role is distinct from old.role
+    or new.started_at is distinct from old.started_at
+  then
+    raise exception 'A league team entry can only be ended';
+  end if;
+  if new.ended_at is not null then
+    new.ended_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+create trigger league_team_member_keeps_history
+  before insert or update on league_team_member
+  for each row execute function private.league_team_member_keeps_history();
+
+create trigger league_team_member_set_association
+  before insert or update on league_team_member
+  for each row execute function private.set_association_from_league();
+
+-- Access helpers: the one place access is decided, used by every policy.
+-- security definer so they can read association_member and
+-- league_team_member without tripping their own RLS; they live in
+-- `private`, which the API doesn't expose, so they can't be called as RPCs
+-- to probe other users' memberships.
+
+-- The Role hierarchy below Admin: Official covers Timekeeper, Placer and
+-- Caller.
+-- A null `required` means any Role at all. (Admin covering Official is
+-- resolved by the helpers below, since it isn't a team Role.)
+create function private.role_covers(held league_role, required league_role)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select required is null or held = required or held = 'official';
+$$;
+
+-- Whether the current user holds at least min_role on the League: an
+-- Admin of its Association, or on its team with a Role that covers
+-- min_role. With no min_role, whether they hold any Role there, which is
+-- what it takes to read the League at all. False for a League that
+-- doesn't exist.
+create function private.has_league_role(
+  target_league_id integer,
+  min_role league_role default null
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.league l
+    where l.id = target_league_id
+      and (
+        private.is_association_member(l.association_id, as_admin => true)
+        or exists (
+          select 1 from public.league_team_member t
+          where t.league_id = l.id
+            and t.user_id = (select auth.uid())
+            and t.ended_at is null
+            and private.role_covers(t.role, min_role)
+        )
+      )
+  );
+$$;
+
+-- Whether the current user held at least min_role on the League at the
+-- instant `at`: holds it now (as has_league_role), or had a team entry
+-- covering min_role that had started by `at` and not yet ended. This is
+-- what a capture is judged by (#36): a phone that was offline syncs late,
+-- so a capture made while its Member held the Role is still accepted after
+-- they've been removed from the team, and one made after isn't. `at` is
+-- the capture's own time, which the phone reports.
+create function private.had_league_role(
+  target_league_id integer,
+  min_role league_role,
+  at timestamptz
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.has_league_role(target_league_id, min_role)
+    or exists (
+      select 1 from public.league_team_member t
+      where t.league_id = target_league_id
+        and t.user_id = (select auth.uid())
+        and t.started_at <= at
+        and t.ended_at > at
+        and private.role_covers(t.role, min_role)
+    );
+$$;
+
+-- Whether the current user holds at least min_role on any League of the
+-- Association (or is its Admin). Athletes belong to the Association
+-- rather than one League (ADR 0002), so this is what their rules use.
+create function private.has_association_role(
+  target_association_id integer,
+  min_role league_role default null
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_association_member(target_association_id, as_admin => true)
+    or exists (
+      select 1 from public.league_team_member t
+      where t.association_id = target_association_id
+        and t.user_id = (select auth.uid())
+        and t.ended_at is null
+        and private.role_covers(t.role, min_role)
+    );
+$$;
+
+-- anon stays default-deny, with RLS on and no policy: the public results are
+-- read through functions such as league_results. League-scoped tables
+-- are readable by anyone holding a Role on the League, and writable by the
+-- Roles that use them (private.has_league_role): Timekeepers the Timer
+-- screen's tables, Placers the Position screen's, and Officials the rest.
+-- The reference points table stays readable by any signed-in user.
+-- Athletes belong to the Association, so reading and adding them follow Roles
+-- held on any of its Leagues (private.has_association_role). Only an Admin of
+-- the Association changes or deletes a stored athlete (ADR 0002).
+
+-- The Admin check reads the row's own association_id rather than going
+-- through has_league_role, which looks the League up and so can't see a
+-- League inserted by the same statement: creating one and reading it back
+-- (insert ... returning) would otherwise fail.
+create policy "Team members can read their leagues"
+  on league for select
+  to authenticated
+  using (
+    private.is_association_member(association_id, as_admin => true)
+    or private.has_league_role(id)
+  );
+
+create policy "Admins can create leagues"
+  on league for insert
+  to authenticated
+  with check (private.is_association_member(association_id, as_admin => true));
+
+create policy "Admins can update leagues"
+  on league for update
+  to authenticated
+  using (private.is_association_member(association_id, as_admin => true))
+  with check (private.is_association_member(association_id, as_admin => true));
+
+create policy "Admins can delete leagues"
+  on league for delete
+  to authenticated
+  using (private.is_association_member(association_id, as_admin => true));
+
+-- Admins manage every League team in their Association. There's no
+-- delete: removing a Role ends its entry (see league_team_member above).
+create policy "Team members can read their leagues' teams"
+  on league_team_member for select
+  to authenticated
+  using (private.has_league_role(league_id));
+
+create policy "Admins can add to league teams"
+  on league_team_member for insert
+  to authenticated
+  with check (private.is_association_member(association_id, as_admin => true));
+
+create policy "Admins can end league team entries"
+  on league_team_member for update
+  to authenticated
+  using (private.is_association_member(association_id, as_admin => true))
+  with check (private.is_association_member(association_id, as_admin => true));
+
+revoke delete, truncate on league_team_member from anon, authenticated;
+
+-- Most audit rows are about one League. Changes to the Association itself,
+-- such as its Default team, belong to no League and name the Association
+-- instead; a row names exactly one of the two.
+create table audit_log (
+  id uuid primary key default gen_random_uuid(),
+  league_id integer references league (id),
+  association_id integer references association (id),
+  at timestamptz not null default now(),
+  actor text not null,
+  entity text not null,
+  action text not null,
+  before jsonb,
+  after jsonb,
+  reason text,
+  check ((league_id is null) <> (association_id is null))
+);
+
+alter table audit_log enable row level security;
+grant select, insert on audit_log to authenticated;
+
+create index audit_log_league_idx on audit_log (league_id);
+create index audit_log_association_idx on audit_log (association_id);
+
+-- League team changes are written to the audit log here, not by the app,
+-- so no change can skip it. security definer to read the Member's email
+-- from auth.users and to write audit_log whatever the writer's own Roles.
+create function private.audit_league_team_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  team_entry jsonb := jsonb_build_object(
+    'league_id', new.league_id,
+    'user_id', new.user_id,
+    'email', (select email from auth.users where id = new.user_id),
+    'role', new.role
+  );
+  actor text := coalesce((select auth.jwt() ->> 'email'), 'unknown');
+begin
+  if tg_op = 'INSERT' then
+    insert into public.audit_log (league_id, actor, entity, action, after)
+    values (new.league_id, actor, 'league_team', 'add-role', team_entry);
+  elsif old.ended_at is null and new.ended_at is not null then
+    insert into public.audit_log (league_id, actor, entity, action, before)
+    values (new.league_id, actor, 'league_team', 'remove-role', team_entry);
+  end if;
+  return null;
+end;
+$$;
+
+create trigger league_team_member_audit
+  after insert or update on league_team_member
+  for each row execute function private.audit_league_team_change();
+
+-- Nothing edits or removes an audit row once it's written. A League's rows
+-- are read by its Officials, and an Association's own rows by its Admins.
+create policy "Officials can read their leagues' audit log"
+  on audit_log for select
+  to authenticated
+  using (private.has_league_role(league_id, 'official'));
+
+create policy "Admins can read their associations' audit log"
+  on audit_log for select
+  to authenticated
+  using (private.is_association_member(association_id, as_admin => true));
+
+create policy "Officials can write their leagues' audit log"
+  on audit_log for insert
+  to authenticated
+  with check (private.has_league_role(league_id, 'official'));
+
+-- A removed Member's League team entries are ended, not deleted, so the
+-- teams' history survives them. That means a team entry can outlive its
+-- membership, so there is no foreign key to association_member; instead a check
+-- runs when an entry is added. It runs after set_association_from_league
+-- (triggers fire in name order) so it sees the entry's Association.
+create function private.league_team_member_requires_member()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.association_member m
+    where m.association_id = new.association_id and m.user_id = new.user_id
+  ) then
+    raise exception 'Only a Member of the association can be on a league team'
+      using errcode = '23503';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger league_team_member_validate_member
+  before insert on league_team_member
+  for each row execute function private.league_team_member_requires_member();
+
+-- Visibility and the Results slug (#28). Visibility says who can see a
+-- League's published results without signing in; the Results slug is the
+-- part of the results address that identifies the League. A Public League
+-- has a readable slug an Admin can change, a Protected League a random one
+-- (which is its Results link), and a Private League none.
+-- Lowercase letters and digits with single hyphens between them, and no
+-- hyphen at either end. Mirrors normaliseSlug in lib/results/slug.ts.
+create function private.normalise_slug(input text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select trim(both '-' from regexp_replace(lower(input), '[^a-z0-9]+', '-', 'g'));
+$$;
+
+-- The default Public slug: the Organization name and League name,
+-- hyphenated, with a counter (-2, -3, ...) until no League has it. Mirrors
+-- defaultSlug in lib/results/slug.ts. The unique constraint is the real
+-- guard; two Leagues created at the same moment can still race here, and
+-- the loser's insert fails and is retried.
+create function private.default_results_slug(target_organization_id integer, league_name text)
+returns text
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  base text;
+  candidate text;
+  n integer := 1;
+begin
+  select private.normalise_slug(o.name || ' ' || league_name) into base
+  from public.organization o where o.id = target_organization_id;
+  base := trim(both '-' from left(coalesce(base, ''), 80));
+  if char_length(base) < 3 then
+    base := 'league';
+  end if;
+  loop
+    candidate := case when n = 1 then base else
+      trim(both '-' from left(base, 80 - char_length('-' || n))) || '-' || n end;
+    exit when not exists (select 1 from public.league l where l.results_slug = candidate);
+    n := n + 1;
+  end loop;
+  return candidate;
+end;
+$$;
+
+-- Every existing League was visible only to its Members, and Public is the
+-- new default, so each gets its default slug.
+do $$
+declare
+  l record;
+begin
+  for l in select id, organization_id, name from public.league order by id loop
+    update public.league
+    set results_slug = private.default_results_slug(l.organization_id, l.name)
+    where id = l.id;
+  end loop;
+end;
+$$;
+
+-- A League created without a slug (a test fixture, a script) gets the
+-- default Public one. The app sets its own, so it can retry on a collision.
+create function private.set_default_results_slug()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.visibility = 'public' and new.results_slug is null then
+    new.results_slug := private.default_results_slug(new.organization_id, new.name);
+  end if;
+  return new;
+end;
+$$;
+
+create trigger league_default_results_slug
+  before insert on league
+  for each row execute function private.set_default_results_slug();
+
+alter table league
+  add constraint league_results_slug_key unique (results_slug),
+  add constraint league_results_slug_format check (
+    coalesce(
+      case visibility
+        when 'private' then results_slug is null
+        when 'public' then
+          results_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+          and char_length(results_slug) between 3 and 80
+        -- Random: 22 or more URL-safe characters including an uppercase
+        -- letter, so it can never be a valid custom slug.
+        else results_slug ~ '^[A-Za-z0-9_-]{22,}$' and results_slug ~ '[A-Z]'
+      end,
+      false
+    )
+  );
+
+-- The Featured league for the home page: the Public League with the latest
+-- date on or before today (South African time), across all Associations,
+-- the newest League winning a tie on date. No row when none qualifies.
+-- Protected and Private Leagues are never returned. security definer so anon
+-- needs no access to the tables.
+create function public.featured_league()
+returns table (name text, organization_name text, league_date date, results_slug text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.name, o.name, l.league_date, l.results_slug
+  from public.league l
+  join public.organization o on o.id = l.organization_id
+  where l.visibility = 'public'
+    and l.league_date <= (now() at time zone 'Africa/Johannesburg')::date
+  order by l.league_date desc, l.id desc
+  limit 1;
+$$;
+
+revoke execute on function public.featured_league() from public;
+grant execute on function public.featured_league() to anon, authenticated;
