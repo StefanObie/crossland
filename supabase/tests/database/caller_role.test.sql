@@ -51,8 +51,8 @@ insert into league_team_member (league_id, user_id, role) values
   (901, '00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
   (901, '00000000-0000-0000-0000-0000000000d1', 'placer');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (901, 7, 'Test Athlete', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (901, 7, 'Test', 'Athlete', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (901, 7, 1, 1, 1, 'U13');

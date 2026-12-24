@@ -88,6 +88,9 @@ _Avoid_: Current league, latest league
 The number that identifies an athlete. It is unique in the whole Sport and is never reused. For biathlon it is the national number. For cross-country the app gives out the next free one. An athlete has one main number and may keep older ones from a merge, which still find them.
 _Avoid_: Athlete ID, bib number, licence number
 
+**Full name**:
+An athlete's first name, a space and their last name. The first and last names are stored, and the Full name is always worked out from them. A name that arrives in one piece, as in a start list file, is split like this: the last name starts at the first of these words, in any mix of capitals, that comes after the first word: van, von, de, du, da, dos, le, la, janse, jansen. Without one, the last word is the last name. A name of one word is a first name without a last name, and the Full name is then that word.
+
 **Estimated birth year**:
 A birth year worked out from an age, used only while the athlete's date of birth isn't known.
 

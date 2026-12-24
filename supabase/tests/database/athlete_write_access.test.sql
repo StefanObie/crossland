@@ -33,9 +33,9 @@ insert into league_team_member (league_id, user_id, role) values
   (991, '00000000-0000-0000-0000-000000099102', 'official'),
   (991, '00000000-0000-0000-0000-000000099103', 'timekeeper');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (991, 90001, 'Ada Fictional', 'F'),
-  (991, 90002, 'Bruno Pretend', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (991, 90001, 'Ada', 'Fictional', 'F'),
+  (991, 90002, 'Bruno', 'Pretend', 'M');
 
 ---------------------------------------------------------------------------
 -- Signed out, a Timekeeper and another Association's Admin are refused.
@@ -43,7 +43,7 @@ insert into athlete (association_id, athlete_no, full_name, gender) values
 
 set local role anon;
 select throws_ok(
-  $$ update athlete set full_name = 'Renamed' where association_id = 991 $$,
+  $$ update athlete set last_name = 'Renamed' where association_id = 991 $$,
   '42501', null, 'signed out, nobody changes an athlete'
 );
 select throws_ok(
@@ -54,7 +54,7 @@ select throws_ok(
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000099103", "email": "timekeeper@athletes.test", "role": "authenticated"}';
 select is_empty(
-  $$ update athlete set full_name = 'Renamed' where association_id = 991 returning 1 $$,
+  $$ update athlete set last_name = 'Renamed' where association_id = 991 returning 1 $$,
   'a Timekeeper can''t change an athlete'
 );
 select is_empty(
@@ -64,7 +64,7 @@ select is_empty(
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000099104", "email": "other-admin@athletes.test", "role": "authenticated"}';
 select is_empty(
-  $$ update athlete set full_name = 'Renamed' where association_id = 991 returning 1 $$,
+  $$ update athlete set last_name = 'Renamed' where association_id = 991 returning 1 $$,
   'an Admin of another Association can''t change an athlete'
 );
 select is_empty(
@@ -78,7 +78,7 @@ select is_empty(
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000099102", "email": "official@athletes.test", "role": "authenticated"}';
 select is_empty(
-  $$ update athlete set full_name = 'Renamed' where association_id = 991 returning 1 $$,
+  $$ update athlete set last_name = 'Renamed' where association_id = 991 returning 1 $$,
   'an Official can''t change an athlete''s name'
 );
 select is_empty(
@@ -91,9 +91,9 @@ select is_empty(
 );
 select throws_ok(
   $$
-    insert into athlete (association_id, athlete_no, full_name, gender)
-    values (991, 90001, 'Ada Fictionel', 'F')
-    on conflict (association_id, athlete_no) do update set full_name = excluded.full_name
+    insert into athlete (association_id, athlete_no, first_name, last_name, gender)
+    values (991, 90001, 'Ada', 'Fictionel', 'F')
+    on conflict (association_id, athlete_no) do update set last_name = excluded.last_name
   $$,
   '42501', null, 'an Official can''t overwrite an athlete by adding them again'
 );
@@ -101,8 +101,8 @@ select throws_ok(
 -- As a start list import and a Late entry write.
 select lives_ok(
   $$
-    insert into athlete (association_id, athlete_no, full_name, gender)
-    values (991, 90001, 'Ada Fictionel', 'M'), (991, 90003, 'Cora Madeup', 'F')
+    insert into athlete (association_id, athlete_no, first_name, last_name, gender)
+    values (991, 90001, 'Ada', 'Fictionel', 'M'), (991, 90003, 'Cora', 'Madeup', 'F')
     on conflict (association_id, athlete_no) do nothing
   $$,
   'an Official adds the athletes who aren''t stored yet'
@@ -138,7 +138,7 @@ select results_eq(
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000099101", "email": "admin@athletes.test", "role": "authenticated"}';
 select results_eq(
-  $$ update athlete set full_name = 'Ada Imaginary', gender = 'M' where association_id = 991 and athlete_no = 90001 returning full_name, gender::text $$,
+  $$ update athlete set last_name = 'Imaginary', gender = 'M' where association_id = 991 and athlete_no = 90001 returning full_name, gender::text $$,
   $$ values ('Ada Imaginary', 'M') $$,
   'an Admin of the Association changes an athlete'
 );

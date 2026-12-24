@@ -49,22 +49,22 @@ overriding system value values
   (955, 'Association B League', '2027-02-15', 2027, 952, 'public', 'association-b-league', 25),
   (956, 'Bonus League', '2026-09-01', 1999, 951, 'public', 'bonus-league', 50);
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (951, 1, 'Closed Athlete', 'M'),
-  (951, 2, 'Open Athlete', 'F'),
-  (951, 3, 'No Show', 'M'),
-  (951, 4, 'Disqualified Swimmer', 'F');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (951, 1, 'Closed', 'Athlete', 'M'),
+  (951, 2, 'Open', 'Athlete', 'F'),
+  (951, 3, 'No', 'Show', 'M'),
+  (951, 4, 'Disqualified', 'Swimmer', 'F');
 
 -- Birth years stay on the athlete; the 2027 table has M40 at 5 and SEN at 3
 -- points a year, and U13 at 0.
-insert into athlete (association_id, athlete_no, full_name, gender, birth_year) values
-  (951, 11, 'Master Example', 'M', 1981),
-  (951, 12, 'Master Band Bottom', 'M', 1987),
-  (951, 13, 'Master Too Young', 'M', 1995),
-  (951, 14, 'Master No Age', 'M', null),
-  (951, 15, 'Senior Example', 'M', 1989),
-  (951, 16, 'Junior With Age', 'M', 1960),
-  (951, 17, 'Unclassified Age', 'M', 1950);
+insert into athlete (association_id, athlete_no, first_name, last_name, gender, birth_year) values
+  (951, 11, 'Master', 'Example', 'M', 1981),
+  (951, 12, 'Master Band', 'Bottom', 'M', 1987),
+  (951, 13, 'Master Too', 'Young', 'M', 1995),
+  (951, 14, 'Master No', 'Age', 'M', null),
+  (951, 15, 'Senior', 'Example', 'M', 1989),
+  (951, 16, 'Junior With', 'Age', 'M', 1960),
+  (951, 17, 'Unclassified', 'Age', 'M', 1950);
 
 insert into points_table (
   effective_from, gender, age_category_code, age_category_label, sort_order, age_from, age_to,

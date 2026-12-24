@@ -53,8 +53,8 @@ insert into league_team_member (league_id, user_id, role) values
 update league_team_member set ended_at = now()
 where user_id = '00000000-0000-0000-0000-0000000000c1';
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (901, 7, 'Test Athlete', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (901, 7, 'Test', 'Athlete', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (901, 7, 1, 1, 1, 'U13'),
@@ -153,7 +153,7 @@ select throws_ok(
   '42501', null, 'a Timekeeper can''t import entries'
 );
 select throws_ok(
-  $$ insert into athlete (association_id, athlete_no, full_name, gender) values (901, 8, 'New', 'M') $$,
+  $$ insert into athlete (association_id, athlete_no, first_name, last_name, gender) values (901, 8, 'New', '', 'M') $$,
   '42501', null, 'a Timekeeper can''t add athletes'
 );
 select is_empty($$ select 1 from run_result $$, 'a Timekeeper can''t read run results');
@@ -262,7 +262,7 @@ select is_empty($$ select 1 from athlete $$, 'a Member on no team reads no athle
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000f1", "role": "authenticated", "email": "official@team.test"}';
 
 select lives_ok(
-  $$ insert into athlete (association_id, athlete_no, full_name, gender) values (901, 8, 'Late Entry', 'F') $$,
+  $$ insert into athlete (association_id, athlete_no, first_name, last_name, gender) values (901, 8, 'Late', 'Entry', 'F') $$,
   'an Official adds an athlete'
 );
 select lives_ok(

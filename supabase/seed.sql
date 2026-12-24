@@ -29,38 +29,38 @@
 -- Any other email signs in to an account with no Association and sees no
 -- leagues.
 
-insert into athlete (association_id, athlete_no, full_name, gender)
-select (select id from association where name = 'Gauteng North Biathlon'), athlete_no, full_name, gender::gender from (values
-  (90001, 'Adam Fictional', 'M'),
-  (90002, 'Bella Madeup', 'F'),
-  (90003, 'Caleb Pretend', 'M'),
-  (90004, 'Daisy Imaginary', 'F'),
-  (90005, 'Eli Placeholder', 'M'),
-  (90006, 'Freya Fictional', 'F'),
-  (90007, 'Gus Madeup', 'M'),
-  (90008, 'Hazel Pretend', 'F'),
-  (90009, 'Ivan Imaginary', 'M'),
-  (90010, 'Jade Placeholder', 'F'),
-  (90011, 'Kian Fictional', 'M'),
-  (90012, 'Luna Madeup', 'F'),
-  (90013, 'Milo Pretend', 'M'),
-  (90014, 'Nora Imaginary', 'F'),
-  (90015, 'Otto Placeholder', 'M'),
-  (90016, 'Poppy Fictional', 'F'),
-  (90017, 'Quinn Madeup', 'M'),
-  (90018, 'Rosa Pretend', 'F'),
-  (90019, 'Seth Imaginary', 'M'),
-  (90020, 'Tessa Placeholder', 'F'),
-  (90021, 'Umar Fictional', 'M'),
-  (90022, 'Vera Madeup', 'F'),
-  (90023, 'Wade Pretend', 'M'),
-  (90024, 'Xena Imaginary', 'F'),
-  (90025, 'Yusuf Placeholder', 'M'),
-  (90026, 'Zelda Fictional', 'F'),
-  (90027, 'Arlo Madeup', 'M'),
-  (90028, 'Bianca Pretend', 'F'),
-  (90029, 'Cyrus Imaginary', 'M')
-) as v (athlete_no, full_name, gender);
+insert into athlete (association_id, athlete_no, first_name, last_name, gender)
+select (select id from association where name = 'Gauteng North Biathlon'), athlete_no, first_name, last_name, gender::gender from (values
+  (90001, 'Adam', 'Fictional', 'M'),
+  (90002, 'Bella', 'Madeup', 'F'),
+  (90003, 'Caleb', 'Pretend', 'M'),
+  (90004, 'Daisy', 'Imaginary', 'F'),
+  (90005, 'Eli', 'Placeholder', 'M'),
+  (90006, 'Freya', 'Fictional', 'F'),
+  (90007, 'Gus', 'Madeup', 'M'),
+  (90008, 'Hazel', 'Pretend', 'F'),
+  (90009, 'Ivan', 'Imaginary', 'M'),
+  (90010, 'Jade', 'Placeholder', 'F'),
+  (90011, 'Kian', 'Fictional', 'M'),
+  (90012, 'Luna', 'Madeup', 'F'),
+  (90013, 'Milo', 'Pretend', 'M'),
+  (90014, 'Nora', 'Imaginary', 'F'),
+  (90015, 'Otto', 'Placeholder', 'M'),
+  (90016, 'Poppy', 'Fictional', 'F'),
+  (90017, 'Quinn', 'Madeup', 'M'),
+  (90018, 'Rosa', 'Pretend', 'F'),
+  (90019, 'Seth', 'Imaginary', 'M'),
+  (90020, 'Tessa', 'Placeholder', 'F'),
+  (90021, 'Umar', 'Fictional', 'M'),
+  (90022, 'Vera', 'Madeup', 'F'),
+  (90023, 'Wade', 'Pretend', 'M'),
+  (90024, 'Xena', 'Imaginary', 'F'),
+  (90025, 'Yusuf', 'Placeholder', 'M'),
+  (90026, 'Zelda', 'Fictional', 'F'),
+  (90027, 'Arlo', 'Madeup', 'M'),
+  (90028, 'Bianca', 'Pretend', 'F'),
+  (90029, 'Cyrus', 'Imaginary', 'M')
+) as v (athlete_no, first_name, last_name, gender);
 
 -- Estimated birth years for the age bonus on League 2 (ADR 0007). 90029 has none,
 -- so a bonus of 0, and 90024 is young for Masters, so also 0.

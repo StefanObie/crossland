@@ -1,5 +1,6 @@
 import { ageCategoryLabel, type Gender } from "@/lib/import/age-category";
 import { MAX_AGE, MIN_AGE } from "@/lib/import/age-file";
+import { tidySpaces } from "@/lib/import/full-name";
 
 /**
  * An athlete of the Association, with the age category of their latest entry
@@ -63,6 +64,19 @@ export function alreadyOnStartListMessage(
   runHeat: number,
 ): string {
   return `#${athleteNo} is already on the Start list in heat ${runHeat}`;
+}
+
+/** A new athlete's first and last name on the Late entry form, both required. */
+export function parseLateEntryName(
+  first: FormDataEntryValue | null,
+  last: FormDataEntryValue | null,
+): { firstName: string; lastName: string } | { error: string } {
+  const firstName = tidySpaces(String(first ?? ""));
+  const lastName = tidySpaces(String(last ?? ""));
+  if (!firstName || !lastName) {
+    return { error: "A new athlete needs a first and a last name." };
+  }
+  return { firstName, lastName };
 }
 
 /**

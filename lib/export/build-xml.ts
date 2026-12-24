@@ -20,8 +20,8 @@ export interface XmlRow extends ExportRow {
  * `mm:SS.ss`, so there is no formatting step to get wrong.
  *
  * `athleteName` and `athleteSurname` both carry the whole `full_name`: the
- * SA Biathlon import needs a non-empty surname, and a split the source data
- * can't support (spec §6.1, "Van Der Merwe") is not invented here.
+ * SA Biathlon import needs a non-empty surname, and it isn't known yet whether
+ * it accepts the separate names (spec §4.7).
  *
  * Status (dns/dnf/dq) is deliberately not consulted — a recorded time is
  * exported as recorded, and anything that should not reach SA Biathlon is

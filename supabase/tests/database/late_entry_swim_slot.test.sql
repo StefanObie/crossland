@@ -14,10 +14,10 @@ insert into association (id, name) overriding system value values
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (961, 'League 1', '2027-01-10', 2027, 961);
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (961, 1, 'No Swim Slot', 'M'),
-  (961, 2, 'Only Swim Heat', 'F'),
-  (961, 3, 'Only Swim Lane', 'F');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (961, 1, 'No Swim', 'Slot', 'M'),
+  (961, 2, 'Only Swim', 'Heat', 'F'),
+  (961, 3, 'Only Swim', 'Lane', 'F');
 
 insert into points_table (
   effective_from, gender, age_category_code, age_category_label, sort_order, age_from, age_to,
@@ -88,9 +88,9 @@ insert into league (id, name, league_date, season, association_id) overriding sy
 insert into league_team_member (league_id, user_id, role) values
   (961, '00000000-0000-0000-0000-0000000000c1', 'official');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (961, 90104, 'Raced Before', 'F'),
-  (961, 90102, 'Raced On A Tie', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (961, 90104, 'Raced', 'Before', 'F'),
+  (961, 90102, 'Raced On A', 'Tie', 'M');
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (963, 90104, 1, 1, 1, 'U13'),
   (962, 90104, 1, 1, 1, 'U11'),

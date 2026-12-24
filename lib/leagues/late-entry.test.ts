@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   decideLateEntry,
   parseLateEntryAge,
+  parseLateEntryName,
   type AssociationAthlete,
 } from "./late-entry";
 
@@ -70,6 +71,29 @@ describe("decideLateEntry", () => {
     expect(decideLateEntry(42, athletes, startList)).toEqual({
       kind: "already-on-start-list",
       runHeat: 1,
+    });
+  });
+});
+
+describe("parseLateEntryName", () => {
+  it("reads a first and a last name, without extra spaces", () => {
+    expect(parseLateEntryName(" Ada  Mae ", "van der  Fictional")).toEqual({
+      firstName: "Ada Mae",
+      lastName: "van der Fictional",
+    });
+  });
+
+  it.each([
+    ["Ada", ""],
+    ["Ada", "   "],
+    ["Ada", null],
+    ["", "Fictional"],
+    ["   ", "Fictional"],
+    [null, "Fictional"],
+    [null, null],
+  ])("refuses a new athlete named %j %j", (first, last) => {
+    expect(parseLateEntryName(first, last)).toEqual({
+      error: "A new athlete needs a first and a last name.",
     });
   });
 });

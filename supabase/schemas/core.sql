@@ -47,7 +47,11 @@ create index association_member_user_idx on association_member (user_id);
 create table athlete (
   association_id integer not null references association (id),
   athlete_no integer not null,
-  full_name text not null,
+  first_name text not null,
+  -- Empty for an athlete known by one name.
+  last_name text not null,
+  -- Trimmed for when one of the two is empty.
+  full_name text not null generated always as (trim(first_name || ' ' || last_name)) stored,
   gender gender not null,
   birth_year integer,
   primary key (association_id, athlete_no)
@@ -58,6 +62,46 @@ comment on column athlete.birth_year is
 
 alter table athlete enable row level security;
 grant select, delete on athlete to authenticated;
+
+-- Splits a Full name into a first and a last name, by the rule under "Full
+-- name" in GLOSSARY.md. It split the names stored before #61. Its TypeScript
+-- copy is splitFullName in lib/import/full-name.ts: change and test both
+-- together. The spaces listed are the ones JavaScript's \s means; Postgres' own
+-- \s leaves out some of them, such as a non-breaking one.
+create function private.split_full_name(
+  full_name text,
+  out first_name text,
+  out last_name text
+)
+language sql
+immutable
+set search_path = ''
+as $$
+  select
+    array_to_string(words[:last_name_at - 1], ' '),
+    array_to_string(words[last_name_at:], ' ')
+  from (
+    select array_remove(
+      regexp_split_to_array(
+        full_name,
+        '[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
+      ),
+      ''
+    ) as words
+  ) as split
+  cross join lateral (
+    select coalesce(
+      min(i) filter (
+        where i > 1
+          and lower(words[i]) in ('van', 'von', 'de', 'du', 'da', 'dos', 'le', 'la', 'janse', 'jansen')
+      ),
+      greatest(cardinality(words), 2)
+    ) as last_name_at
+    from generate_subscripts(words, 1) as i
+  ) as found;
+$$;
+
+revoke execute on function private.split_full_name(text) from public;
 
 -- A League's Association is fixed once it's created (see
 -- league_association_is_fixed below).
@@ -478,8 +522,8 @@ create policy "Admins can delete athletes"
 -- public.set_late_entry_age are the only ways anyone signed in can write
 -- birth_year, so every change has an audit row.
 revoke insert, update on athlete from anon, authenticated;
-grant insert (association_id, athlete_no, full_name, gender) on athlete to authenticated;
-grant update (association_id, athlete_no, full_name, gender) on athlete to authenticated;
+grant insert (association_id, athlete_no, first_name, last_name, gender) on athlete to authenticated;
+grant update (association_id, athlete_no, first_name, last_name, gender) on athlete to authenticated;
 
 create policy "Members can read their associations"
   on association for select

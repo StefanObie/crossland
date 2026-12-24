@@ -30,15 +30,15 @@ insert into league_team_member (league_id, user_id, role) values
 
 select lives_ok(
   $$
-    insert into athlete (association_id, athlete_no, full_name, gender) values
-      (901, 7, 'Anna of A', 'F'),
-      (902, 7, 'Ben of B', 'M')
+    insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+      (901, 7, 'Anna of', 'A', 'F'),
+      (902, 7, 'Ben of', 'B', 'M')
   $$,
   'two associations can each hold the same athlete number'
 );
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (902, 8, 'Only in B', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (902, 8, 'Only in', 'B', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (901, 7, 1, 1, 1, 'U13'),
@@ -103,13 +103,13 @@ select results_eq(
 );
 
 select throws_ok(
-  $$ insert into athlete (association_id, athlete_no, full_name, gender) values (902, 9, 'Planted in B', 'M') $$,
+  $$ insert into athlete (association_id, athlete_no, first_name, last_name, gender) values (902, 9, 'Planted in', 'B', 'M') $$,
   '42501', null,
   'a Member of A can''t add an athlete to B'
 );
 
 select is_empty(
-  $$ update athlete set full_name = 'Renamed' where association_id = 902 returning 1 $$,
+  $$ update athlete set last_name = 'Renamed' where association_id = 902 returning 1 $$,
   'a Member of A can''t rename B''s athletes'
 );
 

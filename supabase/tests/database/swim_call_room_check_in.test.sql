@@ -44,12 +44,12 @@ insert into league_team_member (league_id, user_id, role) values
   (921, '00000000-0000-0000-0000-0000000000e1', 'timekeeper'),
   (921, '00000000-0000-0000-0000-0000000000d1', 'placer');
 
-insert into athlete (association_id, athlete_no, full_name, gender) values
-  (921, 7, 'Athlete Seven', 'M'),
-  (921, 8, 'Athlete Eight', 'F'),
-  (921, 9, 'Athlete Nine', 'F'),
-  (921, 10, 'Athlete Ten', 'M'),
-  (921, 12, 'Not Entered', 'M');
+insert into athlete (association_id, athlete_no, first_name, last_name, gender) values
+  (921, 7, 'Athlete', 'Seven', 'M'),
+  (921, 8, 'Athlete', 'Eight', 'F'),
+  (921, 9, 'Athlete', 'Nine', 'F'),
+  (921, 10, 'Athlete', 'Ten', 'M'),
+  (921, 12, 'Not', 'Entered', 'M');
 
 insert into entry (league_id, athlete_no, run_heat, swim_heat, swim_lane, age_category_code) values
   (921, 7, 1, 1, 1, 'U13'),
