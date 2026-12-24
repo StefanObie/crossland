@@ -584,7 +584,7 @@ isOneToOne: false
 { Args: { "ages": Json,"target_association_id": number,"year_taken": number }; Returns: number
                            },
 "save_reconciliation":
-{ Args: { "reconciliation": Json,"target_league_id": number,"target_run_heat": number }; Returns: string
+{ Args: { "late_entries"?: Json,"reconciliation": Json,"target_league_id": number,"target_run_heat": number }; Returns: string
                            },
 "send_invitation":
 { Args: { "invitee_email": string,"invitee_league_id": number,"invitee_role": Database["public"]['Enums']["league_role"],"inviter_id": string,"new_secret_hash": string,"target_organization_id": number }; Returns: string
