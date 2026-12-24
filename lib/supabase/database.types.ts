@@ -577,6 +577,9 @@ isOneToOne: false
 "remove_member":
 { Args: { "member_user_id": string,"target_organization_id": number }; Returns: undefined
                            },
+"reopen_heat":
+{ Args: { "reason": string,"target_league_id": number,"target_run_heat": number }; Returns: undefined
+                           },
 "save_athlete_ages":
 { Args: { "ages": Json,"target_association_id": number,"year_taken": number }; Returns: number
                            },

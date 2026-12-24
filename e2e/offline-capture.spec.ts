@@ -300,6 +300,37 @@ test.describe("Timer screen", () => {
         .toBeLessThan(20);
     });
   }
+
+  test("a start sent while the heat is Closed arrives once it is reopened", async ({
+    page: phone,
+  }) => {
+    await openHeat(phone, "timer");
+    await phone.context().setOffline(true);
+    const pressedAt = await startHeat(phone);
+    const shownBy = Date.now();
+    // Saving a Reconciliation for a heat without a start makes this row.
+    runSql(
+      `insert into league_race (league_id, run_heat, closed_at, closed_by) values (${LEAGUE_ID}, ${RUN_HEAT}, now(), 'official@example.com')`,
+    );
+    const closed = heatRow();
+
+    const sent = heatStartAnswer(phone, "PATCH");
+    await phone.context().setOffline(false);
+    await sent;
+    expect(heatRow()).toEqual(closed);
+
+    // Opening the heat again must not replace the start with the server's.
+    await phone.reload();
+    await heatStartAnswer(phone, "PATCH");
+    expect(heatRow()).toEqual(closed);
+
+    runSql(
+      `update league_race set closed_at = null, closed_by = null where ${inHeat}`,
+    );
+    await expect.poll(heatStarts, { timeout: TWO_SWEEPS }).toBe(1);
+    expect(startedAt()).toBeGreaterThanOrEqual(pressedAt);
+    expect(startedAt()).toBeLessThanOrEqual(shownBy);
+  });
 });
 
 test.describe("Position screen", () => {

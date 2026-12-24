@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(80);
+select plan(84);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -140,9 +140,9 @@ select throws_ok(
   $$ insert into league_race (league_id, run_heat, closed_at, closed_by) values (901, 4, now(), 'tk') $$,
   '42501', null, 'a Timekeeper can''t close a heat that was never started'
 );
-select is_empty(
-  $$ update league_race set closed_at = null, closed_by = null where league_id = 901 and run_heat = 2 returning 1 $$,
-  'a Timekeeper can''t reopen a heat'
+select throws_ok(
+  $$ update league_race set closed_at = null, closed_by = null where league_id = 901 and run_heat = 2 $$,
+  '42501', null, 'a Timekeeper can''t reopen a heat'
 );
 select is_empty(
   $$ delete from league_race where league_id = 901 and run_heat = 2 returning 1 $$,
@@ -282,15 +282,29 @@ select lives_ok(
   $$ insert into swim_result (league_id, athlete_no, event_no, heat, lane, swim_time, source) values (901, 8, 1, 1, 2, '01:05.00', 'manual') $$,
   'an Official writes a swim result'
 );
-select results_eq(
-  $$ update league_race set closed_at = now(), closed_by = 'official' where league_id = 901 and run_heat = 1 returning run_heat $$,
-  $$ values (1) $$,
-  'an Official closes a heat'
+select throws_ok(
+  $$ update league_race set closed_at = now(), closed_by = 'official' where league_id = 901 and run_heat = 1 $$,
+  '42501', null, 'an Official can''t close a heat directly'
 );
-select results_eq(
-  $$ update league_race set closed_at = null, closed_by = null where league_id = 901 and run_heat = 2 returning run_heat $$,
-  $$ values (2) $$,
-  'an Official reopens a heat'
+select throws_ok(
+  $$ update league_race set closed_at = null, closed_by = null where league_id = 901 and run_heat = 2 $$,
+  '42501', null, 'an Official can''t reopen a heat directly'
+);
+select is_empty(
+  $$ delete from league_race where league_id = 901 and run_heat = 2 returning 1 $$,
+  'an Official can''t delete a closed heat'
+);
+select lives_ok(
+  $$ select public.reopen_heat(901, 2, 'Two athletes were swapped') $$,
+  'an Official reopens a heat with a reason'
+);
+select lives_ok(
+  $$ insert into league_race (league_id, run_heat, started_at, device_id) values (901, 3, now(), 'dev') $$,
+  'an Official starts a heat'
+);
+select isnt_empty(
+  $$ delete from league_race where league_id = 901 and run_heat = 3 returning 1 $$,
+  'an Official resets an open heat'
 );
 select lives_ok(
   $$ insert into audit_log (league_id, actor, entity, action) values (901, 'official', 'league_race', 'reopen') $$,
@@ -328,10 +342,9 @@ select lives_ok(
   $$ select public.save_reconciliation(902, 1, '[{"athlete_no": 7, "run_time": "05:00.00", "status": "ok"}]'::jsonb) $$,
   'an Admin saves results on a league they''re not on the team of'
 );
-select results_eq(
-  $$ update league_race set closed_at = now(), closed_by = 'admin' where league_id = 902 and run_heat = 1 returning run_heat $$,
-  $$ values (1) $$,
-  'an Admin closes a heat on any league'
+select throws_ok(
+  $$ update league_race set closed_at = now(), closed_by = 'admin' where league_id = 902 and run_heat = 1 $$,
+  '42501', null, 'an Admin can''t change a close directly'
 );
 select isnt_empty($$ select 1 from audit_log where league_id = 901 $$, 'an Admin reads the audit log');
 select results_eq(

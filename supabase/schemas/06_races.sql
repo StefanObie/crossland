@@ -8,10 +8,8 @@
 --
 -- It also holds whether the heat is closed (ADR 0001): saving a heat's
 -- reconciliation sets closed_at/closed_by, and there is no separate publish
--- gate. Reopening clears both, and the reason goes to audit_log. The
--- capture screens never write these columns — their upserts of the timer
--- start leave an existing row alone — so a close can't be undone by a phone
--- syncing its start late.
+-- gate. Reopening clears both, and the reason goes to audit_log. Only
+-- save_reconciliation and reopen_heat, below, write these two columns.
 create table league_race (
   league_id integer not null references league (id),
   run_heat integer not null,
@@ -23,7 +21,12 @@ create table league_race (
 );
 
 alter table league_race enable row level security;
-grant select, insert, update, delete on league_race to authenticated;
+grant select, delete on league_race to authenticated;
+-- Not closed_at and closed_by. The policies below already protect a Closed
+-- heat's row, but by matching no rows, which looks like success to the caller.
+-- Without the grant, closing or reopening a heat directly is an error.
+grant insert (league_id, run_heat, started_at, device_id) on league_race to authenticated;
+grant update (league_id, run_heat, started_at, device_id) on league_race to authenticated;
 
 -- Derived, overridable result. Every mutation here is either
 -- 'auto' (from reconciling captures) or 'manual' (an operator override),
@@ -91,48 +94,28 @@ create policy "Officials can read their leagues' reconciliations"
   to authenticated
   using (private.has_league_role(league_id, 'official'));
 
--- Officials do anything to a heat. A Timekeeper starts, fills in and
--- resets a heat's clock, but only while the heat is open, and can't set
--- closed_at/closed_by: for a Timekeeper both the row before and the row
--- after have to be open, so they can neither close nor reopen a heat.
+-- A Timekeeper, and so an Official, starts, fills in and resets a heat's
+-- clock, but only while the heat is open. Nobody writes to a Closed heat.
 create policy "Team members can read their leagues' heats"
   on league_race for select
   to authenticated
   using (private.has_league_role(league_id));
 
-create policy "Timekeepers can start heats, and Officials close them"
+create policy "Timekeepers can start heats"
   on league_race for insert
   to authenticated
-  with check (
-    private.has_league_role(league_id, 'official')
-    or (
-      private.has_league_role(league_id, 'timekeeper')
-      and closed_at is null and closed_by is null
-    )
-  );
+  with check (private.has_league_role(league_id, 'timekeeper') and closed_at is null);
 
-create policy "Timekeepers can fill in open heats, and Officials close and reopen them"
+create policy "Timekeepers can fill in open heats"
   on league_race for update
   to authenticated
-  using (
-    private.has_league_role(league_id, 'official')
-    or (private.has_league_role(league_id, 'timekeeper') and closed_at is null)
-  )
-  with check (
-    private.has_league_role(league_id, 'official')
-    or (
-      private.has_league_role(league_id, 'timekeeper')
-      and closed_at is null and closed_by is null
-    )
-  );
+  using (private.has_league_role(league_id, 'timekeeper') and closed_at is null)
+  with check (private.has_league_role(league_id, 'timekeeper') and closed_at is null);
 
-create policy "Timekeepers can reset open heats, and Officials any heat"
+create policy "Timekeepers can reset open heats"
   on league_race for delete
   to authenticated
-  using (
-    private.has_league_role(league_id, 'official')
-    or (private.has_league_role(league_id, 'timekeeper') and closed_at is null)
-  );
+  using (private.has_league_role(league_id, 'timekeeper') and closed_at is null);
 
 -- A heat's Run results are exactly the athletes in its saved Reconciliation
 -- (ADR 0006), so they are only written by save_reconciliation.
@@ -303,3 +286,60 @@ $$;
 
 revoke execute on function public.save_reconciliation(integer, integer, jsonb) from public, anon;
 grant execute on function public.save_reconciliation(integer, integer, jsonb) to authenticated;
+
+-- Reopens a Closed heat (#84, ADR 0001). One transaction clears the close and
+-- audits the reason with the close it undid, so a heat is never open without
+-- its reason on record. A heat that is already open is left alone, with no
+-- audit entry.
+create function public.reopen_heat(
+  target_league_id integer,
+  target_run_heat integer,
+  reason text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  actor text := coalesce((select auth.jwt() ->> 'email'), 'unknown');
+  earlier_close record;
+begin
+  if not private.has_league_role(target_league_id, 'official') then
+    raise exception 'Only an Official of the League can reopen a heat'
+      using errcode = '42501';
+  end if;
+  -- \S matches anything but white space.
+  if reason is null or reason !~ '\S' then
+    raise exception 'Give a reason for reopening the heat'
+      using errcode = '22023';
+  end if;
+
+  -- Locked, so two Officials reopening at once write one audit entry.
+  select r.closed_at, r.closed_by into earlier_close
+  from public.league_race r
+  where r.league_id = target_league_id and r.run_heat = target_run_heat
+    and r.closed_at is not null
+  for update;
+  if not found then
+    return;
+  end if;
+
+  update public.league_race
+  set closed_at = null, closed_by = null
+  where league_id = target_league_id and run_heat = target_run_heat;
+
+  insert into public.audit_log (league_id, actor, entity, action, before, after, reason)
+  values (
+    target_league_id, actor, 'league_race', 'reopen',
+    jsonb_build_object('league_id', target_league_id, 'run_heat', target_run_heat,
+      'closed_at', earlier_close.closed_at, 'closed_by', earlier_close.closed_by),
+    jsonb_build_object('league_id', target_league_id, 'run_heat', target_run_heat,
+      'closed_at', null, 'closed_by', null),
+    reason
+  );
+end;
+$$;
+
+revoke execute on function public.reopen_heat(integer, integer, text) from public, anon;
+grant execute on function public.reopen_heat(integer, integer, text) to authenticated;

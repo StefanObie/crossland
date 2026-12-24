@@ -102,8 +102,7 @@ select throws_ok(
   'a Closed heat can''t be saved until it is reopened'
 );
 
-update league_race set closed_at = null, closed_by = null
-where league_id = 691 and run_heat = 1;
+select public.reopen_heat(691, 1, 'Two athletes were swapped');
 
 select throws_ok(
   $$ select public.save_reconciliation(691, 1, '[

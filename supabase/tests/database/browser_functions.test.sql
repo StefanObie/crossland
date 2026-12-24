@@ -43,6 +43,7 @@ select set_eq(
     ('my_pending_invitations()', false, true),
     ('organization_members(integer)', false, true),
     ('remove_member(integer, uuid)', false, true),
+    ('reopen_heat(integer, integer, text)', false, true),
     ('save_athlete_ages(integer, integer, jsonb)', false, true),
     ('save_reconciliation(integer, integer, jsonb)', false, true),
     ('set_late_entry_age(integer, integer, integer)', false, true),
