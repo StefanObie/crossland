@@ -36,9 +36,13 @@ insert into run_result (league_id, athlete_no, run_heat, run_time, source) value
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000069101', 'official@reconcile.test'),
   ('00000000-0000-0000-0000-000000069102', 'placer@reconcile.test');
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (691, '00000000-0000-0000-0000-000000069101', false),
-  (691, '00000000-0000-0000-0000-000000069102', false);
+  (691, '00000000-0000-0000-0000-000000069102', false)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 insert into league_team_member (league_id, user_id, role) values
   (691, '00000000-0000-0000-0000-000000069101', 'official'),
   (691, '00000000-0000-0000-0000-000000069102', 'placer');

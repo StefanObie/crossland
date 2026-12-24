@@ -40,7 +40,7 @@ async function LeagueTeamSection({
   const supabase = await createClient();
   const { data: league, error: leagueError } = await supabase
     .from("league")
-    .select("association_id, name")
+    .select("organization_id, name")
     .eq("id", leagueIdNum)
     .maybeSingle();
   if (leagueError) throw new Error(leagueError.message);
@@ -48,8 +48,8 @@ async function LeagueTeamSection({
 
   const [{ data: members, error }, { data: team, error: teamError }] =
     await Promise.all([
-      supabase.rpc("association_members", {
-        target_association_id: league.association_id,
+      supabase.rpc("organization_members", {
+        target_organization_id: league.organization_id,
       }),
       supabase
         .from("league_team_member")

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 
+import { getMyAssociations } from "@/lib/associations/my-associations";
 import { createClient } from "@/lib/supabase/server";
 import type { LeagueAccess } from "@/lib/access/roles";
 
@@ -32,16 +33,8 @@ export const getLeagueAccess = cache(
     if (!league) return null;
     if (league.association_id !== associationId) notFound();
 
-    const [
-      { data: membership, error: membershipError },
-      { data: team, error: teamError },
-    ] = await Promise.all([
-      supabase
-        .from("association_member")
-        .select("is_admin")
-        .eq("association_id", league.association_id)
-        .eq("user_id", userId)
-        .maybeSingle(),
+    const [associations, { data: team, error: teamError }] = await Promise.all([
+      getMyAssociations(),
       supabase
         .from("league_team_member")
         .select("role")
@@ -49,11 +42,11 @@ export const getLeagueAccess = cache(
         .eq("user_id", userId)
         .is("ended_at", null),
     ]);
-    if (membershipError) throw new Error(membershipError.message);
     if (teamError) throw new Error(teamError.message);
 
     return {
-      isAdmin: membership?.is_admin ?? false,
+      isAdmin:
+        associations.find((a) => a.id === associationId)?.isAdmin ?? false,
       roles: (team ?? []).map((entry) => entry.role),
     };
   },

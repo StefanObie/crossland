@@ -161,9 +161,9 @@ async function ReconcileHeatSection({
   // has since left its team (#36): the team, and the Association's Admins.
   const { data: admins } = league
     ? await supabase
-        .from("association_member")
-        .select("user_id")
-        .eq("association_id", league.association_id)
+        .from("organization_member")
+        .select("user_id, organization!inner(association_id)")
+        .eq("organization.association_id", league.association_id)
         .eq("is_admin", true)
     : { data: [] };
   const onTeam = [...(team ?? []), ...(admins ?? [])].map((m) => m.user_id);

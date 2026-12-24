@@ -24,10 +24,14 @@ insert into association (id, name, sport) overriding system value values
   (901, 'Association A', 'biathlon'),
   (902, 'Association B', 'biathlon');
 
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (901, '00000000-0000-0000-0000-0000000e000a', true),
   (901, '00000000-0000-0000-0000-0000000e00a1', false),
-  (902, '00000000-0000-0000-0000-0000000e000b', true);
+  (902, '00000000-0000-0000-0000-0000000e000b', true)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 
 insert into league (id, association_id, name, league_date, season) overriding system value values
   (9901, 901, 'League A', '2026-10-01', 2026),
@@ -260,7 +264,7 @@ select results_eq(
 );
 reset role;
 select results_eq(
-  $$ select association_id, is_admin from association_member where user_id = '00000000-0000-0000-0000-0000000e00c1' $$,
+  $$ select o.association_id, m.is_admin from organization_member m join organization o on o.id = m.organization_id where m.user_id = '00000000-0000-0000-0000-0000000e00c1' $$,
   $$ values (901, false) $$,
   'accepting makes the invitee a Member, not an Admin'
 );
@@ -283,7 +287,7 @@ select lives_ok(
 );
 reset role;
 select results_eq(
-  $$ select association_id from association_member where user_id = '00000000-0000-0000-0000-0000000e00c1' order by 1 $$,
+  $$ select o.association_id from organization_member m join organization o on o.id = m.organization_id where m.user_id = '00000000-0000-0000-0000-0000000e00c1' order by 1 $$,
   $$ values (901), (902) $$,
   'they keep their other Associations'
 );
@@ -315,7 +319,7 @@ select results_eq(
 );
 reset role;
 select is(
-  (select count(*)::int from association_member where user_id = '00000000-0000-0000-0000-0000000e00c3' and association_id = 901),
+  (select count(*)::int from organization_member m join organization o on o.id = m.organization_id where m.user_id = '00000000-0000-0000-0000-0000000e00c3' and o.association_id = 901),
   1,
   'the invitee is still made a Member'
 );

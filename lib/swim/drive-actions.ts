@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { getMyAssociations } from "@/lib/associations/my-associations";
 import { createClient } from "@/lib/supabase/server";
 import { canUse } from "@/lib/access/roles";
 import { getLeagueAccess } from "@/lib/access/league-access";
@@ -182,15 +183,8 @@ export async function setSwimFolder(
   // Checked here, ahead of RLS, so a non-Admin can't use the service
   // account to learn whether a folder exists.
   const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  const { data: membership, error: membershipError } = await supabase
-    .from("association_member")
-    .select("is_admin")
-    .eq("association_id", associationId)
-    .eq("user_id", claims?.claims.sub ?? "")
-    .maybeSingle();
-  if (membershipError) return { error: membershipError.message };
-  if (!membership?.is_admin) {
+  const associations = await getMyAssociations();
+  if (!associations.find((a) => a.id === associationId)?.isAdmin) {
     return { error: "Only an Admin can set the Swim folder." };
   }
 

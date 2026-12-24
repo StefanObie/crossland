@@ -11,6 +11,7 @@ import {
   removeFromDefaultTeam,
   setDefaultTeamRole,
 } from "@/lib/associations/default-team-actions";
+import { getMyAssociations } from "@/lib/associations/my-associations";
 import { teamRows } from "@/lib/associations/team-rows";
 import { serviceAccountEmail } from "@/lib/swim/drive";
 import { driveFolderLink } from "@/lib/swim/drive-folder";
@@ -63,18 +64,13 @@ async function AssociationSection({
   const userId = claims?.claims.sub;
   if (!userId) notFound();
 
-  // RLS only shows an Association to its Members, so no membership means
+  // Only its Members can see an Association, so no membership means
   // there's nothing here for this user.
-  const { data: membership, error: membershipError } = await supabase
-    .from("association_member")
-    .select("is_admin, association(id, name)")
-    .eq("association_id", associationIdNum)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (membershipError) throw new Error(membershipError.message);
-  if (!membership) notFound();
+  const associations = await getMyAssociations();
+  const association = associations.find((a) => a.id === associationIdNum);
+  if (!association) notFound();
 
-  const { is_admin: isAdmin, association } = membership;
+  const { isAdmin } = association;
   const requested = Array.isArray(tabParam) ? tabParam[0] : tabParam;
   const tab: Tab =
     isAdmin &&
@@ -208,6 +204,19 @@ function LeagueGroup({
   );
 }
 
+// Every Association has exactly one Organization for now, so its tabs show that
+// one's Members.
+async function onlyOrganizationId(associationId: number): Promise<number> {
+  const supabase = await createClient();
+  const { data: organization, error } = await supabase
+    .from("organization")
+    .select("id")
+    .eq("association_id", associationId)
+    .single();
+  if (error) throw new Error(error.message);
+  return organization.id;
+}
+
 // Members, pending Invitations and the invite form in one place.
 async function MembersTab({
   associationId,
@@ -217,13 +226,14 @@ async function MembersTab({
   userId: string;
 }) {
   const supabase = await createClient();
+  const organizationId = await onlyOrganizationId(associationId);
   const [
     { data: members, error: membersError },
     { data: leagues, error: leaguesError },
     { data: invitations, error },
   ] = await Promise.all([
-    supabase.rpc("association_members", {
-      target_association_id: associationId,
+    supabase.rpc("organization_members", {
+      target_organization_id: organizationId,
     }),
     supabase
       .from("league")
@@ -272,7 +282,7 @@ async function MembersTab({
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <MembersList
-        associationId={associationId}
+        organization={{ id: organizationId, associationId }}
         rows={(members ?? []).map((member) => ({
           userId: member.user_id,
           email: member.email,
@@ -298,10 +308,11 @@ async function MembersTab({
 
 async function TeamTab({ associationId }: { associationId: number }) {
   const supabase = await createClient();
+  const organizationId = await onlyOrganizationId(associationId);
   const [{ data: members, error }, { data: team, error: teamError }] =
     await Promise.all([
-      supabase.rpc("association_members", {
-        target_association_id: associationId,
+      supabase.rpc("organization_members", {
+        target_organization_id: organizationId,
       }),
       supabase
         .from("default_team_member")

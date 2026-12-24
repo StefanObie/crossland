@@ -7,6 +7,7 @@ import {
   rememberedAssociationId,
   resolveLanding,
 } from "@/lib/associations/landing";
+import { getMyAssociations } from "@/lib/associations/my-associations";
 import { leagueToday } from "@/lib/leagues/today";
 
 /** Loads what the fixed navigation lists, for the signed-in user. */
@@ -17,15 +18,12 @@ export async function AppHeader() {
   const email = claims?.claims.email;
 
   const [
-    { data: memberships, error: membershipsError },
+    associations,
     { data: leagues, error: leaguesError },
     { data: team, error: teamError },
     cookieStore,
   ] = await Promise.all([
-    supabase
-      .from("association_member")
-      .select("is_admin, association(id, name)")
-      .eq("user_id", userId),
+    getMyAssociations(),
     supabase.from("league").select("id, name, league_date, association_id"),
     supabase
       .from("league_team_member")
@@ -34,17 +32,8 @@ export async function AppHeader() {
       .is("ended_at", null),
     cookies(),
   ]);
-  if (membershipsError) throw new Error(membershipsError.message);
   if (leaguesError) throw new Error(leaguesError.message);
   if (teamError) throw new Error(teamError.message);
-
-  const associations = (memberships ?? [])
-    .map((m) => ({
-      id: m.association.id,
-      name: m.association.name,
-      isAdmin: m.is_admin,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
 
   // The remembered Association, or a Member's only one.
   const landing = resolveLanding(

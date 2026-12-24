@@ -31,9 +31,13 @@ insert into entry (league_id, athlete_no, run_heat, age_category_code) values
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'official@lateage.test'),
   ('00000000-0000-0000-0000-0000000000e2', 'timekeeper@lateage.test');
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (981, '00000000-0000-0000-0000-0000000000e1', false),
-  (981, '00000000-0000-0000-0000-0000000000e2', false);
+  (981, '00000000-0000-0000-0000-0000000000e2', false)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 -- The Official is on the team of League 981 only.
 insert into league_team_member (league_id, user_id, role) values
   (981, '00000000-0000-0000-0000-0000000000e1', 'official'),

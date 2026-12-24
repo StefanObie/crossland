@@ -27,7 +27,9 @@ insert into auth.users (id, email) values
 insert into association (id, name, sport) overriding system value values
   (901, 'Association A', 'biathlon');
 
-insert into association_member (association_id, user_id, is_admin) values
+insert into organization_member (organization_id, user_id, is_admin)
+select o.id, m.user_id::uuid, m.is_admin
+from (values
   (901, '00000000-0000-0000-0000-00000000000a', true),
   (901, '00000000-0000-0000-0000-0000000000f1', false),
   (901, '00000000-0000-0000-0000-0000000000e1', false),
@@ -35,7 +37,9 @@ insert into association_member (association_id, user_id, is_admin) values
   (901, '00000000-0000-0000-0000-0000000000b1', false),
   (901, '00000000-0000-0000-0000-0000000000c1', false),
   (901, '00000000-0000-0000-0000-0000000000e2', false),
-  (901, '00000000-0000-0000-0000-000000000099', false);
+  (901, '00000000-0000-0000-0000-000000000099', false)
+) as m (association_id, user_id, is_admin)
+join organization o using (association_id);
 
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (901, 'League 1', '2026-01-01', 2026, 901),
@@ -310,7 +314,7 @@ select throws_ok(
   $$ insert into league_team_member (league_id, user_id, role) values (901, '00000000-0000-0000-0000-000000000099', 'placer') $$,
   '42501', null, 'an Official can''t change the team'
 );
-select is_empty($$ select 1 from association_members(901) $$, 'an Official can''t list the association''s Members');
+select is_empty($$ select 1 from organization o, organization_members(o.id) $$, 'an Official can''t list the association''s Members');
 
 ---------------------------------------------------------------------------
 -- An Admin runs every League of the Association without being on a team,
@@ -336,7 +340,7 @@ select results_eq(
   'an Admin creates a league and reads it back in the same statement'
 );
 select results_eq(
-  $$ select count(*)::int from association_members(901) where email is not null $$,
+  $$ select count(*)::int from organization o, organization_members(o.id) where email is not null $$,
   $$ values (8) $$,
   'an Admin lists the association''s Members with their emails'
 );

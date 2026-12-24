@@ -1,5 +1,5 @@
 -- The schema for helpers and the default privileges, then Associations, their
--- Members and their Organizations.
+-- Organizations and the Members of those.
 
 -- Holds security definer helpers and trigger functions. Not in the API's
 -- exposed schemas, so nothing here is callable as an RPC.
@@ -17,10 +17,8 @@ alter default privileges in schema public revoke all on functions from anon, aut
 
 create type sport as enum ('biathlon', 'cross_country');
 
--- Associations (#10, #29). Its Organizations host its Leagues; its
--- Members are users, and the Admin flag lives on the membership rather than being a
--- per-League Role. Signing up creates an Association (see
--- create_association below); inviting Members comes in a later ticket.
+-- Associations (#10, #29). Its Organizations host its Leagues and have its
+-- Members. Signing up creates an Association (see create_association below).
 --
 -- No default for sport, so nothing can make an Association without choosing
 -- one. The browser has no update grant here, so the Sport never changes.
@@ -41,23 +39,10 @@ create table association (
 alter table association enable row level security;
 grant select on association to authenticated;
 
-create table association_member (
-  association_id integer not null references association (id) on delete cascade,
-  user_id uuid not null references auth.users (id) on delete cascade,
-  is_admin boolean not null default false,
-  primary key (association_id, user_id)
-);
-
-alter table association_member enable row level security;
-grant select on association_member to authenticated;
-
-create index association_member_user_idx on association_member (user_id);
-
 -- Organizations (#63). An Organization hosts Leagues and belongs to one
 -- Association. For now every Association has exactly one, made along with it
 -- (association_create_organization below), and nobody can add, change or
--- remove one from the browser. Roles are still held on the Association, so an
--- Organization decides nothing about access.
+-- remove one from the browser.
 create table organization (
   id integer primary key generated always as identity,
   association_id integer not null references association (id) on delete cascade,
@@ -88,8 +73,27 @@ create trigger association_create_organization
   after insert on association
   for each row execute function private.create_organization_for_association();
 
+-- Members (#95). A Member is a user who belongs to an Organization, and can
+-- belong to several. The Admin flag lives on the membership rather than being
+-- a per-League Role, so someone can be Admin of only some of them.
+create table organization_member (
+  organization_id integer not null references organization (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  is_admin boolean not null default false,
+  primary key (organization_id, user_id)
+);
+
+alter table organization_member enable row level security;
+grant select on organization_member to authenticated;
+
+create index organization_member_user_idx on organization_member (user_id);
+
 -- Whether the current user is a Member of the Association, or with
--- as_admin, an Admin of it.
+-- as_admin, an Admin of it: they are when they are one in any of its
+-- Organizations. Who is a Member follows from Member in GLOSSARY.md. That an
+-- Organization Admin is also Association Admin only holds until those are two
+-- Roles (#97). associationsOf in lib/associations/memberships.ts repeats this
+-- rule, and both are tested with the same cases.
 create function private.is_association_member(target_association_id integer, as_admin boolean default false)
 returns boolean
 language sql
@@ -98,18 +102,37 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from public.association_member
-    where association_id = target_association_id
-      and user_id = (select auth.uid())
-      and (is_admin or not as_admin)
+    select 1
+    from public.organization_member m
+    join public.organization o on o.id = m.organization_id
+    where o.association_id = target_association_id
+      and m.user_id = (select auth.uid())
+      and (m.is_admin or not as_admin)
   );
 $$;
 
--- An Association's Members with their emails, for its Admins to build
--- League teams from. Emails live in auth.users, which the API can't read,
--- so this is a security definer RPC that returns nothing to anyone but an
--- Admin of the Association.
-create function public.association_members(target_association_id integer)
+-- Whether the current user may manage the Organization's Members: any Admin of
+-- its Association may, whichever of its Organizations they are Admin of. False
+-- for an Organization that doesn't exist.
+create function private.can_manage_members(target_organization_id integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.organization o
+    where o.id = target_organization_id
+      and private.is_association_member(o.association_id, as_admin => true)
+  );
+$$;
+
+-- An Organization's Members with their emails, for Admins to manage them and
+-- build League teams from. Emails live in auth.users, which the API can't
+-- read, so this is a security definer RPC that returns nothing to anyone who
+-- can't manage those Members.
+create function public.organization_members(target_organization_id integer)
 returns table (user_id uuid, email text, is_admin boolean)
 language sql
 stable
@@ -117,23 +140,23 @@ security definer
 set search_path = ''
 as $$
   select m.user_id, u.email::text, m.is_admin
-  from public.association_member m
+  from public.organization_member m
   join auth.users u on u.id = m.user_id
-  where m.association_id = target_association_id
-    and private.is_association_member(target_association_id, as_admin => true)
+  where m.organization_id = target_organization_id
+    and private.can_manage_members(target_organization_id)
   order by u.email;
 $$;
 
-revoke execute on function public.association_members(integer) from public, anon;
-grant execute on function public.association_members(integer) to authenticated;
+revoke execute on function public.organization_members(integer) from public, anon;
+grant execute on function public.organization_members(integer) to authenticated;
 
 -- Signing up creates an Association (#30): any signed-in user can create
--- one and becomes its only Admin, once they choose its Sport and accept
--- responsibility for its athletes' personal information. Its Organization is made by
--- association_create_organization in the same transaction. There are no
--- insert policies on association or association_member, so this security
--- definer RPC is the only way in, and it only ever adds the caller to the
--- Association it just made.
+-- one and becomes the only Admin of its Organization, once they choose its
+-- Sport and accept responsibility for its athletes' personal information. The
+-- Organization is made by association_create_organization in the same
+-- transaction. There are no insert policies on association or
+-- organization_member, so this security definer RPC is the only way in, and it
+-- only ever adds the caller to the Association it just made.
 --
 -- What it refuses is the rule. The createAssociation server action repeats it
 -- only to say what is missing next to each field.
@@ -169,8 +192,10 @@ begin
   values (trim(association_name), association_sport, (select auth.uid()), now())
   returning id into new_id;
 
-  insert into public.association_member (association_id, user_id, is_admin)
-  values (new_id, (select auth.uid()), true);
+  insert into public.organization_member (organization_id, user_id, is_admin)
+  select o.id, (select auth.uid()), true
+  from public.organization o
+  where o.association_id = new_id;
 
   return new_id;
 end;
@@ -190,13 +215,18 @@ create policy "Members can read their associations' organizations"
   using (private.is_association_member(association_id));
 
 create policy "Members can read their associations' memberships"
-  on association_member for select
+  on organization_member for select
   to authenticated
-  using (private.is_association_member(association_id));
+  using (
+    organization_id in (
+      select o.id from public.organization o
+      where private.is_association_member(o.association_id)
+    )
+  );
 
--- An Association never loses its last Admin: the database refuses to
+-- An Organization never loses its last Admin: the database refuses to
 -- demote or remove the only one, however the change is made. A Member
--- going because the Association itself is being deleted is not a loss.
+-- going because the Organization itself is being deleted is not a loss.
 create function private.keep_last_admin()
 returns trigger
 language plpgsql
@@ -210,22 +240,22 @@ begin
     return coalesce(new, old);
   end if;
   if tg_op = 'DELETE'
-    and not exists (select 1 from public.association where id = old.association_id)
+    and not exists (select 1 from public.organization where id = old.organization_id)
   then
     return old;
   end if;
   if not exists (
-    select 1 from public.association_member m
-    where m.association_id = old.association_id
+    select 1 from public.organization_member m
+    where m.organization_id = old.organization_id
       and m.user_id <> old.user_id
       and m.is_admin
   ) then
-    raise exception 'An association must keep at least one Admin' using errcode = '23514';
+    raise exception 'An organization must keep at least one Admin' using errcode = '23514';
   end if;
   return coalesce(new, old);
 end;
 $$;
 
-create trigger association_member_keep_last_admin
-  before update or delete on association_member
+create trigger organization_member_keep_last_admin
+  before update or delete on organization_member
   for each row execute function private.keep_last_admin();

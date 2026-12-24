@@ -32,7 +32,6 @@ create temporary view browser_function as
 select set_eq(
   $$ select signature, anon, authenticated from browser_function where prosecdef $$,
   $$ values
-    ('association_members(integer)', false, true),
     ('cancel_invitation(uuid)', false, true),
     ('check_in_late_entry(integer, integer, integer)', false, true),
     ('correct_athlete_age(integer, integer, integer)', false, true),
@@ -42,6 +41,7 @@ select set_eq(
     ('league_medals(integer)', false, true),
     ('league_results(text)', true, true),
     ('my_pending_invitations()', false, true),
+    ('organization_members(integer)', false, true),
     ('remove_member(integer, uuid)', false, true),
     ('save_athlete_ages(integer, integer, jsonb)', false, true),
     ('save_reconciliation(integer, integer, jsonb)', false, true),

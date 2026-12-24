@@ -125,9 +125,9 @@ insert into auth.identities (
     'email', now(), now(), now()
   );
 
-insert into association_member (association_id, user_id, is_admin)
+insert into organization_member (organization_id, user_id, is_admin)
 select id, user_id::uuid, is_admin
-from association, (values
+from organization, (values
   ('00000000-0000-0000-0000-0000000000a1', true),
   ('00000000-0000-0000-0000-0000000000a2', false),
   ('00000000-0000-0000-0000-0000000000a3', false),

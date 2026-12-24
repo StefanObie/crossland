@@ -23,10 +23,14 @@ insert into association (id, name, sport) overriding system value values
   (971, 'Late Check-in Association', 'biathlon'),
   (972, 'Other Association', 'biathlon');
 
-insert into association_member (association_id, user_id) values
+insert into organization_member (organization_id, user_id)
+select o.id, m.user_id::uuid
+from (values
   (971, '00000000-0000-0000-0000-0000000001ca'),
   (971, '00000000-0000-0000-0000-0000000001d1'),
-  (971, '00000000-0000-0000-0000-0000000001cb');
+  (971, '00000000-0000-0000-0000-0000000001cb')
+) as m (association_id, user_id)
+join organization o using (association_id);
 
 insert into league (id, name, league_date, season, association_id) overriding system value values
   (971, 'League 1', '2027-02-07', 2027, 971),
