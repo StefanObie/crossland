@@ -45,6 +45,7 @@ type Operation =
   | "positions"
   | "notes"
   | "readHeat"
+  | "seesLeague"
   | "resetHeat"
   | "insertHeat"
   | "fillHeatStart";
@@ -74,8 +75,10 @@ export function fakeServer({
   const held = new Map<ServerOperation, Promise<void>>();
   let busy = 0;
 
-  async function answer<Answer extends object>(
+  /** `empty` is what comes with the error when there is no answer. */
+  async function answer<Empty extends object, Answer>(
     operation: Operation,
+    empty: Empty,
     apply: () => Answer,
   ) {
     busy += 1;
@@ -83,11 +86,10 @@ export function fakeServer({
     await (held.get(operation) ?? held.get("any"));
     await settle();
     busy -= 1;
-    const noSignal = { error: { code: "" } };
-    if (server.offline) return { ...noSignal, data: null, deleted: false };
+    const noAnswer = { ...empty, error: { code: "" } };
+    if (server.offline) return noAnswer;
     const result = apply();
-    if (server.loseReplies) return { ...noSignal, data: null, deleted: false };
-    return result;
+    return server.loseReplies ? noAnswer : result;
   }
 
   function upsert<Row extends AnyCapture>(
@@ -99,7 +101,7 @@ export function fakeServer({
       { ignoreDuplicates }: { ignoreDuplicates: boolean },
     ) => {
       server.requests.push(sent.map(timeOf));
-      return answer(operation, () => {
+      return answer(operation, {}, () => {
         const { refuse } = server;
         if (refuse && sent.some((row) => timeOf(row) === refuse.time)) {
           return { error: { code: refuse.code } };
@@ -120,27 +122,36 @@ export function fakeServer({
     sendTimes: upsert("times", times),
     sendPositions: upsert("positions", positions),
     addNotes: (sent) =>
-      answer("notes", () => {
+      answer("notes", {}, () => {
         for (const note of sent) {
           if (!notes.has(note.id)) notes.set(note.id, { ...note });
         }
         return { error: null };
       }),
     readHeat: (race) =>
-      answer("readHeat", () => {
-        const heat = heats.get(key(race));
+      answer("readHeat", { data: null }, () => {
+        const heat = server.outsider ? undefined : heats.get(key(race));
         return { data: heat ? { ...heat } : null, error: null };
       }),
     resetHeat: (race) =>
-      answer("resetHeat", () => {
+      answer("resetHeat", { deleted: false }, () => {
         const heat = heats.get(key(race));
         const deletes =
-          heat !== undefined && heat.closed_at === null && !server.forbidReset;
+          heat !== undefined &&
+          heat.closed_at === null &&
+          !server.forbidReset &&
+          !server.outsider;
         if (deletes) heats.delete(key(race));
         return { deleted: deletes, error: null };
       }),
+    seesLeague: () =>
+      answer("seesLeague", { data: false }, () => ({
+        data: !server.outsider,
+        error: null,
+      })),
     insertHeat: (row) =>
-      answer("insertHeat", () => {
+      answer("insertHeat", {}, () => {
+        if (server.outsider) return { error: { code: "42501" } };
         if (!heats.has(key(row))) {
           const { started_at, device_id } = row;
           heats.set(key(row), { started_at, device_id, closed_at: null });
@@ -148,7 +159,7 @@ export function fakeServer({
         return { error: null };
       }),
     fillHeatStart: (row) =>
-      answer("fillHeatStart", () => {
+      answer("fillHeatStart", {}, () => {
         const heat = heats.get(key(row));
         if (heat && heat.closed_at === null && heat.started_at === null) {
           heat.started_at = row.started_at;
@@ -166,6 +177,8 @@ export function fakeServer({
     refuse: null as { time: string; code: string } | null,
     /** As for a Member who may not reset a heat. */
     forbidReset: false,
+    /** As for someone who isn't on the League team, who sees no heats. */
+    outsider: false,
     /** The times in each request that sends Captures. */
     requests: [] as string[][],
     /** Every request, by what it asked for. */

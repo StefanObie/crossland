@@ -27,11 +27,11 @@ export function oneAtATime(work: () => Promise<void>): () => Promise<void> {
 }
 
 /**
- * Decides when the phone sends: at once when something changes or a Capture
- * screen opens, and while one is open also every few seconds, when the signal
- * returns and when the screen comes back into view. Each of `sends` sends
- * everything of its kind that the phone still holds, and none waits for
- * another.
+ * Decides when the phone sends: when asked to, which the store does after every
+ * change, opening a Race's Captures included. While a Capture screen is open it
+ * also sends every few seconds, when the signal returns and when the screen
+ * comes back into view. Each of `sends` sends everything of its kind that the
+ * phone still holds, and none waits for another.
  */
 export function createSender(sends: () => (() => Promise<void>)[]) {
   let openScreens = 0;

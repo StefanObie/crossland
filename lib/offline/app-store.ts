@@ -24,6 +24,18 @@ export const offlineStore = createOfflineStore({
       .eq("run_heat", run_heat)
       .maybeSingle(),
 
+  // The same rule protects the Start list as the heats: who is on the League
+  // team. A heat that can be started has athletes on it.
+  seesLeague: async ({ league_id, run_heat }) => {
+    const { data, error } = await createClient()
+      .from("entry")
+      .select("athlete_no")
+      .eq("league_id", league_id)
+      .eq("run_heat", run_heat)
+      .limit(1);
+    return { data: (data?.length ?? 0) > 0, error };
+  },
+
   // A Reset that arrives after the heat was Closed must not delete the close
   // with it (ADR 0001).
   resetHeat: async ({ league_id, run_heat }) => {

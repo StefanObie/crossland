@@ -126,6 +126,57 @@ describe("a Reset", () => {
     expect(reopened.startedAt()).toBe(null);
   });
 
+  it("is kept while someone who isn't on the League team is signed in", async () => {
+    const server = fakeServer();
+    const screen = await openStarted(newPhone(), server);
+    server.outsider = true;
+    await screen.reset();
+    await screen.start(LATER);
+    await nextTry(server);
+    expect(server.heat()?.started_at).toBe(EARLIER);
+
+    server.outsider = false;
+    await nextTry(server);
+    expect(server.heat()?.started_at).toBe(LATER);
+  });
+
+  it("with nothing to remove leaves another phone's newer start", async () => {
+    const server = fakeServer();
+    const screen = await openTimer(newPhone(), server);
+    server.offline = true;
+    await screen.start(EARLIER);
+    await screen.reset();
+    await nothingUnderWay(server);
+
+    server.offline = false;
+    const letThrough = server.hold("seesLeague");
+    server.calls.length = 0;
+    vi.advanceTimersToNextTimer();
+    await vi.waitFor(() => expect(server.calls).toContain("seesLeague"));
+    server.setHeat({ started_at: LATER, device_id: "another-phone" });
+    letThrough();
+    await nextTry(server);
+
+    expect(server.heat()?.started_at).toBe(LATER);
+  });
+
+  it("doesn't hide a start that another phone made since", async () => {
+    const server = fakeServer();
+    const phone = newPhone();
+    const screen = await openStarted(phone, server);
+    await screen.reset();
+    await nothingUnderWay(server);
+    screen.close();
+    server.setHeat({ started_at: LATER, device_id: "another-phone" });
+
+    // The page has it, and the phone gets no answer of its own.
+    const page = server.heat();
+    server.offline = true;
+    const reopened = await loaded(openHeatStart(storeOn(phone, server), page));
+
+    expect(reopened.startedAt()).toBe(LATER);
+  });
+
   it("is kept when the server removes nothing for this Member", async () => {
     const server = fakeServer();
     const screen = await openStarted(newPhone(), server);

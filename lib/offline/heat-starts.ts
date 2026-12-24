@@ -17,8 +17,7 @@ const NOT_STARTED: Start = { started_at: null, device_id: null };
 /**
  * A heat's start as the phone stores it: what the Timekeeper did last on this
  * phone, or else what the server last said. It's the clock that the heat's
- * times are measured against. It stays after a Reset, so that the start a page
- * came with can't bring back one that was reset.
+ * times are measured against. It stays after a Reset.
  */
 export interface StoredStart extends Heat, Start {
   race: string;
@@ -33,6 +32,11 @@ export interface StoredStart extends Heat, Start {
   sent: 0 | 1;
   /** Counts the changes made on this phone. */
   revision: number;
+  /**
+   * The starts this phone knows are gone. A page can be older than the phone,
+   * and mustn't bring one of them back.
+   */
+  goneStarts: string[];
 }
 
 type Answer = PromiseLike<{ error: { code: string } | null }>;
@@ -41,6 +45,14 @@ type Answer = PromiseLike<{ error: { code: string } | null }>;
 export interface HeatServer {
   readHeat: (heat: Heat) => PromiseLike<{
     data: (Start & Pick<LeagueRace, "closed_at">) | null;
+    error: { code: string } | null;
+  }>;
+  /**
+   * Whether this user is on the League team. Nobody else sees its heats, so
+   * only then does a heat that isn't there mean there is none.
+   */
+  seesLeague: (heat: Heat) => PromiseLike<{
+    data: boolean;
     error: { code: string } | null;
   }>;
   /**
@@ -59,7 +71,7 @@ export interface HeatServer {
 
 /**
  * The phone's heat starts. The first start of a heat wins, a Reset removes it
- * while the heat isn't Closed, and neither changes a close (ADR 0001).
+ * while the heat isn't Closed, and neither changes a Closed heat.
  */
 export function createHeatStarts(
   table: Table<StoredStart, string>,
@@ -74,16 +86,21 @@ export function createHeatStarts(
    * after the close counts as sent.
    */
   async function sendReset(heat: Heat): Promise<Start | null> {
+    // Read first: a start that arrives after this finds no heat to reset is
+    // newer than the Reset, and is left alone.
+    const { data: before, error: readError } = await server.readHeat(heat);
+    if (readError) return null;
+    if (!before) {
+      const { data: onTeam, error } = await server.seesLeague(heat);
+      return !error && onTeam ? NOT_STARTED : null;
+    }
     const { deleted, error } = await server.resetHeat(heat);
     if (error) return null;
     if (deleted) return NOT_STARTED;
-    // Either the heat has no row, or it is Closed, or this Member may not
-    // reset it. The database says nothing in the last case, so look.
-    const { data, error: readError } = await server.readHeat(heat);
-    if (readError) return null;
-    if (!data) return NOT_STARTED;
-    if (data.closed_at === null) return null;
-    return { started_at: data.started_at, device_id: data.device_id };
+    // Nothing was deleted: the heat is Closed, or this Member may not reset
+    // it. The database gives no error in either case.
+    if (before.closed_at === null) return null;
+    return { started_at: before.started_at, device_id: before.device_id };
   }
 
   /**
@@ -172,9 +189,7 @@ export function createHeatStarts(
       }
       if (!data && !local) return null;
       const { started_at, device_id } = data ?? NOT_STARTED;
-      await table.put(
-        storedCopy(race, heat, { started_at, device_id }, local?.revision),
-      );
+      await table.put(storedCopy(race, heat, { started_at, device_id }, local));
       return started_at;
     });
   }
@@ -182,8 +197,8 @@ export function createHeatStarts(
   /**
    * Opens a heat's start, with the page's copy of the heat. `onChange` gets
    * when the heat started, or null: first from the phone, without waiting for
-   * the network, then from the server, and again after every change. Until
-   * `close`, everything unsent on this phone is sent.
+   * the network, then from the server, and again after every start and Reset
+   * made here. Until `close`, the phone keeps sending.
    */
   function open(
     { leagueId, runHeat }: { leagueId: number; runHeat: number },
@@ -200,9 +215,9 @@ export function createHeatStarts(
     async function load(): Promise<void> {
       const stored = await db.transaction("rw", table, async () => {
         const local = await table.get(race);
-        if (local || !pageHeat) return local;
+        if (!pageHeat || (local && !isNews(pageHeat, local))) return local;
         const { started_at, device_id } = pageHeat;
-        const copy = storedCopy(race, heat, { started_at, device_id });
+        const copy = storedCopy(race, heat, { started_at, device_id }, local);
         await table.put(copy);
         return copy;
       });
@@ -222,12 +237,14 @@ export function createHeatStarts(
     ): Promise<void> {
       const stored = await db.transaction("rw", table, async () => {
         const local = await table.get(race);
+        const changed = next(local);
         const start: StoredStart = {
           ...heat,
-          ...next(local),
+          ...changed,
           race,
           sent: 0,
           revision: (local?.revision ?? 0) + 1,
+          goneStarts: goneStarts(local, changed.started_at),
         };
         await table.put(start);
         return start;
@@ -274,7 +291,7 @@ function storedCopy(
   race: string,
   heat: Heat,
   start: Start,
-  revision = 0,
+  local: StoredStart | undefined,
 ): StoredStart {
   return {
     ...heat,
@@ -283,8 +300,29 @@ function storedCopy(
     unsentReset: false,
     unsentStart: false,
     sent: 1,
-    revision,
+    revision: local?.revision ?? 0,
+    goneStarts: goneStarts(local, start.started_at),
   };
+}
+
+/** The gone starts, once `startedAt` has taken the place of the stored one. */
+function goneStarts(
+  local: StoredStart | undefined,
+  startedAt: string | null,
+): string[] {
+  const gone = local?.goneStarts ?? [];
+  return local?.started_at && !startedAt ? [...gone, local.started_at] : gone;
+}
+
+/**
+ * Whether the page knows of a start that the phone, which has none and nothing
+ * to send, hasn't heard of.
+ */
+function isNews({ started_at }: Start, local: StoredStart): boolean {
+  if (local.sent === 0 || local.started_at || !started_at) return false;
+  // The phone and the server write the same instant differently.
+  const time = Date.parse(started_at);
+  return !local.goneStarts.some((gone) => Date.parse(gone) === time);
 }
 
 function heatOf({ league_id, run_heat }: Heat): Heat {

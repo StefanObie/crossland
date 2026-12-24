@@ -8,12 +8,12 @@ function isRefused(code: string): boolean {
 }
 
 /**
- * Pushes a sync queue's pending rows in one batch and returns the ids that
+ * Pushes the phone's unsent rows of one kind in one batch and returns the ids that
  * landed. If the database refuses the batch, the rows go again one at a
  * time, so that one refused row doesn't hold back the others. A capture its
  * author made after leaving the League team is refused, for example (#36). A
  * batch that fails for any other reason (offline, say) lands nothing and
- * isn't retried here — the next sweep sends it again.
+ * isn't retried here — the next send takes it again.
  */
 export async function pushRows<Row extends { id: string }>(
   rows: Row[],
