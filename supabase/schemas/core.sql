@@ -449,8 +449,9 @@ grant select on points_table to authenticated;
 -- Roles that use them (private.has_league_role): Timekeepers the Timer
 -- screen's tables, Placers the Position screen's, and Officials the rest.
 -- The reference points table stays readable by any signed-in user.
--- Athletes belong to the Association, so they follow Roles held on any of
--- its Leagues (private.has_association_role).
+-- Athletes belong to the Association, so reading and adding them follow Roles
+-- held on any of its Leagues (private.has_association_role). Only an Admin of
+-- the Association changes or deletes a stored athlete (ADR 0002).
 
 create policy "Team members can read their associations' athletes"
   on athlete for select
@@ -462,16 +463,16 @@ create policy "Officials can add athletes"
   to authenticated
   with check (private.has_association_role(association_id, 'official'));
 
-create policy "Officials can update athletes"
+create policy "Admins can update athletes"
   on athlete for update
   to authenticated
-  using (private.has_association_role(association_id, 'official'))
-  with check (private.has_association_role(association_id, 'official'));
+  using (private.is_association_member(association_id, as_admin => true))
+  with check (private.is_association_member(association_id, as_admin => true));
 
-create policy "Officials can delete athletes"
+create policy "Admins can delete athletes"
   on athlete for delete
   to authenticated
-  using (private.has_association_role(association_id, 'official'));
+  using (private.is_association_member(association_id, as_admin => true));
 
 -- public.correct_athlete_age, public.save_athlete_ages and
 -- public.set_late_entry_age are the only ways anyone signed in can write

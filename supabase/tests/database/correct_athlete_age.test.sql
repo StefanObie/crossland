@@ -175,17 +175,13 @@ select throws_ok(
   'an Official cannot insert a birth year directly'
 );
 
--- The start list import still upserts the other columns. PostgREST sets every
--- column it was sent, the primary key included.
+-- The start list import still adds athletes with the other columns, passing over
+-- the ones already stored.
 select lives_ok(
   $$ insert into athlete (association_id, athlete_no, full_name, gender)
-     values (971, 2, 'Renamed Athlete', 'M')
-     on conflict (association_id, athlete_no)
-     do update set association_id = excluded.association_id,
-                   athlete_no = excluded.athlete_no,
-                   full_name = excluded.full_name,
-                   gender = excluded.gender $$,
-  'an Official can still add and update an athlete''s other details'
+     values (971, 2, 'Renamed Athlete', 'M'), (971, 3, 'New Athlete', 'M')
+     on conflict (association_id, athlete_no) do nothing $$,
+  'an Official can still add an athlete without a birth year'
 );
 
 select * from finish();

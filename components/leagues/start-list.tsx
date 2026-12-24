@@ -62,6 +62,7 @@ export function StartList({
   const [stage, setStage] = useState<Stage>({ name: "committed" });
   const [parseError, setParseError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [differences, setDifferences] = useState<string[]>([]);
   const [isSaving, startSaving] = useTransition();
 
   async function handleFile(file: File) {
@@ -104,10 +105,11 @@ export function StartList({
     setSaveError(null);
     startSaving(async () => {
       const result = await saveStartList({ associationId, leagueId }, parsed);
-      if (result.fatalError) {
+      if ("fatalError" in result) {
         setSaveError(result.fatalError);
         return;
       }
+      setDifferences(result.differences);
       setStage({ name: "committed" });
     });
   }
@@ -135,6 +137,9 @@ export function StartList({
 
   return (
     <div className="flex flex-col gap-4">
+      {differences.length > 0 && (
+        <StoredDifferences differences={differences} />
+      )}
       {committed.length === 0 ? (
         <Dropzone onFile={handleFile} error={parseError} />
       ) : (
@@ -146,6 +151,23 @@ export function StartList({
           error={parseError}
         />
       )}
+    </div>
+  );
+}
+
+/** Where the file just imported differs from the stored athletes. */
+function StoredDifferences({ differences }: { differences: string[] }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+    >
+      <ul className="flex flex-col gap-1">
+        {differences.map((difference) => (
+          <li key={difference}>{difference}</li>
+        ))}
+      </ul>
+      <p>Stored athletes were not changed. Ask an Admin to correct them.</p>
     </div>
   );
 }

@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import type { ParsedEntryRow } from "@/lib/import/entry-row";
-import { parseAgeCategory } from "@/lib/import/age-category";
+import { genderText, parseAgeCategory } from "@/lib/import/age-category";
+import { storedDifferences } from "@/lib/import/stored-differences";
+import { loadAssociationAthletes } from "@/lib/leagues/association-athletes";
 import {
   alreadyOnStartListMessage,
   decideLateEntry,
@@ -111,17 +113,19 @@ async function leagueAssociationId(
   return data?.association_id ?? null;
 }
 
-export interface SaveStartListState {
-  saved?: number;
-  fatalError?: string;
-}
+export type SaveStartListState =
+  | { fatalError: string }
+  | {
+      /** Where the file differs from a stored athlete, a line for each. */
+      differences: string[];
+    };
 
 /**
  * Saves rows already parsed client-side (see components/leagues/start-list.tsx)
- * to the league's start list — the source file is finalized data from a third
- * party, so there's no server-side re-validation step, just
- * upsert-by-athlete-number. Nothing is deleted, so Late entries that aren't in
- * the file stay in place.
+ * to the league's start list. Entries are upserted by athlete number, and
+ * nothing is deleted, so Late entries that aren't in the file stay in place.
+ * Athletes are only ever added: a stored one keeps their name and gender
+ * (ADR 0002), and the Official is told where the file differs.
  */
 export async function saveStartList(
   league: LeagueRef,
@@ -130,6 +134,18 @@ export async function saveStartList(
   const { leagueId } = league;
   if (parsed.length === 0) {
     return { fatalError: "No rows to save." };
+  }
+
+  // Refused before anything is saved: the first of the two names would be
+  // stored, and an import can't correct it afterwards.
+  const athleteNos = new Set<number>();
+  for (const { row } of parsed) {
+    if (athleteNos.has(row.athleteNo)) {
+      return {
+        fatalError: `Athlete number ${row.athleteNo} is in the file more than once. Nothing was saved.`,
+      };
+    }
+    athleteNos.add(row.athleteNo);
   }
 
   const supabase = await createClient();
@@ -146,9 +162,17 @@ export async function saveStartList(
   }));
   const { error: athleteError } = await supabase
     .from("athlete")
-    .upsert(athletes);
+    .upsert(athletes, { ignoreDuplicates: true });
   if (athleteError) {
     return { fatalError: `Failed to save athletes: ${athleteError.message}` };
+  }
+
+  const { data: stored, error: storedError } = await loadAssociationAthletes(
+    supabase,
+    associationId,
+  );
+  if (storedError) {
+    return { fatalError: `Failed to check athletes: ${storedError.message}` };
   }
 
   const entries = parsed.map((p) => ({
@@ -167,7 +191,7 @@ export async function saveStartList(
   }
 
   revalidatePath(leagueAddress(league, "start-list"));
-  return { saved: parsed.length };
+  return { differences: storedDifferences(parsed, stored) };
 }
 
 export type AthleteAgeLookup =
@@ -411,7 +435,7 @@ export async function addLateEntry(
   if (decision.kind === "existing-athlete") {
     if (decision.gender !== ageCategory.gender) {
       return {
-        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age category.`,
+        error: `${decision.fullName} is stored as ${genderText(decision.gender)}. Choose a matching age category.`,
       };
     }
   } else {
@@ -572,7 +596,7 @@ export async function addReconcileLateEntries(
       return { error: `Choose an age category for #${athleteNo}.` };
     if (ageCategory.gender !== decision.gender) {
       return {
-        error: `${decision.fullName} is stored as ${decision.gender === "F" ? "female" : "male"}. Choose a matching age category.`,
+        error: `${decision.fullName} is stored as ${genderText(decision.gender)}. Choose a matching age category.`,
       };
     }
     entries.push({
