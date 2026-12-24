@@ -17,6 +17,7 @@ import {
   branchOf,
   ciFixesTried,
   ciState,
+  failedJobs,
   issueOf,
   MARKS,
   MAX_CI_FIXES,
@@ -136,8 +137,7 @@ function prepareFix(pr, issue) {
 
 /** The end of each failing job's log. A check run's id is also its job's id. */
 function failingOutput(checks) {
-  return checks
-    .filter((c) => !["success", "skipped", "neutral"].includes(c.conclusion))
+  return failedJobs(checks)
     .map((c) => {
       const log = ghText(
         "api",
