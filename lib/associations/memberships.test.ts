@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 
 import { associationsOf } from "@/lib/associations/memberships";
 
-// The same cases as supabase/tests/database/organization_member.test.sql.
+// The first three cases are also in organization_member.test.sql, for
+// private.is_association_member.
 
 const a = { id: 951, name: "Association A" };
 const b = { id: 952, name: "Association B" };
@@ -13,7 +14,7 @@ test("a Member of an Organization is a Member of its Association", () => {
   ).toEqual([{ id: 951, name: "Association A", isAdmin: false }]);
 });
 
-test("an Admin of one of its Organizations is Admin of the Association, which is listed once", () => {
+test("an Admin of one of its Organizations is Admin of the Association, whichever comes first", () => {
   const admin = { is_admin: true, organization: { association: a } };
   const member = { is_admin: false, organization: { association: a } };
   const expected = [{ id: 951, name: "Association A", isAdmin: true }];

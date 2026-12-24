@@ -72,12 +72,12 @@ CREATE OR REPLACE FUNCTION private.default_team_member_requires_member()
   SET search_path TO ''
   AS $function$
 begin
-  if not exists (
-    select 1
-    from public.organization_member m
-    join public.organization o on o.id = m.organization_id
-    where o.association_id = new.association_id and m.user_id = new.user_id
-  ) then
+  perform 1
+  from public.organization_member m
+  join public.organization o on o.id = m.organization_id
+  where o.association_id = new.association_id and m.user_id = new.user_id
+  for key share of m;
+  if not found then
     raise exception 'Only a Member of the association can be on its Default team'
       using errcode = '23503';
   end if;
@@ -141,12 +141,12 @@ CREATE OR REPLACE FUNCTION private.league_team_member_requires_member()
   SET search_path TO ''
   AS $function$
 begin
-  if not exists (
-    select 1
-    from public.league l
-    join public.organization_member m on m.organization_id = l.organization_id
-    where l.id = new.league_id and m.user_id = new.user_id
-  ) then
+  perform 1
+  from public.league l
+  join public.organization_member m on m.organization_id = l.organization_id
+  where l.id = new.league_id and m.user_id = new.user_id
+  for key share of m;
+  if not found then
     raise exception 'Only a Member of the organization that hosts the league can be on its team'
       using errcode = '23503';
   end if;

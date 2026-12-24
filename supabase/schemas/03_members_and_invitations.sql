@@ -39,7 +39,8 @@ revoke update, truncate on default_team_member from anon, authenticated;
 
 -- Only the Association's Members are on its Default team. Members belong to
 -- its Organizations, so two triggers do what a foreign key can't: this one
--- refuses anyone else, after RLS has let the writer in, and the next takes
+-- refuses anyone else, after RLS has let the writer in, and locks the
+-- membership so it can't be removed at the same moment. The next takes
 -- someone off when they leave the last of its Organizations.
 create function private.default_team_member_requires_member()
 returns trigger
@@ -48,12 +49,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not exists (
-    select 1
-    from public.organization_member m
-    join public.organization o on o.id = m.organization_id
-    where o.association_id = new.association_id and m.user_id = new.user_id
-  ) then
+  perform 1
+  from public.organization_member m
+  join public.organization o on o.id = m.organization_id
+  where o.association_id = new.association_id and m.user_id = new.user_id
+  for key share of m;
+  if not found then
     raise exception 'Only a Member of the association can be on its Default team'
       using errcode = '23503';
   end if;

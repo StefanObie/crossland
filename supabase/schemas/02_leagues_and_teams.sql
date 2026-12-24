@@ -438,7 +438,8 @@ create policy "Officials can write their leagues' audit log"
 -- membership, so there is no foreign key to organization_member; instead a
 -- check runs when an entry is added. Like a foreign key, it runs after RLS has
 -- let the writer in and sees every membership, so it tells nobody else who is
--- a Member.
+-- a Member. It also locks the membership, so someone being removed at the same
+-- moment can't end up on the team.
 create function private.league_team_member_requires_member()
 returns trigger
 language plpgsql
@@ -446,12 +447,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not exists (
-    select 1
-    from public.league l
-    join public.organization_member m on m.organization_id = l.organization_id
-    where l.id = new.league_id and m.user_id = new.user_id
-  ) then
+  perform 1
+  from public.league l
+  join public.organization_member m on m.organization_id = l.organization_id
+  where l.id = new.league_id and m.user_id = new.user_id
+  for key share of m;
+  if not found then
     raise exception 'Only a Member of the organization that hosts the league can be on its team'
       using errcode = '23503';
   end if;

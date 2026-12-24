@@ -90,8 +90,10 @@ create index organization_member_user_idx on organization_member (user_id);
 
 -- Whether the current user is a Member of the Association, or with
 -- as_admin, an Admin of it: they are when they are one in any of its
--- Organizations. The app follows the same rule in
--- lib/associations/memberships.ts; this one is the source of truth.
+-- Organizations. Who is a Member follows from Member in GLOSSARY.md. That an
+-- Organization Admin is also Association Admin only holds until those are two
+-- Roles (#97). associationsOf in lib/associations/memberships.ts repeats this
+-- rule, and both are tested with the same cases.
 create function private.is_association_member(target_association_id integer, as_admin boolean default false)
 returns boolean
 language sql

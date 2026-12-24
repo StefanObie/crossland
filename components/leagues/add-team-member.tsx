@@ -19,7 +19,7 @@ import { LEAGUE_ROLES, ROLE_LABEL, type LeagueRole } from "@/lib/access/roles";
 import type { TeamChangeResult } from "@/lib/associations/team-rows";
 
 /**
- * Adds someone to one League's team: a Member of the Association who isn't on
+ * Adds someone to one League's team: a Member of its Organization who isn't on
  * it yet, or anyone else by invitation to this League.
  */
 export function AddTeamMember({
@@ -30,7 +30,7 @@ export function AddTeamMember({
 }: {
   associationId: number;
   league: { id: number; name: string };
-  /** The Association's Members not on this League's team. */
+  /** The hosting Organization's Members not on this League's team. */
   candidates: { userId: string; email: string }[];
   setRole: (
     userId: string,

@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(48);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000095001', 'high-admin@organization.test'),
@@ -73,7 +73,8 @@ select throws_ok(
 
 ---------------------------------------------------------------------------
 -- A Member of one of its Organizations is a Member of the Association, and
--- an Admin of one is its Admin.
+-- an Admin of one is its Admin. associationsOf in
+-- lib/associations/memberships.ts is tested with the same cases.
 ---------------------------------------------------------------------------
 
 select ok(private.is_association_member(951, as_admin => true), 'an Admin of one Organization is Admin of the Association');
@@ -94,10 +95,31 @@ select ok(private.is_association_member(951), 'a Member of one Organization is a
 select ok(not private.is_association_member(951, as_admin => true), 'but not its Admin');
 select ok(not private.is_association_member(952), 'nor a Member of another Association');
 
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095002", "role": "authenticated", "email": "both@organization.test"}';
+select ok(
+  private.is_association_member(951, as_admin => true),
+  'an Admin of one Organization and ordinary Member of another is Admin of the Association'
+);
+
+-- "high-admin" joins Association B as an ordinary Member, for these three checks.
+reset role;
+insert into organization_member (organization_id, user_id) values
+  (9521, '00000000-0000-0000-0000-000000095001');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095001", "role": "authenticated", "email": "high-admin@organization.test"}';
+select ok(private.is_association_member(952), 'an Admin in one Association can be an ordinary Member of another');
+select ok(not private.is_association_member(952, as_admin => true), 'and isn''t its Admin');
+select ok(private.is_association_member(951, as_admin => true), 'while still Admin of the first');
+reset role;
+delete from organization_member
+where organization_id = 9521 and user_id = '00000000-0000-0000-0000-000000095001';
+set local role authenticated;
+
 ---------------------------------------------------------------------------
 -- Listing Members works on one Organization, for Admins only.
 ---------------------------------------------------------------------------
 
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095003", "role": "authenticated", "email": "high@organization.test"}';
 select is_empty(
   $$ select 1 from organization_members(9511) $$,
   'an ordinary Member can''t list an Organization''s Members'

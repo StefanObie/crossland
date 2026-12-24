@@ -8,8 +8,10 @@ export interface MyAssociation {
 /**
  * The Associations someone's memberships make them a Member of, by name.
  * They are a Member of an Association when they are one of any of its
- * Organizations, and its Admin when they are Admin of any. The source of
- * truth is private.is_association_member in the database.
+ * Organizations, and its Admin when they are Admin of any. The rule follows
+ * from Member in GLOSSARY.md, and its Admin half only holds until Association
+ * Admin is its own Role (#97). private.is_association_member repeats it, and
+ * both are tested with the same cases.
  */
 export function associationsOf(
   memberships: {
