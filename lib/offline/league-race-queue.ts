@@ -168,7 +168,9 @@ export async function syncPendingLeagueRaces(): Promise<void> {
       });
       // Closing a heat that was never started creates its row with no
       // start, and the upsert above leaves an existing row alone — so fill
-      // in a start the row doesn't have yet. First start still wins.
+      // in a start the row doesn't have yet. First start still wins. While
+      // the heat is Closed the database leaves the row as it is, with no
+      // error, so a start that syncs then stays on this phone only.
       let fillError = error;
       for (const row of error ? [] : rows) {
         const { error: updateError } = await supabase

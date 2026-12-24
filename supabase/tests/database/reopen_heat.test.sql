@@ -2,14 +2,14 @@
 -- saved together, or neither happens, and nothing else closes, reopens or
 -- deletes a Closed heat.
 --
--- Association A runs League 1, and its second Organization runs League 2.
--- Association B runs League 3. In League 1, heats 1 to 3 are Closed, heat 4 is
+-- Association A runs Leagues 1 and 4, and its second Organization runs League
+-- 2. Association B runs League 3. In League 1, heats 1 to 3 are Closed, heat 4 is
 -- running and heat 5 hasn't started.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(30);
 
 insert into association (id, name, sport) overriding system value values
   (841, 'Reopen Association', 'biathlon'),
@@ -23,7 +23,9 @@ insert into league (id, name, league_date, season, association_id, organization_
     (select id from organization where association_id = 841 and id <> 8412)),
   (842, 'League 2', '2027-02-01', 2027, 841, 8412),
   (843, 'League 3', '2027-02-01', 2027, 842,
-    (select id from organization where association_id = 842));
+    (select id from organization where association_id = 842)),
+  (844, 'League 4', '2027-02-08', 2027, 841,
+    (select id from organization where association_id = 841 and id <> 8412));
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000084101', 'official@reopen.test'),
@@ -33,7 +35,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000084105', 'no-team@reopen.test'),
   ('00000000-0000-0000-0000-000000084106', 'admin@reopen.test'),
   ('00000000-0000-0000-0000-000000084107', 'official-league-2@reopen.test'),
-  ('00000000-0000-0000-0000-000000084108', 'official-league-3@reopen.test');
+  ('00000000-0000-0000-0000-000000084108', 'official-league-3@reopen.test'),
+  ('00000000-0000-0000-0000-000000084109', 'official-league-4@reopen.test');
 
 insert into organization_member (organization_id, user_id, is_admin)
 select l.organization_id, m.user_id::uuid, m.is_admin
@@ -45,7 +48,8 @@ from (values
   (841, '00000000-0000-0000-0000-000000084105', false),
   (841, '00000000-0000-0000-0000-000000084106', true),
   (842, '00000000-0000-0000-0000-000000084107', false),
-  (843, '00000000-0000-0000-0000-000000084108', false)
+  (843, '00000000-0000-0000-0000-000000084108', false),
+  (844, '00000000-0000-0000-0000-000000084109', false)
 ) as m (league_id, user_id, is_admin)
 join league l on l.id = m.league_id;
 
@@ -55,7 +59,8 @@ insert into league_team_member (league_id, user_id, role) values
   (841, '00000000-0000-0000-0000-000000084103', 'placer'),
   (841, '00000000-0000-0000-0000-000000084104', 'caller'),
   (842, '00000000-0000-0000-0000-000000084107', 'official'),
-  (843, '00000000-0000-0000-0000-000000084108', 'official');
+  (843, '00000000-0000-0000-0000-000000084108', 'official'),
+  (844, '00000000-0000-0000-0000-000000084109', 'official');
 
 insert into league_race (league_id, run_heat, started_at, device_id, closed_at, closed_by) values
   (841, 1, '2027-02-01 08:00+00', 'dev', '2027-02-01 08:30+00', 'closer@reopen.test'),
@@ -202,6 +207,12 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000084105", 
 select throws_ok(
   $$ select public.reopen_heat(841, 2, 'reason') $$,
   '42501', 'Only an Official of the League can reopen a heat', 'a Member who isn''t on the League''s team can''t reopen a heat'
+);
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000084109", "role": "authenticated", "email": "official-league-4@reopen.test"}';
+select throws_ok(
+  $$ select public.reopen_heat(841, 2, 'reason') $$,
+  '42501', 'Only an Official of the League can reopen a heat', 'an Official of another League can''t reopen a heat'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000084107", "role": "authenticated", "email": "official-league-2@reopen.test"}';

@@ -303,7 +303,7 @@ set search_path = ''
 as $$
 declare
   actor text := coalesce((select auth.jwt() ->> 'email'), 'unknown');
-  closed record;
+  earlier_close record;
 begin
   if not private.has_league_role(target_league_id, 'official') then
     raise exception 'Only an Official of the League can reopen a heat'
@@ -316,7 +316,7 @@ begin
   end if;
 
   -- Locked, so two Officials reopening at once write one audit entry.
-  select r.closed_at, r.closed_by into closed
+  select r.closed_at, r.closed_by into earlier_close
   from public.league_race r
   where r.league_id = target_league_id and r.run_heat = target_run_heat
     and r.closed_at is not null
@@ -333,7 +333,7 @@ begin
   values (
     target_league_id, actor, 'league_race', 'reopen',
     jsonb_build_object('league_id', target_league_id, 'run_heat', target_run_heat,
-      'closed_at', closed.closed_at, 'closed_by', closed.closed_by),
+      'closed_at', earlier_close.closed_at, 'closed_by', earlier_close.closed_by),
     jsonb_build_object('league_id', target_league_id, 'run_heat', target_run_heat,
       'closed_at', null, 'closed_by', null),
     reason
