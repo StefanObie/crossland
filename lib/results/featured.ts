@@ -18,11 +18,13 @@ export interface FeaturedLeague {
 /**
  * The Featured league, or null when none qualifies. Read with no session, as
  * a visitor would. It changes when a League is added or its date arrives, so
- * a few minutes of caching is enough.
+ * it is read again every minute that someone visits. After a quiet time the
+ * stored home page is up to `expire` old, and a change to who may be featured
+ * has to show within an hour (#93): see getLeagueResults for the sum.
  */
 export async function getFeaturedLeague(): Promise<FeaturedLeague | null> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife({ stale: 5 * 60, revalidate: 60, expire: 30 * 60 });
 
   const supabase = createClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,

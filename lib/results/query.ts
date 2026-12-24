@@ -40,15 +40,20 @@ export function leagueResultsTag(leagueId: number): string {
  * so nothing here can see more than the anonymous function returns. Cached
  * until a heat is closed or reopened, the League's Visibility or slug
  * changes (see lib/results/actions.ts), or an entered athlete's age is
- * corrected or given on a Late entry (see lib/leagues/actions.ts); the hour is
- * only a safety net.
+ * corrected or given on a Late entry (see lib/leagues/actions.ts).
+ *
+ * Nothing expires it when the maintainer hides the Association's results or
+ * shows them again (#93), and that has to show within an hour. An answer can
+ * be kept three times over, so the times together stay under the hour: here
+ * (`revalidate`), in a stored page made from it (`expire`), and then in the
+ * visitor's browser (`stale`).
  */
 export async function getLeagueResults(
   slug: string,
 ): Promise<LeagueResults | null> {
   "use cache";
   cacheTag(resultsTag(slug));
-  cacheLife("hours");
+  cacheLife({ stale: 5 * 60, revalidate: 15 * 60, expire: 30 * 60 });
 
   const supabase = createClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
