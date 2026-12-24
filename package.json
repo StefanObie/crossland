@@ -12,6 +12,7 @@
     "typecheck:fast": "node node_modules/typescript-7/bin/tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "playwright test",
     "test:race-day": "playwright test e2e/race-day.spec.ts",
     "test:offline-capture": "playwright test e2e/offline-capture.spec.ts",
     "prepare": "husky",

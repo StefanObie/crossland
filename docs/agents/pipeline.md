@@ -53,6 +53,6 @@ The comment on the ticket gives its length, highest context and share of the pla
 
 - **Environment `agent`**, for `main` only: the secrets `CLAUDE_CODE_OAUTH_TOKEN` (lasts a year) and `AGENT_APP_PRIVATE_KEY`.
 - **Variables:** `AGENT_APP_CLIENT_ID`, `AGENT_BOT_NAME`, `AGENT_BOT_ID` and `AGENT_TRANSCRIPT_RECIPIENT`.
-- **Ruleset `main`:** only PRs with passing CI. The maintainer can merge without it, but not push past it.
+- **Ruleset `main`:** only PRs where "CI passed" succeeded. That is the one required check, and it needs every other job of the CI workflow, so a new job never changes the ruleset. The maintainer can merge without it, but not push past it.
 - **Ruleset `branches`:** apart from `main`, the app can write only to `agent/` and `agent-evidence`.
 - **Never set `ANTHROPIC_API_KEY`.** Claude would use it before the subscription, and bill it.
