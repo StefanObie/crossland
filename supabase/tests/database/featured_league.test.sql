@@ -5,6 +5,10 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(8);
 
+-- featured_league() uses South African time, so current_date must too. In UTC
+-- it is a day behind between midnight and 02:00 South African time.
+set local timezone = 'Africa/Johannesburg';
+
 -- Hide the local seed data so it can't be featured.
 update league set visibility = 'private', results_slug = null;
 
