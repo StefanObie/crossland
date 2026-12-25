@@ -24,7 +24,7 @@ A user who belongs to an Organization. A user can be a Member of several Organiz
 _Avoid_: User (when you mean someone inside an Organization), staff
 
 **Invitation**:
-An Organization Admin's offer by email for someone to become a Member of an Organization, optionally also naming a Role on the Default team or on one League's team. An Association Admin adds an Organization by inviting its first Organization Admin. A user who signs up without an Invitation creates their own Association, with one Organization of the same name, and becomes Admin of both. An Invitation names at most one Role, lasts 7 days, and an Admin can cancel it. An email has at most one open Invitation per Organization: sending again replaces it, and an email that is already a Member can't be invited.
+An Organization Admin's offer by email for someone to become a Member of an Organization, optionally also naming a Role on the Default team or on one League's team. An Association Admin adds an Organization by inviting its first Organization Admin, and can also invite someone to be an Association Admin, which makes them a Member of nothing. A user who signs up without an Invitation creates their own Association, with one Organization of the same name, and becomes Admin of both. An Invitation names at most one Role, lasts 7 days, and an Admin can cancel it. An email has at most one open Invitation per Organization, and one to be Association Admin per Association: sending again replaces it, and an email that already is what it would be invited to be can't be invited.
 _Avoid_: Invite code (the old shared signup code, which Organizations replace)
 
 **Invitation link**:
