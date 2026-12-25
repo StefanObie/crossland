@@ -87,7 +87,7 @@ CI runs each of these checks with the same command:
 
 The last job, "CI passed", succeeds only when every other job did, and is the only check a PR into `main` needs. Add a new job to its `needs`.
 
-The browser tests are the `*.spec.ts` files in `e2e/`, and CI runs a new one by itself. `npm run test:browser` runs them all, one after another. `npm run test:race-day` and `npm run test:offline-capture` run a single one. They need local Supabase running with its seed data, and `.env.local`. Each command builds the app, starts it on port 3100, uses it with [Playwright](https://playwright.dev) and stops it again, so run one command at a time. They need a browser once: `npx playwright install chromium`.
+The browser tests are the `*.spec.ts` files in `e2e/`, and CI runs a new one by itself, divided over two machines. `npm run test:browser` runs them all, one after another. `npm run test:race-day` and `npm run test:offline-capture` run a single one. They need local Supabase running with its seed data, and `.env.local`. Each command builds the app, starts it on port 3100, uses it with [Playwright](https://playwright.dev) and stops it again, so run one command at a time. They need a browser once: `npx playwright install chromium`.
 
 - **Race day** leaves a Public League named "Race day" and a number in the local database, dated today, with athletes 90101 to 90103.
 - **Offline capture** uses League 1's run heat 3, which hasn't started in the seed data. Before and after, it deletes every capture and the start of that heat from the local database.

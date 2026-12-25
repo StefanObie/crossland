@@ -117,11 +117,17 @@ jobs:
       - run: npm run build
 
   browser-tests:
-    name: Browser tests
+    name: Browser tests ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    # Over this, split it with Playwright's --shard, which still picks up new
-    # files by itself.
-    timeout-minutes: 5
+    # Each shard has its own machine and database. Playwright divides whole
+    # files over them, so when this gets slow, add a shard and split the longest
+    # file if there are fewer files than shards.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    # Only to stop a job that hangs.
+    timeout-minutes: 10
     steps:
       - name: Keep Supabase's ports free
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
@@ -134,8 +140,9 @@ jobs:
       - run: npx playwright install --only-shell chromium
       - run: npm run db:start
       - run: npm run env:local
-      # Every *.spec.ts in e2e/. It builds the app itself, once.
-      - run: npm run test:browser -- --reporter=list,html
+      # This shard's part of every *.spec.ts in e2e/. It builds the app itself,
+      # once.
+      - run: npm run test:browser -- --reporter=list,html --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           PLAYWRIGHT_HTML_OPEN: never
       # Anyone can download it. It holds only invented athletes and the default
@@ -143,7 +150,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-tests-report
+          name: browser-tests-report-${{ matrix.shard }}
           path: playwright-report
           retention-days: 7
           if-no-files-found: ignore

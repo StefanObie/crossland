@@ -141,6 +141,8 @@ function failingOutput(checks) {
     .map((c) => {
       const log = ghText(
         "api",
+        // Without it, gh refuses a log that holds colour codes.
+        "--allow-escape-sequences",
         `repos/${process.env.GITHUB_REPOSITORY}/actions/jobs/${c.id}/logs`,
       )
         .replace(/^\S+Z /gm, "")
