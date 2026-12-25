@@ -60,6 +60,12 @@ test.describe("Timer screen", () => {
       expect(heatStarts()).toBe(0);
     });
 
+    // The start of the heat, and four times of which one was undone.
+    const notSent = phone.getByRole("status").filter({ hasText: "not sent" });
+    await test.step("The screen says what hasn't been sent", async () => {
+      await expect(notSent).toHaveText("5 not sent yet");
+    });
+
     await test.step("The signal returns", async () => {
       await reconnect(phone, "time_capture");
       await expect.poll(timeCaptures).toEqual([
@@ -69,6 +75,7 @@ test.describe("Timer screen", () => {
         [3, third, "finish", "active"],
       ]);
       await expect.poll(heatStarts).toBe(1);
+      await expect(notSent).toBeHidden();
     });
 
     await test.step("A capture that had arrived is voided offline", async () => {

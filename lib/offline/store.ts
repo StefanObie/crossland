@@ -2,7 +2,8 @@
  * Everything the phone keeps and sends from the Capture screens: times,
  * positions, heat starts and Operator notes. It is on the phone before anything
  * is sent (ADR 0011), and while any Capture screen is open, all of it is sent,
- * whatever its heat. A screen never deals with sending.
+ * whatever its heat. A screen never deals with sending: it can only show how
+ * much still waits.
  */
 
 import Dexie, { type DexieOptions, type Table } from "dexie";
@@ -27,6 +28,7 @@ import {
   type TimeCapture,
 } from "@/lib/offline/race-captures";
 import { createSender } from "@/lib/offline/sender";
+import { createUnsentCount } from "@/lib/offline/unsent-count";
 
 /** What the phone asks of the server. */
 export interface Server extends HeatServer {
@@ -69,7 +71,14 @@ export function createOfflineStore(
   const heatStarts = createHeatStarts(db.starts, server, sender);
   const notes = createOperatorNotes(db.notes, server.addNotes, sender);
 
-  return { times, positions, heatStarts, notes };
+  const watchUnsent = createUnsentCount([
+    db.times,
+    db.positions,
+    db.starts,
+    db.notes,
+  ]);
+
+  return { times, positions, heatStarts, notes, watchUnsent };
 }
 
 export type OfflineStore = ReturnType<typeof createOfflineStore>;

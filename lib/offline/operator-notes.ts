@@ -4,6 +4,7 @@ import type { CaptureScreen } from "@/lib/capture/operator-note";
 import { getDeviceId } from "@/lib/offline/device-id";
 import { newId } from "@/lib/offline/ids";
 import { pushRows } from "@/lib/offline/push-rows";
+import { unsent, type SendState } from "@/lib/offline/send-state";
 import { oneAtATime, type Sender } from "@/lib/offline/sender";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -14,9 +15,8 @@ export type OperatorNote = Omit<
 >;
 
 /** A note as the phone stores it. */
-export interface StoredNote {
+export interface StoredNote extends SendState {
   id: string;
-  sent: 0 | 1;
   note: OperatorNote;
 }
 
@@ -35,10 +35,10 @@ export function createOperatorNotes(
   sender: Sender,
 ) {
   const sendUnsent = oneAtATime(async () => {
-    const unsent = await table.where("sent").equals(0).toArray();
-    if (unsent.length === 0) return;
+    const waiting = await table.where("sent").equals(0).toArray();
+    if (waiting.length === 0) return;
     const arrived = await pushRows(
-      unsent.map((stored) => stored.note),
+      waiting.map((stored) => stored.note),
       send,
     );
     await table.bulkUpdate(
@@ -73,7 +73,11 @@ export function createOperatorNotes(
         device_id: getDeviceId(),
         created_at: new Date().toISOString(),
       };
-      await table.put({ id: note.id, sent: 0, note });
+      await table.put({
+        id: note.id,
+        ...unsent(),
+        note,
+      });
       sender.sendNow();
     },
   };

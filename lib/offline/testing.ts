@@ -3,6 +3,7 @@
  * server that can be slow or fail. Each test file calls `setUpFakePhone`.
  */
 
+import Dexie from "dexie";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 
@@ -17,9 +18,13 @@ export type AnyCapture = TimeCapture | PositionCapture;
 let openScreens: { close: () => void }[] = [];
 
 export function setUpFakePhone() {
+  // Dexie only watches a store for changes when it finds storage of its own,
+  // even though each phone here brings another.
+  Dexie.dependencies.indexedDB = new IDBFactory();
+
   beforeEach(() => {
-    // Only the timer that sends again: the phone's storage needs the others.
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    // Not the timers that the phone's storage needs.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.stubGlobal("window", new EventTarget());
     vi.stubGlobal("document", new EventTarget());
     vi.stubGlobal("localStorage", { getItem: () => "test-phone" });
@@ -304,6 +309,14 @@ export function openHeatStart(
   };
   openScreens.push(screen);
   return screen;
+}
+
+/** The count of what hasn't been sent, as a Capture screen shows it. */
+export function watchUnsent(store: OfflineStore) {
+  const shown: number[] = [];
+  const close = store.watchUnsent((count) => shown.push(count));
+  openScreens.push({ close });
+  return { shown: () => shown.at(-1) ?? 0, everShown: () => shown, close };
 }
 
 export function press(
