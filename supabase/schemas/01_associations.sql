@@ -255,11 +255,12 @@ as $$
 $$;
 
 -- Whether the current user belongs to the Association, or with as_admin, is an
--- Admin of it of either kind: an Association Admin, who need not be a Member,
--- or an Organization Admin of any of its Organizations (keeping one
--- Organization's Admin out of another isn't built). Role in GLOSSARY.md names
--- the Roles. associationsOf in lib/associations/memberships.ts repeats this
--- rule, and both are tested with the same cases.
+-- Admin in it of either kind: an Association Admin, who need not be a Member,
+-- or an Organization Admin of any of its Organizations. Only for what the
+-- Organizations share, such as athletes: what belongs to one of them asks
+-- is_organization_member below. Role in GLOSSARY.md names the Roles.
+-- associationsOf in lib/associations/memberships.ts repeats this rule, and both
+-- are tested with the same cases.
 create function private.is_association_member(target_association_id integer, as_admin boolean default false)
 returns boolean
 language sql
@@ -278,11 +279,11 @@ as $$
     );
 $$;
 
--- Whether the current user may manage the Organization's Members, Invitations
--- and Default team: an Association Admin of its Association may, and so may an
--- Organization Admin of any of the Association's Organizations. False for an
--- Organization that doesn't exist.
-create function private.can_manage_members(target_organization_id integer)
+-- Whether the current user belongs to the Organization, or with as_admin, is
+-- its Organization Admin. An Association Admin of its Association counts as
+-- both, without being a Member there. An Admin of another Organization in the
+-- Association doesn't (#98). False for an Organization that doesn't exist.
+create function private.is_organization_member(target_organization_id integer, as_admin boolean default false)
 returns boolean
 language sql
 stable
@@ -292,8 +293,26 @@ as $$
   select exists (
     select 1 from public.organization o
     where o.id = target_organization_id
-      and private.is_association_member(o.association_id, as_admin => true)
+      and private.is_association_admin(o.association_id)
+  )
+  or exists (
+    select 1 from public.organization_member m
+    where m.organization_id = target_organization_id
+      and m.user_id = (select auth.uid())
+      and (m.is_admin or not as_admin)
   );
+$$;
+
+-- Whether the current user may manage the Organization's Members, Invitations
+-- and Default team: its Admins of either kind may.
+create function private.can_manage_members(target_organization_id integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_organization_member(target_organization_id, as_admin => true);
 $$;
 
 -- An Organization's Members with their emails, for Admins to manage them and
@@ -391,13 +410,14 @@ create policy "Members can read their associations' Association Admins"
   to authenticated
   using (private.is_association_member(association_id));
 
-create policy "Members can read their associations' memberships"
+-- An Association Admin reads those of every Organization in the Association.
+create policy "Members can read their organizations' memberships"
   on organization_member for select
   to authenticated
   using (
     organization_id in (
       select o.id from public.organization o
-      where private.is_association_member(o.association_id)
+      where private.is_organization_member(o.id)
     )
   );
 

@@ -150,7 +150,7 @@ end;
 $$;
 
 -- League teams (#32). A Member has no access to a League unless they're on
--- its team or are an Admin, of either kind, of its Association. Each row is one Role held
+-- its team or are an Admin, of either kind, of its Organization. Each row is one Role held
 -- by one Member; a Member holding several Roles has several rows. Removing
 -- a Role ends its row (ended_at) rather than deleting it, so the team's
 -- history is kept, and a row once ended stays ended: giving the Role back
@@ -243,8 +243,24 @@ as $$
   select required is null or held = required or held = 'official';
 $$;
 
+-- Whether the current user is an Admin, of either kind, of the Organization
+-- that hosts the League. False for a League that doesn't exist.
+create function private.is_league_admin(target_league_id integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.league l
+    where l.id = target_league_id
+      and private.is_organization_member(l.organization_id, as_admin => true)
+  );
+$$;
+
 -- Whether the current user holds at least min_role on the League: an
--- Admin of its Association, or on its team with a Role that covers
+-- Admin of its Organization, or on its team with a Role that covers
 -- min_role. With no min_role, whether they hold any Role there, which is
 -- what it takes to read the League at all. False for a League that
 -- doesn't exist.
@@ -258,20 +274,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (
-    select 1 from public.league l
-    where l.id = target_league_id
-      and (
-        private.is_association_member(l.association_id, as_admin => true)
-        or exists (
-          select 1 from public.league_team_member t
-          where t.league_id = l.id
-            and t.user_id = (select auth.uid())
-            and t.ended_at is null
-            and private.role_covers(t.role, min_role)
-        )
-      )
-  );
+  select private.is_league_admin(target_league_id)
+    or exists (
+      select 1 from public.league_team_member t
+      where t.league_id = target_league_id
+        and t.user_id = (select auth.uid())
+        and t.ended_at is null
+        and private.role_covers(t.role, min_role)
+    );
 $$;
 
 -- Whether the current user held at least min_role on the League at the
@@ -304,7 +314,7 @@ as $$
 $$;
 
 -- Whether the current user holds at least min_role on any League of the
--- Association (or is its Admin). Athletes belong to the Association
+-- Association, or is Admin of any of its Organizations. Athletes belong to the Association
 -- rather than one League (ADR 0002), so this is what their rules use.
 create function private.has_association_role(
   target_association_id integer,
@@ -337,7 +347,7 @@ $$;
 -- Association Admin changes or deletes a stored athlete (ADR 0002,
 -- private.is_association_admin).
 
--- The Admin check reads the row's own association_id rather than going
+-- The Admin check reads the row's own organization_id rather than going
 -- through has_league_role, which looks the League up and so can't see a
 -- League inserted by the same statement: creating one and reading it back
 -- (insert ... returning) would otherwise fail.
@@ -345,27 +355,27 @@ create policy "Team members can read their leagues"
   on league for select
   to authenticated
   using (
-    private.is_association_member(association_id, as_admin => true)
+    private.is_organization_member(organization_id, as_admin => true)
     or private.has_league_role(id)
   );
 
 create policy "Admins can create leagues"
   on league for insert
   to authenticated
-  with check (private.is_association_member(association_id, as_admin => true));
+  with check (private.is_organization_member(organization_id, as_admin => true));
 
 create policy "Admins can update leagues"
   on league for update
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true))
-  with check (private.is_association_member(association_id, as_admin => true));
+  using (private.is_organization_member(organization_id, as_admin => true))
+  with check (private.is_organization_member(organization_id, as_admin => true));
 
 create policy "Admins can delete leagues"
   on league for delete
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true));
+  using (private.is_organization_member(organization_id, as_admin => true));
 
--- Admins manage every League team in their Association. There's no
+-- Admins manage every League team in their Organization. There's no
 -- delete: removing a Role ends its entry (see league_team_member above).
 create policy "Team members can read their leagues' teams"
   on league_team_member for select
@@ -375,13 +385,13 @@ create policy "Team members can read their leagues' teams"
 create policy "Admins can add to league teams"
   on league_team_member for insert
   to authenticated
-  with check (private.is_association_member(association_id, as_admin => true));
+  with check (private.is_league_admin(league_id));
 
 create policy "Admins can end league team entries"
   on league_team_member for update
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true))
-  with check (private.is_association_member(association_id, as_admin => true));
+  using (private.is_league_admin(league_id))
+  with check (private.is_league_admin(league_id));
 
 revoke delete, truncate on league_team_member from anon, authenticated;
 
@@ -449,16 +459,36 @@ create trigger league_team_member_audit
   for each row execute function private.audit_league_team_change();
 
 -- Nothing edits or removes an audit row once it's written. A League's rows
--- are read by its Officials, and an Association's own rows by its Admins.
+-- are read by its Officials.
 create policy "Officials can read their leagues' audit log"
   on audit_log for select
   to authenticated
   using (private.has_league_role(league_id, 'official'));
 
-create policy "Admins can read their associations' audit log"
+-- An entry that names an Organization is read by that Organization's Admins,
+-- and any other entry of the Association by the Admins of all its
+-- Organizations. The exception is an entry about a Member, a Default team or
+-- an Invitation that names none: it is older than #95 and #96, or about an
+-- Invitation to be Association Admin. Once there is a second Organization,
+-- only an Association Admin reads those, because nothing says whose they are.
+create policy "Admins can read their organizations' audit log"
   on audit_log for select
   to authenticated
-  using (private.is_association_member(association_id, as_admin => true));
+  using (
+    private.is_association_admin(association_id)
+    or private.is_organization_member(organization_id, as_admin => true)
+    or (
+      organization_id is null
+      and private.is_association_member(association_id, as_admin => true)
+      and (
+        entity not in ('member', 'default_team', 'invitation')
+        or (
+          select count(*) from public.organization o
+          where o.association_id = audit_log.association_id
+        ) = 1
+      )
+    )
+  );
 
 create policy "Officials can write their leagues' audit log"
   on audit_log for insert

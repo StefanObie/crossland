@@ -3,6 +3,7 @@
 -- Association A has two Organizations, Fictional High and Imaginary Club.
 -- "both" is a Member of both and Admin of Fictional High only. "high" is a
 -- Member of Fictional High only, and "club" the Admin of Imaginary Club.
+-- "association-admin" is Association Admin and a Member of neither.
 -- Association B has one Organization, with its own Admin. One more user
 -- belongs to nothing.
 
@@ -17,11 +18,14 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000095003', 'high@organization.test'),
   ('00000000-0000-0000-0000-000000095004', 'club@organization.test'),
   ('00000000-0000-0000-0000-000000095005', 'admin-b@organization.test'),
-  ('00000000-0000-0000-0000-000000095006', 'nobody@organization.test');
+  ('00000000-0000-0000-0000-000000095006', 'nobody@organization.test'),
+  ('00000000-0000-0000-0000-000000095007', 'association-admin@organization.test');
 
 insert into association (id, name, sport) overriding system value values
   (951, 'Association A', 'biathlon'),
   (952, 'Association B', 'biathlon');
+insert into association_admin (association_id, user_id) values
+  (951, '00000000-0000-0000-0000-000000095007');
 
 -- Swapped for ones with known ids.
 delete from organization where association_id in (951, 952);
@@ -50,7 +54,7 @@ insert into league (id, association_id, organization_id, name, league_date, seas
 ---------------------------------------------------------------------------
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095001", "role": "authenticated", "email": "high-admin@organization.test"}';
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095007", "role": "authenticated", "email": "association-admin@organization.test"}';
 
 select lives_ok(
   $$ insert into league_team_member (league_id, user_id, role) values
@@ -77,16 +81,18 @@ select throws_ok(
 -- lib/associations/memberships.ts is tested with the same cases.
 ---------------------------------------------------------------------------
 
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095001", "role": "authenticated", "email": "high-admin@organization.test"}';
+
 select ok(private.is_association_member(951, as_admin => true), 'an Admin of one Organization is Admin of the Association');
 select results_eq(
   $$ select name from league order by name $$,
-  $$ values ('Club League'), ('High League') $$,
-  'and reads the Leagues of every Organization in it'
+  $$ values ('High League') $$,
+  'but reads the Leagues of their own Organization only'
 );
 select results_eq(
   $$ select organization_id, count(*)::int from organization_member group by 1 order by 1 $$,
-  $$ values (9511, 3), (9512, 2) $$,
-  'and the memberships of every Organization in it, but none of another Association'
+  $$ values (9511, 3) $$,
+  'and its memberships only'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095003", "role": "authenticated", "email": "high@organization.test"}';
@@ -142,14 +148,11 @@ select results_eq(
        ('both@organization.test', true),
        ('high-admin@organization.test', true),
        ('high@organization.test', false) $$,
-  'an Admin lists the Members of one Organization'
+  'an Admin lists the Members of their Organization, each with the Admin flag held there'
 );
-select results_eq(
-  $$ select email, is_admin from organization_members(9512) $$,
-  $$ values
-       ('both@organization.test', false),
-       ('club@organization.test', true) $$,
-  'and of the other, each with the Admin flag held there'
+select is_empty(
+  $$ select 1 from organization_members(9512) $$,
+  'but not of another, where they are an ordinary Member'
 );
 
 ---------------------------------------------------------------------------
@@ -215,7 +218,7 @@ select throws_ok(
 
 reset role;
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095001", "role": "authenticated", "email": "high-admin@organization.test"}';
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095007", "role": "authenticated", "email": "association-admin@organization.test"}';
 
 select throws_ok(
   $$ select public.set_member_admin(9512, '00000000-0000-0000-0000-000000095004', false) $$,

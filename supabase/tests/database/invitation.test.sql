@@ -342,7 +342,7 @@ select is(
 
 ---------------------------------------------------------------------------
 -- A second Organization in Association A, with its own League. Admin A is
--- Admin of the first one only, and "member" is a Member of the first.
+-- now Association Admin too, and "member" is a Member of the first.
 ---------------------------------------------------------------------------
 
 insert into organization (id, association_id, name) overriding system value values
@@ -351,6 +351,8 @@ insert into league (id, association_id, organization_id, name, league_date, seas
   (9903, 901, 9012, 'Club League', '2026-10-08', 2026);
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000e00c5', 'both@invite.test');
+insert into association_admin (association_id, user_id) values
+  (901, '00000000-0000-0000-0000-0000000e000a');
 
 set local role service_role;
 
@@ -399,7 +401,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000e000a", 
 select results_eq(
   $$ select organization_id, email from invitation where accepted_at is null and cancelled_at is null and expires_at > now() order by 1, 2 $$,
   $$ values (9011, 'both@invite.test'), (9012, 'both@invite.test'), (9012, 'member@invite.test') $$,
-  'an Admin reads the open Invitations of every Organization in their Association'
+  'an Association Admin reads the open Invitations of every Organization in their Association'
 );
 
 -- The test's own copy of the id, since the others can't read it.
