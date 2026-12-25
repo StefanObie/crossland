@@ -439,7 +439,9 @@ create trigger organization_member_keep_last_admin
   before update or delete on organization_member
   for each row execute function private.keep_last_admin();
 
--- An Association never loses its last Association Admin: the database refuses
+-- An Association never loses its last Association Admin (Association Admin in
+-- GLOSSARY.md; LAST_ASSOCIATION_ADMIN in lib/associations/last-association-admin.ts
+-- tells the user): the database refuses
 -- to remove or replace the only one, however the change is made, including by
 -- deleting their account. A Role going because the Association itself is being
 -- deleted is not a loss. It locks the Association first, so that two removals

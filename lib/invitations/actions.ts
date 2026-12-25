@@ -36,7 +36,7 @@ export async function sendInvitation(
     return { error: "Choose a team." };
   }
 
-  return send(
+  return storeAndEmail(
     formData,
     organization.associationId,
     { id: organization.id, role, leagueId },
@@ -73,7 +73,7 @@ export async function inviteAssociationAdmin(
   _prevState: SendInvitationState,
   formData: FormData,
 ): Promise<SendInvitationState> {
-  return send(formData, associationId, null, async (supabase) => {
+  return storeAndEmail(formData, associationId, null, async (supabase) => {
     const { data: association, error } = await supabase
       .from("association")
       .select("name")
@@ -94,7 +94,7 @@ export async function inviteAssociationAdmin(
  * If the email can't be sent, the Invitation is cancelled again so no
  * unsent link sits open.
  */
-async function send(
+async function storeAndEmail(
   formData: FormData,
   associationId: number,
   organization: {

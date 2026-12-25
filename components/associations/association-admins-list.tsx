@@ -79,8 +79,8 @@ export function AssociationAdminsList({
                   </AlertDialogTitle>
                   <AlertDialogDescription>
                     {row.isYou
-                      ? "You stay a member of any organization you belong to, but only an Association Admin can invite you as one again."
-                      : "They stay a member of any organization they belong to, with their team roles."}
+                      ? "You stay a member of any organization you belong to, but only an Association Admin can invite you as one again. Open invitations you sent for this role are cancelled."
+                      : "They stay a member of any organization they belong to, with their team roles. Open invitations they sent for this role are cancelled."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

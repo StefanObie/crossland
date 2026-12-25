@@ -48,6 +48,14 @@ declare
   target_association_id integer;
   applied_league_id integer;
 begin
+  -- One to be Association Admin locks the Association before the Invitation,
+  -- in the same order as send_invitation and remove_association_admin.
+  perform 1 from public.association a
+  where a.id = (
+    select i.association_id from public.invitation i where i.secret_hash = secret_hash_in
+  )
+  for no key update;
+
   select * into target
   from public.invitation i
   where i.secret_hash = secret_hash_in
@@ -239,6 +247,23 @@ begin
       'email', (select u.email from auth.users u where u.id = removed_user_id)
     )
   );
+
+  with cancelled as (
+    update public.invitation i
+    set cancelled_at = now()
+    where i.association_id = target_association_id
+      and i.invited_by = removed_user_id
+      and i.accepted_at is null
+      and i.cancelled_at is null
+    returning i.*
+  )
+  insert into public.audit_log (association_id, actor, entity, action, before)
+  select
+    target_association_id,
+    coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+    'invitation', 'invitation.cancelled',
+    jsonb_build_object('email', c.email, 'role', 'association_admin')
+  from cancelled c;
 end;
 $function$;
 
@@ -264,16 +289,24 @@ declare
   target_association_id integer := coalesce(invited_association_id, (
     select o.association_id from public.organization o where o.id = target_organization_id
   ));
-  inviter_is_association_admin boolean := exists (
-    select 1 from public.association_admin a
-    where a.association_id = target_association_id and a.user_id = inviter_id
-  );
+  inviter_is_association_admin boolean;
   existing public.invitation;
   sent public.invitation;
 begin
   if num_nonnulls(target_organization_id, invited_association_id) <> 1 then
     raise exception 'An invitation is to one organization or one association' using errcode = '22023';
   end if;
+
+  -- Takes turns with accepting one and with removing an Association Admin, so
+  -- the checks below see who is one after the wait. See remove_association_admin.
+  perform 1 from public.association a
+  where a.id = invited_association_id
+  for no key update;
+  inviter_is_association_admin := exists (
+    select 1 from public.association_admin a
+    where a.association_id = target_association_id and a.user_id = inviter_id
+  );
+
   if invited_association_id is not null and not inviter_is_association_admin then
     raise exception 'Only an Association Admin can invite Association Admins' using errcode = '42501';
   end if;

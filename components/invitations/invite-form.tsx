@@ -91,7 +91,7 @@ export function InviteForm({
           </select>
           <FieldDescription>
             Only used when you choose a role. They can&apos;t be invited as an
-            Admin.
+            Organization Admin.
           </FieldDescription>
         </Field>
       )}

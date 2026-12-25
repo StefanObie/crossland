@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(59);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000010001', 'admin@admins.test'),
@@ -298,6 +298,22 @@ select results_eq(
 -- Removing the Role.
 ---------------------------------------------------------------------------
 
+-- "second" could otherwise come back through a link they sent themselves.
+set local role service_role;
+select lives_ok(
+  $$ select public.send_invitation(null, 'second-again@admins.test', null, null, 'hash-back', '00000000-0000-0000-0000-000000010002', 1001) $$,
+  'the one about to be removed invites another email'
+);
+select lives_ok(
+  $$ select public.send_invitation(null, 'kept@admins.test', null, null, 'hash-kept', '00000000-0000-0000-0000-000000010001', 1001) $$,
+  'and so does the other'
+);
+select lives_ok(
+  $$ select public.send_invitation(10011, 'club@admins.test', null, null, 'hash-club', '00000000-0000-0000-0000-000000010002') $$,
+  'the one about to be removed also invites to an Organization'
+);
+reset role;
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000010001", "role": "authenticated", "email": "admin@admins.test"}';
 select throws_ok(
@@ -316,6 +332,13 @@ select results_eq(
 );
 
 reset role;
+select results_eq(
+  $$ select secret_hash from invitation
+      where accepted_at is null and cancelled_at is null and secret_hash in ('hash-back', 'hash-kept', 'hash-club')
+      order by 1 $$,
+  $$ values ('hash-club'), ('hash-kept') $$,
+  'the open Invitations they sent to be Association Admin are cancelled, and no others'
+);
 select results_eq(
   $$ select organization_id, is_admin from organization_member where user_id = '00000000-0000-0000-0000-000000010002' $$,
   $$ values (10011, false) $$,
@@ -365,11 +388,15 @@ select results_eq(
        ('association_admin.removed', 'admin@admins.test', 'second@admins.test', null),
        ('invitation.accepted', 'invitee@admins.test', 'invitee@admins.test', 'association_admin'),
        ('invitation.accepted', 'member@admins.test', 'member@admins.test', 'association_admin'),
+       ('invitation.cancelled', 'admin@admins.test', 'kept@admins.test', 'association_admin'),
        ('invitation.cancelled', 'admin@admins.test', 'organization-admin@admins.test', 'association_admin'),
+       ('invitation.cancelled', 'admin@admins.test', 'second-again@admins.test', 'association_admin'),
        ('invitation.replaced', 'second@admins.test', 'invitee@admins.test', 'association_admin'),
        ('invitation.sent', 'admin@admins.test', 'invitee@admins.test', 'association_admin'),
+       ('invitation.sent', 'admin@admins.test', 'kept@admins.test', 'association_admin'),
        ('invitation.sent', 'admin@admins.test', 'member@admins.test', 'association_admin'),
-       ('invitation.sent', 'admin@admins.test', 'organization-admin@admins.test', 'association_admin') $$,
+       ('invitation.sent', 'admin@admins.test', 'organization-admin@admins.test', 'association_admin'),
+       ('invitation.sent', 'second@admins.test', 'second-again@admins.test', 'association_admin') $$,
   'each invite, replacement, cancel, accept and removal is in the audit log'
 );
 select is_empty(
