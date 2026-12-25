@@ -68,7 +68,7 @@ export async function createLeague(
     slug = defaultSlug(organization.name, name, attempt);
     const result = await supabase
       .from("league")
-      // RLS only lets an Admin of the association insert this. The database
+      // RLS only lets an Admin of the organization insert this. The database
       // gives it the association's only Organization, and refuses it when
       // there are more (private.choose_league_organization).
       .insert({

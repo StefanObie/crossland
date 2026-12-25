@@ -8,8 +8,9 @@
 
 import { Constants, type Database } from "@/lib/supabase/database.types";
 
-/** A Role held on a League's team. Admin isn't one: either kind of Admin
- * covers every League in the Association. */
+/** A Role held on a League's team. Admin isn't one: an Organization
+ * Admin covers every League of their Organization, and an Association Admin
+ * every League in the Association. */
 export type LeagueRole = Database["public"]["Enums"]["league_role"];
 
 export const LEAGUE_ROLES: readonly LeagueRole[] =
@@ -41,7 +42,7 @@ export type LeagueScreen =
   | "results";
 
 // The least a Member needs to use each screen. "admin" is only met by an
-// Organization Admin or Association Admin in the League's Association.
+// Admin of the League's Organization or an Association Admin.
 const REQUIRED: Record<LeagueScreen, LeagueRole | "admin"> = {
   "start-list": "official",
   timer: "timekeeper",

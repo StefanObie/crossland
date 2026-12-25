@@ -3,7 +3,7 @@
 -- Association A has an Admin, an Official, a Timekeeper and one more
 -- Member on no team. Association B has its own Admin. Each block below
 -- acts as one of them. Both have one Organization, until the last block adds
--- a second one to Association A.
+-- a second one to Association A and makes its Admin Association Admin.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -244,6 +244,8 @@ insert into organization (id, association_id, name) overriding system value valu
   (9012, 901, 'Imaginary Club');
 insert into organization_member (organization_id, user_id, is_admin) values
   (9012, '00000000-0000-0000-0000-0000000000e1', false);
+insert into association_admin (association_id, user_id) values
+  (901, '00000000-0000-0000-0000-00000000000a');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated", "email": "association-admin@default.test"}';

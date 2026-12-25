@@ -3,7 +3,8 @@
 -- Association A has an Admin and a plain Member; Association B has an
 -- Admin; one more user belongs to no Association. Every Association starts
 -- with one Organization of its own name. Association A gets a second one
--- halfway through, which nobody can do from the browser yet.
+-- halfway through, which nobody can do from the browser yet, and its Admin
+-- becomes Association Admin.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -165,6 +166,8 @@ reset role;
 
 insert into organization (id, association_id, name) overriding system value values
   (979, 971, 'Fictional High');
+insert into association_admin (association_id, user_id) values
+  (971, '00000000-0000-0000-0000-00000000000a');
 
 select lives_ok(
   $$ insert into organization (association_id, name) values (972, 'Fictional High') $$,
@@ -219,7 +222,7 @@ select is_empty(
 );
 select throws_ok(
   $$ insert into league (name, league_date, season, association_id, organization_id) values ('Sneaky', '2026-03-01', 2026, 972, 979) $$,
-  '23503', null, 'a League can''t belong to an Organization of another Association'
+  '42501', null, 'B''s Admin can''t create a League for an Organization of another Association'
 );
 select throws_ok(
   $$ insert into league (name, league_date, season, association_id, organization_id) values ('Sneaky', '2026-03-01', 2026, 971, 979) $$,
@@ -235,7 +238,7 @@ select throws_ok(
 );
 
 ---------------------------------------------------------------------------
--- Which Organization hosts a League changes nothing about who can use it.
+-- An Association Admin uses the Leagues of every Organization.
 ---------------------------------------------------------------------------
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", "role": "authenticated"}';
@@ -243,7 +246,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000a", 
 select results_eq(
   $$ select name from league order by name $$,
   $$ values ('League A'), ('League A2'), ('Named') $$,
-  'an Admin reads the Leagues of every Organization in their Association'
+  'an Association Admin reads the Leagues of every Organization in their Association'
 );
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000000aa", "role": "authenticated"}';

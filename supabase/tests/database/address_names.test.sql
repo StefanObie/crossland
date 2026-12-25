@@ -238,9 +238,8 @@ select results_eq(
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000001010c", "role": "authenticated", "email": "second-organization@address.test"}';
 
-select throws_ok(
-  $$ update league set address_name = 'hijacked' where id = 1031 $$,
-  'P0001', 'A league''s address name cannot be changed',
+select is_empty(
+  $$ update league set address_name = 'hijacked' where id = 1031 returning 1 $$,
   'an Admin of another Organization can''t change a League''s address name'
 );
 

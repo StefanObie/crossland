@@ -23,7 +23,7 @@ create index default_team_member_user_idx on default_team_member (user_id);
 
 -- Only Admins see or change the Default team. Changing a Role is adding or
 -- removing a row, so there's no update.
-create policy "Admins can read their associations' default teams"
+create policy "Admins can read their organizations' default teams"
   on default_team_member for select
   to authenticated
   using (private.can_manage_members(organization_id));
@@ -169,7 +169,7 @@ grant select (
 -- Invitation by its hash; everything else goes through the functions below.
 grant select on invitation to service_role;
 
-create policy "Admins can read their associations' invitations"
+create policy "Admins can read their organizations' invitations"
   on invitation for select
   to authenticated
   using (
@@ -244,10 +244,8 @@ begin
     raise exception 'Only an Association Admin can invite Association Admins' using errcode = '42501';
   end if;
   if not inviter_is_association_admin and not exists (
-    select 1
-    from public.organization_member m
-    join public.organization o on o.id = m.organization_id
-    where o.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
+    select 1 from public.organization_member m
+    where m.organization_id = target_organization_id and m.user_id = inviter_id and m.is_admin
   ) then
     raise exception 'Only an Admin can invite Members' using errcode = '42501';
   end if;
@@ -335,8 +333,8 @@ $$;
 revoke execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) from public, anon, authenticated;
 grant execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) to service_role;
 
--- Cancels a pending Invitation. Anything else, including someone else's
--- Association's, is reported the same way as one that doesn't exist.
+-- Cancels a pending Invitation. Anything else, including another
+-- Organization's or Association's, is reported the same way as one that doesn't exist.
 create function public.cancel_invitation(invitation_id uuid)
 returns void
 language plpgsql
