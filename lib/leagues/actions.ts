@@ -6,12 +6,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import type { ParsedEntryRow } from "@/lib/import/entry-row";
-import { genderText, parseAgeCategory } from "@/lib/import/age-category";
+import { parseAgeCategory } from "@/lib/import/age-category";
 import { storedDifferences } from "@/lib/import/stored-differences";
 import { loadAssociationAthletes } from "@/lib/leagues/association-athletes";
 import {
   alreadyOnStartListMessage,
   decideLateEntry,
+  otherGenderMessage,
   parseLateEntryAge,
   parseLateEntryName,
   type LateEntryDecision,
@@ -442,7 +443,7 @@ export async function addLateEntry(
   if (decision.kind === "existing-athlete") {
     if (decision.gender !== ageCategory.gender) {
       return {
-        error: `${decision.fullName} is stored as ${genderText(decision.gender)}. Choose a matching age category.`,
+        error: otherGenderMessage(decision.fullName, decision.gender),
       };
     }
   } else {
@@ -533,108 +534,6 @@ export async function loadLatestAgeCategories(
       data.map((g) => [g.athlete_no, g.age_category_code]),
     ),
   };
-}
-
-export interface ConfirmedLateEntry {
-  athleteNo: number;
-  ageCategoryLabel: string;
-}
-
-/**
- * Adds the Late entries an Official confirmed while saving a heat in
- * Reconcile: athletes of the Association who ran in this heat but aren't on
- * the Start list. They get no swim slot. One already entered in this heat
- * (an earlier save that failed later on) is left as it is; one entered in
- * another heat is refused rather than moved.
- */
-export async function addReconcileLateEntries(
-  league: LeagueRef,
-  runHeat: number,
-  confirmed: ConfirmedLateEntry[],
-): Promise<{ error?: string }> {
-  const { leagueId } = league;
-  if (!Number.isInteger(runHeat) || runHeat <= 0) {
-    return { error: "Run heat must be a positive whole number." };
-  }
-  if (confirmed.length === 0) return {};
-
-  const supabase = await createClient();
-  const associationId = await leagueAssociationId(supabase, leagueId);
-  if (associationId === null) return { error: "League not found." };
-
-  const athleteNos = confirmed.map((c) => c.athleteNo);
-  const [
-    { data: athletes, error: athleteError },
-    { data: places, error: placeError },
-  ] = await Promise.all([
-    supabase
-      .from("athlete")
-      .select("athlete_no, full_name, gender")
-      .eq("association_id", associationId)
-      .in("athlete_no", athleteNos),
-    supabase
-      .from("entry")
-      .select("athlete_no, run_heat")
-      .eq("league_id", leagueId)
-      .in("athlete_no", athleteNos),
-  ]);
-  const error = athleteError ?? placeError;
-  if (error) return { error: `Failed to check athletes: ${error.message}` };
-
-  const associationAthletes = (athletes ?? []).map((a) => ({
-    athleteNo: a.athlete_no,
-    fullName: a.full_name,
-    gender: a.gender,
-    latestAgeCategoryCode: null,
-  }));
-  const startList = (places ?? []).map((p) => ({
-    athleteNo: p.athlete_no,
-    runHeat: p.run_heat,
-  }));
-
-  const entries = [];
-  for (const { athleteNo, ageCategoryLabel } of confirmed) {
-    const decision = decideLateEntry(athleteNo, associationAthletes, startList);
-    if (decision.kind === "already-on-start-list") {
-      if (decision.runHeat === runHeat) continue;
-      return { error: alreadyOnStartListMessage(athleteNo, decision.runHeat) };
-    }
-    if (decision.kind === "new-athlete") {
-      return { error: `#${athleteNo} is not an athlete of the Association.` };
-    }
-    const ageCategory = parseAgeCategory(ageCategoryLabel);
-    if (!ageCategory)
-      return { error: `Choose an age category for #${athleteNo}.` };
-    if (ageCategory.gender !== decision.gender) {
-      return {
-        error: `${decision.fullName} is stored as ${genderText(decision.gender)}. Choose a matching age category.`,
-      };
-    }
-    entries.push({
-      league_id: leagueId,
-      athlete_no: athleteNo,
-      run_heat: runHeat,
-      swim_heat: null,
-      swim_lane: null,
-      age_category_code: ageCategory.code,
-    });
-  }
-
-  if (entries.length > 0) {
-    const { error: entryError } = await supabase.from("entry").insert(entries);
-    if (entryError) {
-      return {
-        error:
-          entryError.code === "23505"
-            ? "Someone else changed the Start list meanwhile. Refresh and save again."
-            : `Failed to save Late entries: ${entryError.message}`,
-      };
-    }
-    publishedResultsChanged(leagueId);
-  }
-
-  revalidatePath(leagueAddress(league, "start-list"));
-  return {};
 }
 
 /**

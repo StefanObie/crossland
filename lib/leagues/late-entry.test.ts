@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  alreadyOnStartListMessage,
   decideLateEntry,
+  otherGenderMessage,
   parseLateEntryAge,
   parseLateEntryName,
   type AssociationAthlete,
@@ -119,4 +121,22 @@ describe("parseLateEntryAge", () => {
       });
     },
   );
+});
+
+describe("alreadyOnStartListMessage", () => {
+  // The same case as supabase/tests/database/save_late_entries.test.sql.
+  it("names the athlete and the heat they are entered in", () => {
+    expect(alreadyOnStartListMessage(90102, 2)).toBe(
+      "#90102 is already on the Start list in heat 2",
+    );
+  });
+});
+
+describe("otherGenderMessage", () => {
+  // The same case as supabase/tests/database/save_late_entries.test.sql.
+  it("names the athlete and their stored gender", () => {
+    expect(otherGenderMessage("Dan Imaginary", "M")).toBe(
+      "Dan Imaginary is stored as male. Choose a matching age category.",
+    );
+  });
 });

@@ -176,7 +176,7 @@ _Avoid_: Age group, category (on its own), division, class
 The Age category an athlete who qualifies for more than one chose for the Season.
 
 **Late entry**:
-An athlete added to a League's Start list after it was imported, whether they are new to the Association or have raced for it before. Their swim slot may stay unknown. An Official may give their age or date of birth, which fills in an empty one and never overwrites one.
+An athlete added to a League's Start list after it was imported, whether they are new to the Association or have raced for it before. Their Age category is one for their stored gender. Their swim slot may stay unknown. One who is already on the Start list is never moved to another heat by adding them again. An Official may give their age or date of birth, which fills in an empty one and never overwrites one.
 _Avoid_: Walk-up, new athlete
 
 **Heat roster**:

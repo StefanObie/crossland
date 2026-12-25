@@ -175,14 +175,19 @@ $$;
 
 -- Saves a heat's Reconciliation (#69, ADR 0006). `reconciliation` is the
 -- table in order, one object per row: athlete_no, run_time, status,
--- position_capture_id and time_capture_id. One transaction stores the rows
--- as the heat's record, replaces its Run results, closes the heat (ADR 0001)
--- and audits the Reconciliation and Run results before and after. Returns
+-- position_capture_id and time_capture_id. `late_entries` are the Late
+-- entries the Official confirmed for this save (#90), one object each:
+-- athlete_no, and the age_category_code and age_category_gender of the Age
+-- category chosen.
+-- One transaction adds them to the Start list, stores the rows as the heat's
+-- record, replaces its Run results, closes the heat (ADR 0001) and audits the
+-- Reconciliation and Run results before and after, or changes nothing. Returns
 -- when the heat closed.
 create function public.save_reconciliation(
   target_league_id integer,
   target_run_heat integer,
-  reconciliation jsonb
+  reconciliation jsonb,
+  late_entries jsonb default '[]'::jsonb
 )
 returns timestamptz
 language plpgsql
@@ -194,6 +199,10 @@ declare
   closed timestamptz := now();
   before_state jsonb;
   duplicate integer;
+  target_association_id integer;
+  late record;
+  stored record;
+  entered_heat integer;
 begin
   if not private.has_league_role(target_league_id, 'official') then
     raise exception 'Only an Official of the League can save a Reconciliation'
@@ -219,6 +228,58 @@ begin
     raise exception '#% is on more than one row', duplicate
       using errcode = '23505';
   end if;
+
+  -- The Late entry rules (Late entry, GLOSSARY.md). The refusals for the other
+  -- gender and for another heat are worded as in lib/leagues/late-entry.ts.
+  -- In Athlete number order, so two saves that share athletes can't deadlock.
+  select l.association_id into target_association_id
+  from public.league l where l.id = target_league_id;
+  for late in
+    select (e ->> 'athlete_no')::integer as athlete_no,
+      e ->> 'age_category_code' as age_category_code,
+      e ->> 'age_category_gender' as age_category_gender
+    from jsonb_array_elements(late_entries) e
+    order by 1
+  loop
+    select e.run_heat into entered_heat from public.entry e
+    where e.league_id = target_league_id and e.athlete_no = late.athlete_no;
+    if not found then
+      if target_run_heat < 1 then
+        raise exception 'Run heat must be a positive whole number.'
+          using errcode = '22023';
+      end if;
+      select a.full_name, a.gender::text as gender into stored
+      from public.athlete a
+      where a.association_id = target_association_id
+        and a.athlete_no = late.athlete_no;
+      if not found then
+        raise exception '#% is not an athlete of the Association.', late.athlete_no
+          using errcode = '22023';
+      end if;
+      if late.age_category_code is null or late.age_category_gender is null then
+        raise exception 'Choose an age category for #%.', late.athlete_no
+          using errcode = '22023';
+      end if;
+      if late.age_category_gender <> stored.gender then
+        raise exception '% is stored as %. Choose a matching age category.',
+          stored.full_name,
+          case stored.gender when 'F' then 'female' else 'male' end
+          using errcode = '22023';
+      end if;
+
+      -- Someone else may be adding them at this moment: this waits for them,
+      -- and the heat they got is read back below.
+      insert into public.entry (league_id, athlete_no, run_heat, age_category_code)
+      values (target_league_id, late.athlete_no, target_run_heat, late.age_category_code)
+      on conflict (league_id, athlete_no) do nothing;
+      select e.run_heat into entered_heat from public.entry e
+      where e.league_id = target_league_id and e.athlete_no = late.athlete_no;
+    end if;
+    if entered_heat <> target_run_heat then
+      raise exception '#% is already on the Start list in heat %', late.athlete_no, entered_heat
+        using errcode = '23505';
+    end if;
+  end loop;
 
   before_state := private.reconciliation_state(target_league_id, target_run_heat);
 
@@ -284,8 +345,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.save_reconciliation(integer, integer, jsonb) from public, anon;
-grant execute on function public.save_reconciliation(integer, integer, jsonb) to authenticated;
+revoke execute on function public.save_reconciliation(integer, integer, jsonb, jsonb) from public, anon;
+grant execute on function public.save_reconciliation(integer, integer, jsonb, jsonb) to authenticated;
 
 -- Reopens a Closed heat (#84, ADR 0001). One transaction clears the close and
 -- audits the reason with the close it undid, so a heat is never open without
