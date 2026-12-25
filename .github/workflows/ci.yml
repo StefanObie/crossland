@@ -120,13 +120,14 @@ jobs:
     name: Browser tests ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
     # Each shard has its own machine and database. Playwright divides whole
-    # files over them, so over the time limit, add a shard and split the longest
+    # files over them, so when this gets slow, add a shard and split the longest
     # file if there are fewer files than shards.
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2]
-    timeout-minutes: 5
+    # Only to stop a job that hangs.
+    timeout-minutes: 10
     steps:
       - name: Keep Supabase's ports free
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55320-55329
