@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 
 import { LEAGUE_ROLES, ROLE_LABEL } from "@/lib/access/roles";
 import {
+  inviteAssociationAdmin,
   sendInvitation,
   type SendInvitationState,
 } from "@/lib/invitations/actions";
@@ -18,11 +19,23 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 
-const initialState: SendInvitationState = {};
-
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs";
 
+/** Invites someone to be an Association Admin. */
+export function InviteAssociationAdminForm({
+  associationId,
+}: {
+  associationId: number;
+}) {
+  return (
+    <EmailInvitationForm
+      action={inviteAssociationAdmin.bind(null, associationId)}
+    />
+  );
+}
+
+/** Invites someone to an Organization, optionally with a Role on a team. */
 export function InviteForm({
   organization,
   leagues = [],
@@ -35,10 +48,69 @@ export function InviteForm({
    * no team to choose. */
   league?: { id: number; name: string };
 }) {
-  const [state, formAction, pending] = useActionState(
-    sendInvitation.bind(null, organization),
-    initialState,
+  return (
+    <EmailInvitationForm action={sendInvitation.bind(null, organization)}>
+      <Field>
+        <FieldLabel htmlFor="role">
+          {league ? "Role" : "Role (optional)"}
+        </FieldLabel>
+        <select
+          id="role"
+          name="role"
+          className={selectClass}
+          defaultValue=""
+          required={league !== undefined}
+        >
+          <option value="" disabled={league !== undefined}>
+            {league ? "Choose a role" : "No role"}
+          </option>
+          {LEAGUE_ROLES.map((role) => (
+            <option key={role} value={role}>
+              {ROLE_LABEL[role]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {league ? (
+        <input type="hidden" name="team" value={league.id} />
+      ) : (
+        <Field>
+          <FieldLabel htmlFor="team">On</FieldLabel>
+          <select
+            id="team"
+            name="team"
+            className={selectClass}
+            defaultValue="default"
+          >
+            <option value="default">Default team</option>
+            {leagues.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <FieldDescription>
+            Only used when you choose a role. They can&apos;t be invited as an
+            Admin.
+          </FieldDescription>
+        </Field>
+      )}
+    </EmailInvitationForm>
   );
+}
+
+/** The email, any other fields as children, and how sending went. */
+function EmailInvitationForm({
+  action,
+  children,
+}: {
+  action: (
+    state: SendInvitationState,
+    formData: FormData,
+  ) => Promise<SendInvitationState>;
+  children?: ReactNode;
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
 
   return (
     <form action={formAction}>
@@ -47,51 +119,7 @@ export function InviteForm({
           <FieldLabel htmlFor="email">Email</FieldLabel>
           <Input id="email" name="email" type="email" required />
         </Field>
-        <Field>
-          <FieldLabel htmlFor="role">
-            {league ? "Role" : "Role (optional)"}
-          </FieldLabel>
-          <select
-            id="role"
-            name="role"
-            className={selectClass}
-            defaultValue=""
-            required={league !== undefined}
-          >
-            <option value="" disabled={league !== undefined}>
-              {league ? "Choose a role" : "No role"}
-            </option>
-            {LEAGUE_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ROLE_LABEL[role]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {league ? (
-          <input type="hidden" name="team" value={league.id} />
-        ) : (
-          <Field>
-            <FieldLabel htmlFor="team">On</FieldLabel>
-            <select
-              id="team"
-              name="team"
-              className={selectClass}
-              defaultValue="default"
-            >
-              <option value="default">Default team</option>
-              {leagues.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            <FieldDescription>
-              Only used when you choose a role. They can&apos;t be invited as an
-              Admin.
-            </FieldDescription>
-          </Field>
-        )}
+        {children}
         {state.error && (
           <Field data-invalid>
             <FieldError>{state.error}</FieldError>

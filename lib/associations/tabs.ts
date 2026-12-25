@@ -1,6 +1,12 @@
 import type { MyAssociation } from "@/lib/associations/memberships";
 
-export type AssociationTab = "leagues" | "members" | "team" | "swim" | "ages";
+export type AssociationTab =
+  | "leagues"
+  | "members"
+  | "team"
+  | "admins"
+  | "swim"
+  | "ages";
 
 /**
  * The tabs of the Association home someone sees, in display order. Like
@@ -26,6 +32,7 @@ export function associationTabs({
   }
   if (isAssociationAdmin) {
     tabs.push(
+      { id: "admins", label: "Association admins" },
       { id: "swim", label: "Swim folder" },
       { id: "ages", label: "Ages" },
     );

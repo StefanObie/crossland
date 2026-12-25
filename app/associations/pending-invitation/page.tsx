@@ -42,7 +42,8 @@ async function Invitations() {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("my_pending_invitations");
   if (error) throw new Error(error.message);
-  const names = (data ?? []).map((row) => row.organization_name);
+  // An Association and its Organization can share a name, and both invite.
+  const names = [...new Set((data ?? []).map((row) => row.organization_name))];
   return names.length > 0
     ? `Pending invitation${names.length > 1 ? "s" : ""}: ${names.join(", ")}.`
     : "You have no pending invitations.";
