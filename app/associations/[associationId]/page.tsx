@@ -134,15 +134,40 @@ async function LeaguesTab({
   isAdmin: boolean;
 }) {
   const supabase = await createClient();
-  const { data: leagues, error } = await supabase
-    .from("league")
-    .select("id, name, league_date, season")
-    .eq("association_id", association.id);
-  if (error) {
-    return <p className="text-sm text-destructive">{error.message}</p>;
+  const [
+    { data: leagues, error },
+    { data: withoutRole, error: withoutRoleError },
+    { data: organizations, error: organizationsError },
+  ] = await Promise.all([
+    supabase
+      .from("league")
+      .select("id, name, league_date, season, organization(name)")
+      .eq("association_id", association.id),
+    supabase.rpc("leagues_without_role", {
+      target_association_id: association.id,
+    }),
+    supabase
+      .from("organization")
+      .select("id")
+      .eq("association_id", association.id),
+  ]);
+  const failed = error ?? withoutRoleError ?? organizationsError;
+  if (failed) {
+    return <p className="text-sm text-destructive">{failed.message}</p>;
   }
 
-  const { upcoming, past } = splitLeagues(leagues ?? [], leagueToday());
+  const { upcoming, past } = splitLeagues<ListedLeague>(
+    [
+      ...(leagues ?? []).map(({ id, season, organization, ...league }) => ({
+        ...league,
+        organization_name: organization.name,
+        withRole: { id, season },
+      })),
+      ...(withoutRole ?? []).map((league) => ({ ...league, withRole: null })),
+    ],
+    leagueToday(),
+  );
+  const showHost = (organizations ?? []).length > 1;
 
   return (
     <div className="flex flex-col gap-6">
@@ -155,20 +180,37 @@ async function LeaguesTab({
         title="Upcoming"
         associationId={association.id}
         leagues={upcoming}
+        showHost={showHost}
       />
-      <LeagueGroup title="Past" associationId={association.id} leagues={past} />
+      <LeagueGroup
+        title="Past"
+        associationId={association.id}
+        leagues={past}
+        showHost={showHost}
+      />
     </div>
   );
 }
+
+/** A League on the Leagues tab. `withRole` is what only someone with a Role on
+ * it gets, and null for everyone else. */
+type ListedLeague = {
+  name: string;
+  league_date: string;
+  organization_name: string;
+  withRole: { id: number; season: number } | null;
+};
 
 function LeagueGroup({
   title,
   associationId,
   leagues,
+  showHost,
 }: {
   title: string;
   associationId: number;
-  leagues: { id: number; name: string; league_date: string; season: number }[];
+  leagues: ListedLeague[];
+  showHost: boolean;
 }) {
   return (
     <section className="flex flex-col gap-2">
@@ -178,23 +220,64 @@ function LeagueGroup({
           No {title.toLowerCase()} leagues.
         </p>
       ) : (
-        leagues.map((league) => (
-          <Link
-            key={league.id}
-            href={leagueAddress({ associationId, leagueId: league.id })}
-          >
-            <Card className="hover:bg-accent transition-colors">
-              <CardHeader>
-                <CardTitle>{league.name}</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {league.league_date} · Season {league.season}
-                </p>
-              </CardHeader>
-            </Card>
-          </Link>
-        ))
+        leagues.map((league, index) =>
+          league.withRole ? (
+            <Link
+              key={league.withRole.id}
+              href={leagueAddress({
+                associationId,
+                leagueId: league.withRole.id,
+              })}
+            >
+              <LeagueCard
+                league={league}
+                showHost={showHost}
+                className="hover:bg-accent transition-colors"
+              />
+            </Link>
+          ) : (
+            // Two of these can look the same, and they have no id to tell them
+            // apart by.
+            <LeagueCard
+              key={`without-role-${index}`}
+              league={league}
+              showHost={showHost}
+              className="shadow-none"
+            />
+          ),
+        )
       )}
     </section>
+  );
+}
+
+function LeagueCard({
+  league: { name, league_date, organization_name, withRole },
+  showHost,
+  className,
+}: {
+  league: ListedLeague;
+  showHost: boolean;
+  className: string;
+}) {
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>{name}</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {league_date}
+          {withRole && ` · Season ${withRole.season}`}
+        </p>
+        {showHost && (
+          <p className="text-sm text-muted-foreground">{organization_name}</p>
+        )}
+        {!withRole && (
+          <p className="text-sm text-muted-foreground">
+            You&apos;re not on this league&apos;s team
+          </p>
+        )}
+      </CardHeader>
+    </Card>
   );
 }
 
