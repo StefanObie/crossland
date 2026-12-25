@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { isAssociationAdmin } from "@/lib/associations/my-associations";
 import { createClient } from "@/lib/supabase/server";
 import {
   reconcileAges,
@@ -14,15 +15,19 @@ import { publishedResultsChanged } from "@/lib/results/published";
 // Keeps each request's list of numbers short, and each result under max_rows.
 const LOOKUP_SIZE = 500;
 
+const NOT_ASSOCIATION_ADMIN = "Only an Association Admin can upload ages.";
+
 /**
  * The preview of an age file: which rows would save, which wouldn't, and what
- * to follow up on. It reads what the caller's Role already lets them read, and
- * writes nothing. Whether they may save is for save_athlete_ages.
+ * to follow up on. Only an Association Admin gets one. It writes nothing.
  */
 export async function previewAgeUpload(
   associationId: number,
   parsed: ParsedAgeFile,
 ): Promise<{ error: string } | { preview: ReconciledAges }> {
+  if (!(await isAssociationAdmin(associationId))) {
+    return { error: NOT_ASSOCIATION_ADMIN };
+  }
   const supabase = await createClient();
   const numbers = parsed.rows.map((row) => row.athleteNo);
 
@@ -68,6 +73,9 @@ export async function saveAgeUpload(
   yearTaken: number,
   updates: AgeUpdate[],
 ): Promise<{ error: string } | { updated: number }> {
+  if (!(await isAssociationAdmin(associationId))) {
+    return { error: NOT_ASSOCIATION_ADMIN };
+  }
   const supabase = await createClient();
   const { data: updated, error } = await supabase.rpc("save_athlete_ages", {
     target_association_id: associationId,

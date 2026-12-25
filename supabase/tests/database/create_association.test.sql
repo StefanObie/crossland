@@ -1,14 +1,14 @@
 -- Signing up creates an Association (#30).
 --
 -- Any signed-in user can create an Association and becomes its only
--- Admin. They choose its Sport and accept responsibility for its athletes'
+-- Association Admin and Organization Admin (#97). They choose its Sport and accept responsibility for its athletes'
 -- personal information, and both are stored (#94). Nobody can make themselves a
 -- Member or Admin of an Association that already exists.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(26);
 
 -- Before the fixtures: the Association that was there before Sports were.
 select results_eq(
@@ -84,7 +84,12 @@ select results_eq(
 select results_eq(
   $$ select m.user_id, m.is_admin from organization_member m join organization o on o.id = m.organization_id where o.association_id = (select id from created) $$,
   $$ values ('00000000-0000-0000-0000-00000000000c'::uuid, true) $$,
-  'the creator is the new Association''s only Member, and its Admin'
+  'the creator is the new Association''s only Member, and its Organization Admin'
+);
+select results_eq(
+  $$ select user_id from association_admin where association_id = (select id from created) $$,
+  $$ values ('00000000-0000-0000-0000-00000000000c'::uuid) $$,
+  'and its only Association Admin'
 );
 select lives_ok(
   $$ insert into league (name, league_date, season, association_id) select 'First League', '2026-01-01', 2026, id from created $$,

@@ -82,8 +82,8 @@ export function SwimDriveFetch({
 
       {state?.status === "no-swim-folder" && (
         <p className="text-sm text-muted-foreground">
-          No Swim folder is set for this association yet. An Admin sets it on
-          the association&apos;s Swim folder tab.
+          No Swim folder is set for this association yet. An Association Admin
+          sets it on the association&apos;s Swim folder tab.
         </p>
       )}
 

@@ -17,10 +17,32 @@ export const getMyAssociations = cache(async (): Promise<MyAssociation[]> => {
   const userId = claims?.claims.sub;
   if (!userId) return [];
 
-  const { data: memberships, error } = await supabase
-    .from("organization_member")
-    .select("is_admin, organization(association(id, name))")
-    .eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  return associationsOf(memberships);
+  const [
+    { data: memberships, error: membershipsError },
+    { data: adminRoles, error: adminRolesError },
+  ] = await Promise.all([
+    supabase
+      .from("organization_member")
+      .select("is_admin, organization(association(id, name))")
+      .eq("user_id", userId),
+    supabase
+      .from("association_admin")
+      .select("association(id, name)")
+      .eq("user_id", userId),
+  ]);
+  if (membershipsError) throw new Error(membershipsError.message);
+  if (adminRolesError) throw new Error(adminRolesError.message);
+  return associationsOf(memberships, adminRoles);
 });
+
+/** Whether the signed-in user is an Association Admin of the Association, for
+ * the server actions only that Role may use. */
+export async function isAssociationAdmin(
+  associationId: number,
+): Promise<boolean> {
+  const associations = await getMyAssociations();
+  return (
+    associations.find((a) => a.id === associationId)?.isAssociationAdmin ??
+    false
+  );
+}

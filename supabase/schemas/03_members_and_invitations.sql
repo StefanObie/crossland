@@ -165,7 +165,7 @@ create policy "Admins can read their associations' invitations"
 -- service role: it makes the secret, emails it and passes only its hash.
 -- The browser must never choose the secret, or it could invite any email
 -- (another Association's Admin, say) and follow its own link to sign in
--- as them. Any Admin of the Association may invite, as in
+-- as them. An Admin of either kind may invite, as in
 -- private.can_manage_members, which can't be used here because the server has
 -- no auth.uid().
 create function public.send_invitation(
@@ -190,11 +190,17 @@ declare
   existing public.invitation;
   invitation_id uuid;
 begin
-  if inviter_id is null or not exists (
-    select 1
-    from public.organization_member m
-    join public.organization o on o.id = m.organization_id
-    where o.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
+  if inviter_id is null or not (
+    exists (
+      select 1 from public.association_admin a
+      where a.association_id = target_association_id and a.user_id = inviter_id
+    )
+    or exists (
+      select 1
+      from public.organization_member m
+      join public.organization o on o.id = m.organization_id
+      where o.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
+    )
   ) then
     raise exception 'Only an Admin can invite Members' using errcode = '42501';
   end if;

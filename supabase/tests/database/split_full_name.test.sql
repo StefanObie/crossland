@@ -63,6 +63,9 @@ insert into auth.users (id, email) values
 insert into association (id, name, sport) overriding system value values
   (961, 'Names Association', 'biathlon');
 
+insert into association_admin (association_id, user_id) values
+  (961, '00000000-0000-0000-0000-000000096101');
+
 insert into organization_member (organization_id, user_id, is_admin)
 select o.id, m.user_id::uuid, m.is_admin
 from (values

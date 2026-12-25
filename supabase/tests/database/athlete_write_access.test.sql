@@ -1,9 +1,10 @@
--- Only an Admin of the Association changes or removes a stored athlete
--- (#60, ADR 0002). An Official adds athletes, and saves an age through the
+-- Only an Association Admin changes or removes a stored athlete
+-- (#60, #97, ADR 0002). An Official adds athletes, and saves an age through the
 -- functions for it.
 --
 -- Association 991 has an Admin, an Official and a Timekeeper, League 991 and
--- athletes 90001 and 90002. Association 992 has an Admin of its own.
+-- athletes 90001 and 90002. Association 992 has an Admin of its own. Each
+-- Admin holds both Roles; association_admin.test.sql has one who holds one.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -19,6 +20,10 @@ insert into auth.users (id, email) values
 insert into association (id, name, sport) overriding system value values
   (991, 'Athletes Association', 'biathlon'),
   (992, 'Other Association', 'biathlon');
+
+insert into association_admin (association_id, user_id) values
+  (991, '00000000-0000-0000-0000-000000099101'),
+  (992, '00000000-0000-0000-0000-000000099104');
 
 insert into organization_member (organization_id, user_id, is_admin)
 select o.id, m.user_id::uuid, m.is_admin
@@ -137,19 +142,19 @@ select results_eq(
 );
 
 ---------------------------------------------------------------------------
--- An Admin of the Association does both.
+-- An Association Admin does both.
 ---------------------------------------------------------------------------
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000099101", "email": "admin@athletes.test", "role": "authenticated"}';
 select results_eq(
   $$ update athlete set last_name = 'Imaginary', gender = 'M' where association_id = 991 and athlete_no = 90001 returning full_name, gender::text $$,
   $$ values ('Ada Imaginary', 'M') $$,
-  'an Admin of the Association changes an athlete'
+  'an Association Admin changes an athlete'
 );
 select results_eq(
   $$ delete from athlete where association_id = 991 and athlete_no = 90002 returning athlete_no $$,
   $$ values (90002) $$,
-  'an Admin of the Association deletes an athlete'
+  'an Association Admin deletes an athlete'
 );
 select throws_ok(
   $$ update athlete set association_id = 992 where association_id = 991 and athlete_no = 90001 $$,

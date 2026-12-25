@@ -10,10 +10,14 @@ const members = [
 
 describe("teamRows", () => {
   it("lists every Member with the Roles they hold on the team", () => {
-    const rows = teamRows(members, [
-      { user_id: "b", role: "official" },
-      { user_id: "b", role: "caller" },
-    ]);
+    const rows = teamRows(
+      members,
+      [
+        { user_id: "b", role: "official" },
+        { user_id: "b", role: "caller" },
+      ],
+      [],
+    );
 
     expect(rows).toEqual([
       { userId: "a", email: "admin@example.com", isAdmin: true, roles: [] },
@@ -28,12 +32,24 @@ describe("teamRows", () => {
   });
 
   it("ignores team entries for someone who isn't a Member", () => {
-    const rows = teamRows(members.slice(0, 1), [
-      { user_id: "z", role: "placer" },
-    ]);
+    const rows = teamRows(
+      members.slice(0, 1),
+      [{ user_id: "z", role: "placer" }],
+      [],
+    );
 
     expect(rows).toEqual([
       { userId: "a", email: "admin@example.com", isAdmin: true, roles: [] },
+    ]);
+  });
+
+  it("counts an Association Admin who is an ordinary Member as Admin", () => {
+    const rows = teamRows(members, [], [{ user_id: "b" }, { user_id: "z" }]);
+
+    expect(rows.map((row) => [row.userId, row.isAdmin])).toEqual([
+      ["a", true],
+      ["b", true],
+      ["c", false],
     ]);
   });
 });

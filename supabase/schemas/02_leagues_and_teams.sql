@@ -150,11 +150,12 @@ end;
 $$;
 
 -- League teams (#32). A Member has no access to a League unless they're on
--- its team or are an Admin of its Association. Each row is one Role held
+-- its team or are an Admin, of either kind, of its Association. Each row is one Role held
 -- by one Member; a Member holding several Roles has several rows. Removing
 -- a Role ends its row (ended_at) rather than deleting it, so the team's
 -- history is kept, and a row once ended stays ended: giving the Role back
--- adds a new row. Admin isn't a team Role — it's organization_member.is_admin.
+-- adds a new row. Admin isn't a team Role — Organization Admin is
+-- organization_member.is_admin, and Association Admin is association_admin.
 create type league_role as enum ('official', 'timekeeper', 'placer', 'caller');
 
 -- association_id is copied from the League by set_association_from_league
@@ -332,8 +333,9 @@ $$;
 -- screen's tables, Placers the Position screen's, and Officials the rest.
 -- The reference points table stays readable by any signed-in user.
 -- Athletes belong to the Association, so reading and adding them follow Roles
--- held on any of its Leagues (private.has_association_role). Only an Admin of
--- the Association changes or deletes a stored athlete (ADR 0002).
+-- held on any of its Leagues (private.has_association_role). Only an
+-- Association Admin changes or deletes a stored athlete (ADR 0002,
+-- private.is_association_admin).
 
 -- The Admin check reads the row's own association_id rather than going
 -- through has_league_role, which looks the League up and so can't see a

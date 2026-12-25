@@ -7,6 +7,7 @@ import { getLeagueAccess } from "@/lib/access/league-access";
 import { AddTeamMember } from "@/components/leagues/add-team-member";
 import { NoAccess } from "@/components/leagues/no-access";
 import { TeamRoles } from "@/components/associations/team-roles";
+import { loadAssociationAdmins } from "@/lib/associations/association-admins";
 import { teamRows } from "@/lib/associations/team-rows";
 import { removeFromTeam, setTeamRole } from "@/lib/leagues/team-actions";
 
@@ -46,17 +47,21 @@ async function LeagueTeamSection({
   if (leagueError) throw new Error(leagueError.message);
   if (!league) return <NoAccess />;
 
-  const [{ data: members, error }, { data: team, error: teamError }] =
-    await Promise.all([
-      supabase.rpc("organization_members", {
-        target_organization_id: league.organization_id,
-      }),
-      supabase
-        .from("league_team_member")
-        .select("user_id, role")
-        .eq("league_id", leagueIdNum)
-        .is("ended_at", null),
-    ]);
+  const [
+    { data: members, error },
+    { data: team, error: teamError },
+    associationAdmins,
+  ] = await Promise.all([
+    supabase.rpc("organization_members", {
+      target_organization_id: league.organization_id,
+    }),
+    supabase
+      .from("league_team_member")
+      .select("user_id, role")
+      .eq("league_id", leagueIdNum)
+      .is("ended_at", null),
+    loadAssociationAdmins(associationIdNum),
+  ]);
   if (teamError) throw new Error(teamError.message);
 
   if (error) {
@@ -64,7 +69,7 @@ async function LeagueTeamSection({
   }
 
   const ref = { associationId: associationIdNum, leagueId: leagueIdNum };
-  const rows = teamRows(members ?? [], team ?? []);
+  const rows = teamRows(members ?? [], team ?? [], associationAdmins);
   const setRole = setTeamRole.bind(null, ref);
 
   return (

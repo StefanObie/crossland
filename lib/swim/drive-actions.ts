@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getMyAssociations } from "@/lib/associations/my-associations";
+import { isAssociationAdmin } from "@/lib/associations/my-associations";
 import { createClient } from "@/lib/supabase/server";
 import { canUse } from "@/lib/access/roles";
 import { getLeagueAccess } from "@/lib/access/league-access";
@@ -32,7 +32,7 @@ export type FetchSwimResultsState =
       /** ISO time the file was read, for "Fetched at". */
       fetchedAt: string;
     }
-  /** No Admin has set the Association's Swim folder yet. */
+  /** No Association Admin has set the Swim folder yet. */
   | { status: "no-swim-folder" }
   /** No League folder has the League's name: an Official picks one. */
   | { status: "pick-folder"; expectedName: string; folders: DriveItem[] }
@@ -172,7 +172,7 @@ export interface SetSwimFolderState {
 
 /**
  * Sets, or with an empty link removes, an Association's Swim folder. Only
- * an Admin may, and the folder must already be shared with the service
+ * an Association Admin may, and the folder must already be shared with the service
  * account, so a wrong link is caught now rather than on race day.
  */
 export async function setSwimFolder(
@@ -180,12 +180,11 @@ export async function setSwimFolder(
   _prev: SetSwimFolderState,
   formData: FormData,
 ): Promise<SetSwimFolderState> {
-  // Checked here, ahead of RLS, so a non-Admin can't use the service
+  // Checked here, ahead of RLS, so nobody else can use the service
   // account to learn whether a folder exists.
   const supabase = await createClient();
-  const associations = await getMyAssociations();
-  if (!associations.find((a) => a.id === associationId)?.isAdmin) {
-    return { error: "Only an Admin can set the Swim folder." };
+  if (!(await isAssociationAdmin(associationId))) {
+    return { error: "Only an Association Admin can set the Swim folder." };
   }
 
   const link = String(formData.get("link") ?? "").trim();

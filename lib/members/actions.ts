@@ -17,9 +17,10 @@ export interface OrganizationRef {
   associationId: number;
 }
 
-// 23514: the database refused to leave the Organization without an Admin.
+// 23514: the database refused to leave the Organization without an
+// Organization Admin.
 const LAST_ADMIN_MESSAGE =
-  "An association must keep at least one Admin. Make someone else an Admin first.";
+  "An organization must keep at least one Admin. Make someone else an Admin first.";
 
 function describe(error: { code?: string; message: string }): string {
   return error.code === "23514" ? LAST_ADMIN_MESSAGE : error.message;

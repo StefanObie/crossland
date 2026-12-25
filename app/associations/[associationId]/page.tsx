@@ -11,7 +11,9 @@ import {
   removeFromDefaultTeam,
   setDefaultTeamRole,
 } from "@/lib/associations/default-team-actions";
+import { loadAssociationAdmins } from "@/lib/associations/association-admins";
 import { getMyAssociations } from "@/lib/associations/my-associations";
+import { associationTabs } from "@/lib/associations/tabs";
 import { teamRows } from "@/lib/associations/team-rows";
 import type { OrganizationRef } from "@/lib/members/actions";
 import { serviceAccountEmail } from "@/lib/swim/drive";
@@ -26,14 +28,12 @@ import { TeamRoles } from "@/components/associations/team-roles";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-type Tab = "leagues" | "members" | "team" | "swim" | "ages";
-
 type Params = Promise<{ associationId: string }>;
 type SearchParams = Promise<{ tab?: string | string[] }>;
 
 // The Association home: Leagues for every Member, Members and Default team
-// for Admins. It's also where an Invitation lands someone with no League
-// Role.
+// for Admins, Swim folder and Ages for Association Admins. It's also where an
+// Invitation lands someone with no League Role.
 export default function AssociationPage({
   params,
   searchParams,
@@ -65,34 +65,17 @@ async function AssociationSection({
   const userId = claims?.claims.sub;
   if (!userId) notFound();
 
-  // Only its Members can see an Association, so no membership means
-  // there's nothing here for this user.
+  // Only its Members and Association Admins can see an Association, so for
+  // anyone else there's nothing here.
   const associations = await getMyAssociations();
   const association = associations.find((a) => a.id === associationIdNum);
   if (!association) notFound();
 
   const { isAdmin } = association;
+  const tabs = associationTabs(association);
   const requested = Array.isArray(tabParam) ? tabParam[0] : tabParam;
-  const tab: Tab =
-    isAdmin &&
-    (requested === "members" ||
-      requested === "team" ||
-      requested === "swim" ||
-      requested === "ages")
-      ? requested
-      : "leagues";
-
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "leagues", label: "Leagues" },
-    ...(isAdmin
-      ? [
-          { id: "members" as const, label: "Members" },
-          { id: "team" as const, label: "Default team" },
-          { id: "swim" as const, label: "Swim folder" },
-          { id: "ages" as const, label: "Ages" },
-        ]
-      : []),
-  ];
+  // A tab the user may not see falls back to Leagues.
+  const tab = tabs.find((t) => t.id === requested)?.id ?? "leagues";
 
   return (
     <div className="flex flex-col gap-4">
@@ -234,6 +217,7 @@ async function MembersTab({
     { data: members, error: membersError },
     { data: leagues, error: leaguesError },
     { data: invitations, error },
+    associationAdmins,
   ] = await Promise.all([
     supabase.rpc("organization_members", {
       target_organization_id: organization.id,
@@ -251,8 +235,10 @@ async function MembersTab({
       .is("cancelled_at", null)
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false }),
+    loadAssociationAdmins(associationId),
   ]);
   if (leaguesError) throw new Error(leaguesError.message);
+  const associationAdminIds = new Set(associationAdmins.map((a) => a.user_id));
 
   if (membersError || error) {
     return (
@@ -289,7 +275,8 @@ async function MembersTab({
         rows={(members ?? []).map((member) => ({
           userId: member.user_id,
           email: member.email,
-          isAdmin: member.is_admin,
+          isOrganizationAdmin: member.is_admin,
+          isAssociationAdmin: associationAdminIds.has(member.user_id),
           isYou: member.user_id === userId,
         }))}
       />
@@ -312,16 +299,20 @@ async function MembersTab({
 async function TeamTab({ associationId }: { associationId: number }) {
   const supabase = await createClient();
   const organization = await onlyOrganization(associationId);
-  const [{ data: members, error }, { data: team, error: teamError }] =
-    await Promise.all([
-      supabase.rpc("organization_members", {
-        target_organization_id: organization.id,
-      }),
-      supabase
-        .from("default_team_member")
-        .select("user_id, role")
-        .eq("organization_id", organization.id),
-    ]);
+  const [
+    { data: members, error },
+    { data: team, error: teamError },
+    associationAdmins,
+  ] = await Promise.all([
+    supabase.rpc("organization_members", {
+      target_organization_id: organization.id,
+    }),
+    supabase
+      .from("default_team_member")
+      .select("user_id, role")
+      .eq("organization_id", organization.id),
+    loadAssociationAdmins(associationId),
+  ]);
   if (teamError) throw new Error(teamError.message);
   if (error) {
     return <p className="text-sm text-destructive">{error.message}</p>;
@@ -337,7 +328,7 @@ async function TeamTab({ associationId }: { associationId: number }) {
           already exist.
         </>
       }
-      rows={teamRows(members ?? [], team ?? [])}
+      rows={teamRows(members ?? [], team ?? [], associationAdmins)}
       setRole={setDefaultTeamRole.bind(null, organization)}
       remove={removeFromDefaultTeam.bind(null, organization)}
     />

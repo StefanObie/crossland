@@ -35,7 +35,7 @@ function athletes(count: number): string {
 }
 
 /**
- * An Admin uploads the age file (#82): choose it, give the year the ages were
+ * An Association Admin uploads the age file (#82): choose it, give the year the ages were
  * taken, check the preview, then confirm. Nothing is saved before that. Names
  * stay in the browser: only numbers, birth years, sex and group are sent.
  */

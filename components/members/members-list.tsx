@@ -26,14 +26,17 @@ import { Button } from "@/components/ui/button";
 export interface MemberRow {
   userId: string;
   email: string;
-  isAdmin: boolean;
+  isOrganizationAdmin: boolean;
+  /** Keeps their access whatever happens to this membership. */
+  isAssociationAdmin: boolean;
   isYou: boolean;
 }
 
 /**
  * An Organization's Members with their Admin status. An Admin can make a
- * Member an Admin, demote an Admin, or remove a Member. The database
- * refuses to demote or remove the last Admin, and the reason is shown here.
+ * Member an Organization Admin, demote one, or remove a Member. The database
+ * refuses to demote or remove the last one, and the reason is shown here.
+ * Association Admins are marked, but that Role isn't changed here.
  */
 export function MembersList({
   organization,
@@ -58,10 +61,13 @@ export function MembersList({
           key={row.userId}
           className="flex items-center justify-between gap-4 p-3"
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate font-medium">{row.email}</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="max-w-full truncate font-medium">{row.email}</p>
             {row.isYou && <Badge variant="outline">You</Badge>}
-            {row.isAdmin && <Badge variant="secondary">Admin</Badge>}
+            {row.isOrganizationAdmin && (
+              <Badge variant="secondary">Organization Admin</Badge>
+            )}
+            {row.isAssociationAdmin && <Badge>Association Admin</Badge>}
           </div>
           <div className="flex shrink-0 gap-1">
             <Button
@@ -70,11 +76,15 @@ export function MembersList({
               disabled={isPending}
               onClick={() =>
                 run(() =>
-                  setMemberAdmin(organization, row.userId, !row.isAdmin),
+                  setMemberAdmin(
+                    organization,
+                    row.userId,
+                    !row.isOrganizationAdmin,
+                  ),
                 )
               }
             >
-              {row.isAdmin ? "Demote" : "Make Admin"}
+              {row.isOrganizationAdmin ? "Demote" : "Make Admin"}
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -86,8 +96,9 @@ export function MembersList({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Remove {row.email}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    They lose access to every league of this association,
-                    including the Default team and all league teams.
+                    {row.isAssociationAdmin
+                      ? "They leave the Default team and all league teams, but keep access to everything as Association Admin."
+                      : "They lose access to every league of this association, including the Default team and all league teams."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
