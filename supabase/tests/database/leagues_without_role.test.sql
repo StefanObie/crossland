@@ -3,15 +3,16 @@
 -- Association 991 has two Organizations: Fictional High (9911) hosts Leagues
 -- 9911 (Public), 9912 (Protected) and 9913 (Private), and Imaginary Club
 -- (9912) hosts League 9914. "member" belongs to Fictional High and is on no
--- team, "placer" is on League 9911's team, "former" was on it, "high-admin" is
--- Admin of Fictional High, and "association-admin" is a Member of nothing.
+-- team, and "club-member" is the same in Imaginary Club. "placer" is on League
+-- 9911's team, "former" was on it, "high-admin" is Admin of Fictional High, and
+-- "association-admin" is a Member of nothing.
 -- Association 992 has a Member and a League of its own. "nobody" belongs to
 -- nothing.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(17);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000099101', 'member@no-role.test'),
@@ -19,6 +20,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000099103', 'former@no-role.test'),
   ('00000000-0000-0000-0000-000000099104', 'high-admin@no-role.test'),
   ('00000000-0000-0000-0000-000000099105', 'association-admin@no-role.test'),
+  ('00000000-0000-0000-0000-000000099106', 'club-member@no-role.test'),
   ('00000000-0000-0000-0000-000000099201', 'other-member@no-role.test'),
   ('00000000-0000-0000-0000-000000099301', 'nobody@no-role.test');
 
@@ -41,6 +43,7 @@ insert into organization_member (organization_id, user_id, is_admin) values
   (9911, '00000000-0000-0000-0000-000000099102', false),
   (9911, '00000000-0000-0000-0000-000000099103', false),
   (9911, '00000000-0000-0000-0000-000000099104', true),
+  (9912, '00000000-0000-0000-0000-000000099106', false),
   (9921, '00000000-0000-0000-0000-000000099201', false);
 
 insert into league
@@ -90,6 +93,13 @@ select is_empty($$ select 1 from run_result $$, 'a Member without a Role still c
 select is_empty(
   $$ select 1 from leagues_without_role(992) $$,
   'a Member gets nothing of another Association'
+);
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000099106", "role": "authenticated"}';
+select results_eq(
+  $$ select name from leagues_without_role(991) $$,
+  $$ values ('Public League'), ('Protected League'), ('Private League'), ('Club League') $$,
+  'a Member of the other Organization gets the same Leagues'
 );
 
 ---------------------------------------------------------------------------
