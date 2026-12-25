@@ -47,13 +47,11 @@ import { OperatorNotes } from "@/components/capture/operator-notes";
 import { HeatBanner } from "@/components/capture/heat-banner";
 import { HeatClosedNotice } from "@/components/capture/heat-closed-notice";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
-import {
-  positionCaptures,
-  useRaceCaptures,
-} from "@/components/capture/use-race-captures";
+import { useRaceCaptures } from "@/components/capture/use-race-captures";
 import { useCameraSleep } from "@/components/capture/use-camera-sleep";
 import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { noteAnchor } from "@/lib/capture/operator-note";
+import { offlineStore } from "@/lib/offline/app-store";
 import type { PositionCapture as Capture } from "@/lib/offline/race-captures";
 
 export function PositionCapture({
@@ -84,7 +82,7 @@ export function PositionCapture({
   remoteHeatClosed: HeatClosed | undefined;
 }) {
   const race = useRaceCaptures(
-    positionCaptures,
+    offlineStore.positions,
     leagueId,
     runHeat,
     remoteCaptures,

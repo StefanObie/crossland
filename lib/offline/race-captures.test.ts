@@ -1,34 +1,23 @@
-import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import type { PositionCapture, TimeCapture } from "./race-captures";
 import {
-  createCaptureStore,
-  POSITIONS,
-  TIMES,
-  type PositionCapture,
-  type SendCaptures,
-  type TimeCapture,
-} from "./race-captures";
+  fakeServer,
+  label,
+  newPhone,
+  nothingUnderWay,
+  openCaptures,
+  openPositions,
+  openTimes,
+  press,
+  RACE,
+  storeOn,
+  setUpFakePhone,
+  type FakeServer,
+  type Phone,
+} from "./testing";
 
-const RACE = { leagueId: 1, runHeat: 3 };
-
-/** Stops the screens a test opened, so none keeps sending in the next test. */
-let openScreens: { close: () => void }[] = [];
-
-beforeEach(() => {
-  // Only the timer that sends again: the phone's storage needs the others.
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("document", new EventTarget());
-  vi.stubGlobal("localStorage", { getItem: () => "test-phone" });
-});
-
-afterEach(() => {
-  for (const screen of openScreens) screen.close();
-  openScreens = [];
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
+setUpFakePhone();
 
 describe("numbering", () => {
   it("numbers two presses in the same instant #1 and #2, in order", async () => {
@@ -40,8 +29,9 @@ describe("numbering", () => {
   });
 
   it("numbers a press made before the Race has loaded after the server's", async () => {
-    const server = fakeServer([time({ id: "a", seq: 1 })]);
-    const screen = openWithoutWaiting(newPhone(), server);
+    const server = fakeServer({ times: [time({ id: "a", seq: 1 })] });
+    const store = storeOn(newPhone(), server);
+    const screen = openCaptures(store.times, server.times());
 
     await press(screen, "02:00.00");
 
@@ -67,9 +57,9 @@ describe("numbering", () => {
   it("numbers each Race by itself", async () => {
     const phone = newPhone();
     const server = fakeServer();
-    const store = timerStore(phone, server);
-    const first = await open(store, server, { leagueId: 1, runHeat: 1 });
-    const second = await open(store, server, { leagueId: 1, runHeat: 2 });
+    const store = storeOn(phone, server);
+    const first = await openTimes(store, server, { leagueId: 1, runHeat: 1 });
+    const second = await openTimes(store, server, { leagueId: 1, runHeat: 2 });
 
     await press(first, "01:00.00");
     await press(second, "02:00.00");
@@ -81,8 +71,8 @@ describe("numbering", () => {
 
 describe("replacing a Position capture", () => {
   it("voids the Skip and records the athlete at its position", async () => {
-    const server = fakeServer<PositionCapture>();
-    const screen = await openPosition(newPhone(), server);
+    const server = fakeServer();
+    const screen = await openPositions(storeOn(newPhone(), server), server);
     await screen.race.record({ athlete_no: null });
     await screen.race.record({ athlete_no: 90022 });
 
@@ -93,15 +83,13 @@ describe("replacing a Position capture", () => {
     const expected = ["#1 skip filled", "#1 90021", "#2 90022"];
     expect(positions(screen.captures())).toEqual(expected);
     await vi.waitFor(() =>
-      expect(positions(server.captures())).toEqual(expected),
+      expect(positions(server.positions())).toEqual(expected),
     );
   });
 
   it("does nothing the second time, and says so", async () => {
-    const screen = await openPosition(
-      newPhone(),
-      fakeServer<PositionCapture>(),
-    );
+    const server = fakeServer();
+    const screen = await openPositions(storeOn(newPhone(), server), server);
     await screen.race.record({ athlete_no: null });
     const { id } = screen.captures()[0];
 
@@ -240,7 +228,7 @@ describe("sending", () => {
     screen.close();
 
     server.offline = false;
-    await open(timerStore(phone, server), server, { leagueId: 1, runHeat: 4 });
+    await openTimes(storeOn(phone, server), server, { ...RACE, runHeat: 4 });
 
     await vi.waitFor(() => expect(server.shown()).toEqual(["#1 01:00.00"]));
   });
@@ -307,153 +295,17 @@ describe("sending", () => {
   });
 });
 
-type AnyCapture = TimeCapture | PositionCapture;
-
-/** An empty phone. Opening it again is what a reload does. */
-function newPhone() {
-  return { indexedDB: new IDBFactory(), IDBKeyRange };
-}
-
-type Phone = ReturnType<typeof newPhone>;
-
-interface FakeServer<Row> {
-  offline: boolean;
-  /** Takes the rows, but the phone gets no answer. */
-  loseReplies: boolean;
-  refuse: { time: string; code: string } | null;
-  /** The times in each request. */
-  requests: string[][];
-  captures: () => Row[];
-  shown: () => string[];
-  isIdle: () => boolean;
-  /** Holds back every request until the returned function is called. */
-  hold: () => () => void;
-  send: SendCaptures<Row>;
-}
-
-/** Stands in for a capture table, with Supabase's upsert. */
-function fakeServer<Row extends AnyCapture = TimeCapture>(
-  rows: Row[] = [],
-): FakeServer<Row> {
-  const table = new Map(rows.map((row) => [row.id, row]));
-  let busy = 0;
-  let released = Promise.resolve();
-  const server: FakeServer<Row> = {
-    offline: false,
-    loseReplies: false,
-    refuse: null,
-    requests: [],
-    captures: () => [...table.values()],
-    shown: () => times([...table.values()]),
-    isIdle: () => busy === 0,
-    hold() {
-      let letThrough = () => {};
-      released = new Promise((resolve) => (letThrough = resolve));
-      return letThrough;
-    },
-    send: async (sent, { ignoreDuplicates }) => {
-      busy += 1;
-      server.requests.push(sent.map(timeOf));
-      await released;
-      await settle();
-      busy -= 1;
-      if (server.offline) return { error: { code: "" } };
-      const { refuse } = server;
-      if (refuse && sent.some((row) => timeOf(row) === refuse.time)) {
-        return { error: { code: refuse.code } };
-      }
-      for (const row of sent) {
-        if (ignoreDuplicates && table.has(row.id)) continue;
-        table.set(row.id, { ...row });
-      }
-      return { error: server.loseReplies ? { code: "" } : null };
-    },
-  };
-  return server;
-}
-
-function timerStore(phone: Phone, server: FakeServer<TimeCapture>) {
-  return createCaptureStore(TIMES, server.send, phone);
-}
-
-/** A screen as it is while the Race loads. */
-function openStore<Row extends AnyCapture, Values>(
-  store: ReturnType<typeof createCaptureStore<Row, Values>>,
-  server: FakeServer<Row>,
-  race = RACE,
-) {
-  let state: { captures: Row[]; next: number } | null = null;
-  const opened = store.open(
-    race,
-    server
-      .captures()
-      .filter(
-        (c) => c.league_id === race.leagueId && c.run_heat === race.runHeat,
-      ),
-    (next) => (state = next),
-  );
-  const captures = () => state?.captures ?? [];
-  const screen = {
-    race: opened,
-    isLoaded: () => state !== null,
-    captures,
-    next: () => state?.next,
-    shown: () => times(captures()),
-    id: (time: string) =>
-      captures().find((c) => timeOf(c) === time)?.id ?? "no such time",
-    close: opened.close,
-  };
-  openScreens.push(screen);
-  return screen;
-}
-
-async function open<Row extends AnyCapture, Values>(
-  ...args: Parameters<typeof openStore<Row, Values>>
-) {
-  const screen = openStore(...args);
-  await vi.waitFor(() => expect(screen.isLoaded()).toBe(true));
-  return screen;
-}
-
-function openWithoutWaiting(phone: Phone, server: FakeServer<TimeCapture>) {
-  return openStore(timerStore(phone, server), server);
-}
-
-function openTimer(phone: Phone, server: FakeServer<TimeCapture>) {
-  return open(timerStore(phone, server), server);
-}
-
-function openPosition(phone: Phone, server: FakeServer<PositionCapture>) {
-  return open(createCaptureStore(POSITIONS, server.send, phone), server);
+function openTimer(phone: Phone, server: FakeServer) {
+  return openTimes(storeOn(phone, server), server);
 }
 
 function reload(
   screen: { close: () => void },
   phone: Phone,
-  server: FakeServer<TimeCapture>,
+  server: FakeServer,
 ) {
   screen.close();
   return openTimer(phone, server);
-}
-
-function press(
-  screen: ReturnType<typeof openWithoutWaiting>,
-  elapsed_time: string,
-) {
-  return screen.race.record({ elapsed_time, is_placeholder: false });
-}
-
-function settle() {
-  return new Promise((resolve) => setTimeout(resolve, 5));
-}
-
-/** Waits until the phone has stopped sending, until something new happens. */
-async function nothingUnderWay(server: FakeServer<TimeCapture>) {
-  let before = -1;
-  while (before !== server.requests.length || !server.isIdle()) {
-    before = server.requests.length;
-    for (let i = 0; i < 5; i++) await settle();
-  }
 }
 
 function time(fields: Partial<TimeCapture>): TimeCapture {
@@ -472,21 +324,6 @@ function time(fields: Partial<TimeCapture>): TimeCapture {
   };
 }
 
-function timeOf(row: AnyCapture): string {
-  return "elapsed_time" in row ? row.elapsed_time : "no time";
-}
-
-/** Like "#2 01:00.00 operator undo", in the order of the times. */
-function times(rows: AnyCapture[]): string[] {
-  return rows
-    .map((row) => {
-      const number = "seq" in row ? row.seq : row.position;
-      return { time: timeOf(row), text: label(number, timeOf(row), row) };
-    })
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .map((row) => row.text);
-}
-
 /** Like "#1 skip filled", by position with the voided ones first. */
 function positions(rows: PositionCapture[]): string[] {
   return rows
@@ -494,8 +331,4 @@ function positions(rows: PositionCapture[]): string[] {
       (a, b) => a.position - b.position || Number(b.voided) - Number(a.voided),
     )
     .map((row) => label(row.position, `${row.athlete_no ?? "skip"}`, row));
-}
-
-function label(number: number, what: string, row: AnyCapture): string {
-  return `#${number} ${what}${row.voided ? ` ${row.void_reason}` : ""}`;
 }

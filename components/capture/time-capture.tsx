@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,28 +32,17 @@ import { OperatorNotes } from "@/components/capture/operator-notes";
 import { HeatBanner } from "@/components/capture/heat-banner";
 import { HeatClosedNotice } from "@/components/capture/heat-closed-notice";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
+import { useRaceCaptures } from "@/components/capture/use-race-captures";
 import {
-  timeCaptures,
-  useRaceCaptures,
-} from "@/components/capture/use-race-captures";
+  useHeatStart,
+  type RemoteLeagueRace,
+} from "@/components/capture/use-heat-start";
 import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { noteAnchor } from "@/lib/capture/operator-note";
 import { captureScreenState } from "@/lib/capture/screen-state";
-import { getDeviceId } from "@/lib/offline/device-id";
+import { offlineStore } from "@/lib/offline/app-store";
 import { formatElapsed } from "@/lib/scan/time";
-import {
-  clearLeagueRaceStart,
-  loadLeagueRaceStart,
-  refreshLeagueRaceStart,
-  startLeagueRace,
-  startLeagueRaceSyncSweep,
-} from "@/lib/offline/league-race-queue";
 import type { TimeCapture as Capture } from "@/lib/offline/race-captures";
-
-export interface RemoteLeagueRace {
-  started_at: string | null;
-  device_id: string | null;
-}
 
 export function TimeCapture({
   associationId,
@@ -84,20 +73,19 @@ export function TimeCapture({
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
 }) {
-  const race = useRaceCaptures(timeCaptures, leagueId, runHeat, remoteCaptures);
+  const race = useRaceCaptures(
+    offlineStore.times,
+    leagueId,
+    runHeat,
+    remoteCaptures,
+  );
   const { captures } = race;
-  const [startLoaded, setStartLoaded] = useState(false);
-  const loaded = startLoaded && race.loaded;
-  // Wall-clock ms (Date.now() epoch), not performance.now() — this value
-  // has to outlive the tab (refresh, dropped phone handed to someone else),
-  // so it's read from the synced league_race row rather than kept only
-  // in memory.
-  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
+  const heatStart = useHeatStart(leagueId, runHeat, remoteLeagueRace);
+  const { startedAtMs } = heatStart;
+  const loaded = heatStart.loaded && race.loaded;
   const [now, setNow] = useState<number | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [pendingUndo, setPendingUndo] = useState<Capture | null>(null);
-  const startedAtMsRef = useRef<number | null>(null);
-  const appliedSnapshotRef = useRef<RemoteLeagueRace | null>(null);
   const { closed } = useHeatClosed(leagueId, runHeat, remoteHeatClosed);
   const { checkIns } = useCheckIns(leagueId, remoteCheckIns);
   // A League that doesn't use the Call room shows no count at all.
@@ -108,56 +96,6 @@ export function TimeCapture({
           (c) =>
             c.runHeat === runHeat && rosterAthleteNos.includes(c.athleteNo),
         ).length;
-
-  // Load the heat's start time: Dexie first, then the server snapshot if
-  // Dexie has nothing yet, then a fresh read of the server — whichever phone
-  // started the clock first, every phone that opens the heat converges on
-  // that same value.
-  useEffect(() => {
-    let cancelled = false;
-    let stopStartSweep = () => {};
-    // Next.js keeps this screen when the Timekeeper goes to another heat, and
-    // runs this again when they come back. The snapshot is old by then, and
-    // could bring back a start that was reset in the meantime.
-    const newLeagueRace =
-      appliedSnapshotRef.current === remoteLeagueRace ? null : remoteLeagueRace;
-    appliedSnapshotRef.current = remoteLeagueRace;
-
-    function showStart(startedAt: string | null) {
-      const startMs = startedAt ? new Date(startedAt).getTime() : null;
-      startedAtMsRef.current = startMs;
-      setStartedAtMs(startMs);
-    }
-
-    async function load() {
-      const startedAt = await loadLeagueRaceStart(
-        leagueId,
-        runHeat,
-        newLeagueRace,
-      );
-      // Only now, because an unsent Reset has to be read before it's sent:
-      // the snapshot still has the start that it clears.
-      if (!cancelled) stopStartSweep = startLeagueRaceSyncSweep();
-
-      if (cancelled) return;
-      showStart(startedAt);
-      setStartLoaded(true);
-
-      // The Timekeeper can already use the screen. If they start or reset the
-      // heat before the server answers, theirs is the newer change.
-      const shownMs = startedAtMsRef.current;
-      const refreshed = await refreshLeagueRaceStart(leagueId, runHeat);
-      if (cancelled || startedAtMsRef.current !== shownMs) return;
-      showStart(refreshed);
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-      stopStartSweep();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leagueId, runHeat]);
 
   const { finished, overRoster, locked, frozenElapsedMs } = captureScreenState({
     captures,
@@ -199,15 +137,7 @@ export function TimeCapture({
 
   async function handleStart() {
     if (locked) return;
-    const startMs = Date.now();
-    startedAtMsRef.current = startMs;
-    setStartedAtMs(startMs);
-    await startLeagueRace(
-      leagueId,
-      runHeat,
-      new Date(startMs).toISOString(),
-      getDeviceId(),
-    );
+    await heatStart.start(new Date().toISOString());
   }
 
   async function handleResetStart() {
@@ -216,17 +146,15 @@ export function TimeCapture({
     // otherwise (the operator must undo captures first, this isn't a
     // reachable UI path but the invariant should hold regardless).
     if (!loaded || allCaptures.length > 0 || locked) return;
-    startedAtMsRef.current = null;
-    setStartedAtMs(null);
     setConfirmingReset(false);
-    await clearLeagueRaceStart(leagueId, runHeat);
+    await heatStart.reset();
   }
 
   async function recordCapture(isPlaceholder: boolean) {
-    if (startedAtMsRef.current === null || locked) return;
+    if (startedAtMs === null || locked) return;
     // Only ever runs from a button press, never during render.
     // eslint-disable-next-line react-hooks/purity
-    const elapsedMs = Date.now() - startedAtMsRef.current;
+    const elapsedMs = Date.now() - startedAtMs;
     navigator.vibrate?.(30);
     await race.record({
       elapsed_time: formatElapsed(elapsedMs),
