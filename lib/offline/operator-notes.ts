@@ -4,8 +4,8 @@ import type { CaptureScreen } from "@/lib/capture/operator-note";
 import { getDeviceId } from "@/lib/offline/device-id";
 import { newId } from "@/lib/offline/ids";
 import { pushRows } from "@/lib/offline/push-rows";
+import { unsent, type SendState } from "@/lib/offline/send-state";
 import { oneAtATime, type Sender } from "@/lib/offline/sender";
-import type { SendState } from "@/lib/offline/unsent-count";
 import type { Database } from "@/lib/supabase/database.types";
 
 // author_id is left out: the database always sets it from the session.
@@ -35,10 +35,10 @@ export function createOperatorNotes(
   sender: Sender,
 ) {
   const sendUnsent = oneAtATime(async () => {
-    const unsent = await table.where("sent").equals(0).toArray();
-    if (unsent.length === 0) return;
+    const waiting = await table.where("sent").equals(0).toArray();
+    if (waiting.length === 0) return;
     const arrived = await pushRows(
-      unsent.map((stored) => stored.note),
+      waiting.map((stored) => stored.note),
       send,
     );
     await table.bulkUpdate(
@@ -75,8 +75,7 @@ export function createOperatorNotes(
       };
       await table.put({
         id: note.id,
-        sent: 0,
-        waitingSince: Date.now(),
+        ...unsent(),
         note,
       });
       sender.sendNow();

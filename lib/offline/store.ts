@@ -2,7 +2,8 @@
  * Everything the phone keeps and sends from the Capture screens: times,
  * positions, heat starts and Operator notes. It is on the phone before anything
  * is sent (ADR 0011), and while any Capture screen is open, all of it is sent,
- * whatever its heat. A screen never deals with sending.
+ * whatever its heat. A screen never deals with sending: it can only show how
+ * much still waits.
  */
 
 import Dexie, { type DexieOptions, type Table } from "dexie";

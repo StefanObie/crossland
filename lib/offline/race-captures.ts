@@ -3,8 +3,8 @@ import type { Table } from "dexie";
 import { getDeviceId } from "@/lib/offline/device-id";
 import { newId } from "@/lib/offline/ids";
 import { pushRows } from "@/lib/offline/push-rows";
+import { unsent, type SendState } from "@/lib/offline/send-state";
 import { oneAtATime, type Sender } from "@/lib/offline/sender";
-import { waitingSince, type SendState } from "@/lib/offline/unsent-count";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Tables = Database["public"]["Tables"];
@@ -100,8 +100,8 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
 
   /** Sends every Race's unsent Captures. */
   const sendUnsent = oneAtATime(async () => {
-    const unsent = await table.where("sent").equals(0).toArray();
-    const captures = unsent.map((stored) => stored.capture);
+    const rows = await table.where("sent").equals(0).toArray();
+    const captures = rows.map((stored) => stored.capture);
     await sendBatch(captures.filter((capture) => capture.voided));
     await sendBatch(captures.filter((capture) => !capture.voided));
   });
@@ -147,10 +147,6 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
 
     function store(capture: Row, state: SendState) {
       return table.put({ id: capture.id, race: raceKey, capture, ...state });
-    }
-
-    function storeNew(capture: Row) {
-      return store(capture, { sent: 0, waitingSince: Date.now() });
     }
 
     /**
@@ -199,8 +195,7 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
       const capture = { ...stored.capture, voided: true, void_reason: reason };
       await table.put({
         ...stored,
-        sent: 0,
-        waitingSince: waitingSince(stored),
+        ...unsent(stored),
         capture,
       });
       return stored.capture;
@@ -213,7 +208,7 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
       async record(values: Values): Promise<void> {
         const create = newCapture(values);
         await change(async () => {
-          await storeNew(create((await read()).next));
+          await store(create((await read()).next), unsent());
         });
       },
 
@@ -238,7 +233,7 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
         await change(async () => {
           const old = await voidStored(id, reason);
           if (!old) return;
-          await storeNew(create(kind.numberOf(old)));
+          await store(create(kind.numberOf(old)), unsent());
           replaced = true;
         });
         return replaced;

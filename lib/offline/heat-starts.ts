@@ -1,8 +1,8 @@
 import type { Table } from "dexie";
 
 import { getDeviceId } from "@/lib/offline/device-id";
+import { unsent, type SendState } from "@/lib/offline/send-state";
 import { oneAtATime, type Sender } from "@/lib/offline/sender";
-import { waitingSince, type SendState } from "@/lib/offline/unsent-count";
 import type { Database } from "@/lib/supabase/database.types";
 
 type LeagueRace = Database["public"]["Tables"]["league_race"]["Row"];
@@ -169,8 +169,8 @@ export function createHeatStarts(
   }
 
   const sendUnsent = oneAtATime(async () => {
-    const unsent = await table.where("sent").equals(0).toArray();
-    for (const start of unsent) await sendHeat(start);
+    const waiting = await table.where("sent").equals(0).toArray();
+    for (const start of waiting) await sendHeat(start);
   });
 
   /**
@@ -243,8 +243,7 @@ export function createHeatStarts(
           ...heat,
           ...changed,
           race,
-          sent: 0,
-          waitingSince: waitingSince(local),
+          ...unsent(local),
           revision: (local?.revision ?? 0) + 1,
           goneStarts: goneStarts(local, changed.started_at),
         };

@@ -39,7 +39,7 @@ describe("the count of what hasn't been sent", () => {
     await press(times, "01:00.00");
     await press(times, "01:01.00");
     await seconds(9, server);
-    expect(unsent.everShown()).toEqual([]);
+    expect(unsent.everShown()).toEqual([0]);
 
     // The newest has only just been made, and counts too.
     await press(times, "01:09.00");
@@ -59,7 +59,7 @@ describe("the count of what hasn't been sent", () => {
     }
 
     expect(server.times()).toHaveLength(15);
-    expect(unsent.everShown()).toEqual([]);
+    expect(unsent.everShown()).toEqual([0]);
   });
 
   it("counts every kind of thing, from any heat", async () => {
@@ -86,6 +86,10 @@ describe("the count of what hasn't been sent", () => {
     const note = { screen: "timer", anchor: 0, body: "Late start" } as const;
     await store.notes.add({ ...RACE, ...note });
     await vi.waitFor(() => expect(unsent.shown()).toBe(4));
+
+    server.offline = false;
+    await seconds(6, server);
+    expect(unsent.shown()).toBe(0);
   });
 
   it("counts a time that was undone before it was sent once", async () => {
@@ -138,7 +142,7 @@ describe("the count of what hasn't been sent", () => {
     const letThrough = server.hold("positions");
     await positions.race.record({ athlete_no: 90001 });
     await vi.waitFor(() => expect(server.times()).toHaveLength(1));
-    await vi.waitFor(() => expect(unsent.everShown()).toEqual([1, 2, 1]));
+    await vi.waitFor(() => expect(unsent.everShown()).toEqual([0, 1, 2, 1]));
     letThrough();
 
     await vi.waitFor(() => expect(unsent.shown()).toBe(0));
@@ -164,6 +168,25 @@ describe("the count of what hasn't been sent", () => {
     const before = Date.now();
     await vi.waitFor(() => expect(unsent.shown()).toBe(2));
     expect(Date.now() - before).toBeLessThan(2000);
+  });
+
+  // Next.js keeps a screen that was left, and what it showed then.
+  it("says that nothing waits to a screen that comes back", async () => {
+    const server = fakeServer();
+    const store = storeOn(newPhone(), server);
+    const times = await openTimes(store, server);
+    server.offline = true;
+    await press(times, "01:00.00");
+    const left = watchUnsent(store);
+    await seconds(11, server);
+    expect(left.shown()).toBe(1);
+    left.close();
+    server.offline = false;
+    await seconds(6, server);
+
+    const back = watchUnsent(store);
+
+    await vi.waitFor(() => expect(back.everShown()).toEqual([0]));
   });
 
   it("keeps counting a Capture that the server refuses", async () => {
