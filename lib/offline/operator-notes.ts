@@ -5,6 +5,7 @@ import { getDeviceId } from "@/lib/offline/device-id";
 import { newId } from "@/lib/offline/ids";
 import { pushRows } from "@/lib/offline/push-rows";
 import { oneAtATime, type Sender } from "@/lib/offline/sender";
+import type { SendState } from "@/lib/offline/unsent-count";
 import type { Database } from "@/lib/supabase/database.types";
 
 // author_id is left out: the database always sets it from the session.
@@ -14,9 +15,8 @@ export type OperatorNote = Omit<
 >;
 
 /** A note as the phone stores it. */
-export interface StoredNote {
+export interface StoredNote extends SendState {
   id: string;
-  sent: 0 | 1;
   note: OperatorNote;
 }
 
@@ -73,7 +73,12 @@ export function createOperatorNotes(
         device_id: getDeviceId(),
         created_at: new Date().toISOString(),
       };
-      await table.put({ id: note.id, sent: 0, note });
+      await table.put({
+        id: note.id,
+        sent: 0,
+        waitingSince: Date.now(),
+        note,
+      });
       sender.sendNow();
     },
   };

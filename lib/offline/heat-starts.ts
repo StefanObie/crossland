@@ -2,6 +2,7 @@ import type { Table } from "dexie";
 
 import { getDeviceId } from "@/lib/offline/device-id";
 import { oneAtATime, type Sender } from "@/lib/offline/sender";
+import { waitingSince, type SendState } from "@/lib/offline/unsent-count";
 import type { Database } from "@/lib/supabase/database.types";
 
 type LeagueRace = Database["public"]["Tables"]["league_race"]["Row"];
@@ -19,7 +20,7 @@ const NOT_STARTED: Start = { started_at: null, device_id: null };
  * phone, or else what the server last said. It's the clock that the heat's
  * times are measured against. It stays after a Reset.
  */
-export interface StoredStart extends Heat, Start {
+export interface StoredStart extends Heat, Start, SendState {
   race: string;
   /** A Reset still has to reach the server. */
   unsentReset: boolean;
@@ -28,7 +29,7 @@ export interface StoredStart extends Heat, Start {
    * too, the Reset goes first: a start never replaces one the server has.
    */
   unsentStart: boolean;
-  /** 1 when neither is unsent. IndexedDB can't index a boolean. */
+  /** 1 when neither is unsent. */
   sent: 0 | 1;
   /** Counts the changes made on this phone. */
   revision: number;
@@ -243,6 +244,7 @@ export function createHeatStarts(
           ...changed,
           race,
           sent: 0,
+          waitingSince: waitingSince(local),
           revision: (local?.revision ?? 0) + 1,
           goneStarts: goneStarts(local, changed.started_at),
         };

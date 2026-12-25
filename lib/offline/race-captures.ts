@@ -4,6 +4,7 @@ import { getDeviceId } from "@/lib/offline/device-id";
 import { newId } from "@/lib/offline/ids";
 import { pushRows } from "@/lib/offline/push-rows";
 import { oneAtATime, type Sender } from "@/lib/offline/sender";
+import { waitingSince, type SendState } from "@/lib/offline/unsent-count";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Tables = Database["public"]["Tables"];
@@ -77,11 +78,10 @@ export interface RaceCaptures<Row> {
   next: number;
 }
 
-/** A Capture as the phone stores it. IndexedDB can't index a boolean. */
-export interface StoredCapture<Row> {
+/** A Capture as the phone stores it. */
+export interface StoredCapture<Row> extends SendState {
   id: string;
   race: string;
-  sent: 0 | 1;
   capture: Row;
 }
 
@@ -145,8 +145,12 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
       return { captures, next: Math.max(0, ...active) + 1 };
     }
 
-    function store(capture: Row, sent: 0 | 1) {
-      return table.put({ id: capture.id, race: raceKey, sent, capture });
+    function store(capture: Row, state: SendState) {
+      return table.put({ id: capture.id, race: raceKey, capture, ...state });
+    }
+
+    function storeNew(capture: Row) {
+      return store(capture, { sent: 0, waitingSince: Date.now() });
     }
 
     /**
@@ -167,7 +171,7 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
       for (const capture of serverCaptures) {
         // A void is never reversed, so the copy that has one is right.
         const local = await table.get(capture.id);
-        if (!local || capture.voided) await store(capture, 1);
+        if (!local || capture.voided) await store(capture, { sent: 1 });
       }
     });
 
@@ -193,7 +197,12 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
       const stored = await table.get(id);
       if (!stored || stored.capture.voided) return undefined;
       const capture = { ...stored.capture, voided: true, void_reason: reason };
-      await table.put({ ...stored, sent: 0, capture });
+      await table.put({
+        ...stored,
+        sent: 0,
+        waitingSince: waitingSince(stored),
+        capture,
+      });
       return stored.capture;
     }
 
@@ -204,7 +213,7 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
       async record(values: Values): Promise<void> {
         const create = newCapture(values);
         await change(async () => {
-          await store(create((await read()).next), 0);
+          await storeNew(create((await read()).next));
         });
       },
 
@@ -229,7 +238,7 @@ export function createRaceCaptures<Row extends CaptureRow, Values>(
         await change(async () => {
           const old = await voidStored(id, reason);
           if (!old) return;
-          await store(create(kind.numberOf(old)), 0);
+          await storeNew(create(kind.numberOf(old)));
           replaced = true;
         });
         return replaced;
