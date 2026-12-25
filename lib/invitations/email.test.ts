@@ -28,6 +28,24 @@ describe("invitationEmail", () => {
     expect(email.html).toContain("as a Caller on League A");
   });
 
+  it("says who is invited as an Admin of the Association", () => {
+    const email = invitationEmail({
+      associationName: "Fictional North",
+      inviterEmail: base.inviterEmail,
+      link: base.link,
+      expiresAt: base.expiresAt,
+    });
+    expect(email.subject).toBe(
+      "You're invited as an Admin of the association Fictional North",
+    );
+    expect(email.text).toContain(
+      "admin@example.com has invited you as an Admin of the association Fictional North.",
+    );
+    expect(email.html).toContain(
+      "as an Admin of the association <strong>Fictional North</strong>.",
+    );
+  });
+
   it("escapes markup in names", () => {
     const email = invitationEmail({
       ...base,

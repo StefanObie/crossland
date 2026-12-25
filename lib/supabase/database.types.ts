@@ -177,17 +177,23 @@ isOneToOne: false
                   ]
                 },"invitation": {
                   Row: {
-                    "accepted_at": string | null,"cancelled_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"invited_by_email": string,"league_id": number | null,"organization_id": number,"role": Database["public"]['Enums']["league_role"] | null,"secret_hash": string
+                    "accepted_at": string | null,"association_id": number | null,"cancelled_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"invited_by_email": string,"league_id": number | null,"organization_id": number | null,"role": Database["public"]['Enums']["league_role"] | null,"secret_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"invited_by": string,"invited_by_email": string,"league_id"?: number | null,"organization_id": number,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash": string
+                    "accepted_at"?: string | null,"association_id"?: number | null,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"invited_by": string,"invited_by_email": string,"league_id"?: number | null,"organization_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash": string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"invited_by_email"?: string,"league_id"?: number | null,"organization_id"?: number,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash"?: string
+                    "accepted_at"?: string | null,"association_id"?: number | null,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"invited_by_email"?: string,"league_id"?: number | null,"organization_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "invitation_association_id_fkey"
+      columns: ["association_id"]
+isOneToOne: false
+      referencedRelation: "association"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "invitation_organization_id_fkey"
       columns: ["organization_id"]
 isOneToOne: false
@@ -556,6 +562,11 @@ isOneToOne: false
               "landing_association_id": number,"landing_league_id": number,"landing_role": Database["public"]['Enums']["league_role"]
             }[]
                            },
+"association_admins":
+{ Args: { "target_association_id": number }; Returns: {
+              "email": string,"user_id": string
+            }[]
+                           },
 "cancel_invitation":
 { Args: { "invitation_id": string }; Returns: undefined
                            },
@@ -594,6 +605,9 @@ isOneToOne: false
               "email": string,"is_admin": boolean,"user_id": string
             }[]
                            },
+"remove_association_admin":
+{ Args: { "removed_user_id": string,"target_association_id": number }; Returns: undefined
+                           },
 "remove_member":
 { Args: { "member_user_id": string,"target_organization_id": number }; Returns: undefined
                            },
@@ -607,7 +621,7 @@ isOneToOne: false
 { Args: { "late_entries"?: Json,"reconciliation": Json,"target_league_id": number,"target_run_heat": number }; Returns: string
                            },
 "send_invitation":
-{ Args: { "invitee_email": string,"invitee_league_id": number,"invitee_role": Database["public"]['Enums']["league_role"],"inviter_id": string,"new_secret_hash": string,"target_organization_id": number }; Returns: string
+{ Args: { "invited_association_id"?: number,"invitee_email": string,"invitee_league_id": number,"invitee_role": Database["public"]['Enums']["league_role"],"inviter_id": string,"new_secret_hash": string,"target_organization_id": number }; Returns: string
                            },
 "set_late_entry_age":
 { Args: { "age": number,"target_athlete_no": number,"target_league_id": number }; Returns: (number)[]

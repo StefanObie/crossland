@@ -11,7 +11,7 @@ test("a Member who is no Admin only sees Leagues", () => {
   ]);
 });
 
-test("an Organization Admin doesn't see the Swim folder or Ages tab", () => {
+test("an Organization Admin doesn't see the Association admins, Swim folder or Ages tab", () => {
   expect(labels({ isAdmin: true, isAssociationAdmin: false })).toEqual([
     "Leagues",
     "Members",
@@ -24,6 +24,7 @@ test("an Association Admin sees every tab", () => {
     "Leagues",
     "Members",
     "Default team",
+    "Association admins",
     "Swim folder",
     "Ages",
   ]);

@@ -116,15 +116,20 @@ create trigger default_team_member_audit
 -- other columns. Sending, cancelling and accepting all go through the
 -- functions below, never direct writes.
 --
+-- An Association Admin can also invite someone to become one (#100). That
+-- Invitation has association_id instead of organization_id, names no league_role,
+-- and makes nobody a Member.
+--
 -- "Open" means neither accepted nor cancelled, expired or not. An email has
--- at most one open Invitation per Organization, and sending again replaces
--- it. A pending Invitation is an open one that hasn't expired.
+-- at most one open Invitation per Organization, and one to be Association
+-- Admin per Association. Sending again replaces it. A pending Invitation is an
+-- open one that hasn't expired.
 --
 -- league_id has no foreign key: a League that has since gone must not take
 -- the Invitation with it, and accepting one skips the team entry instead.
 create table invitation (
   id uuid primary key default gen_random_uuid(),
-  organization_id integer not null references organization (id),
+  organization_id integer references organization (id),
   email text not null check (email <> '' and email = lower(trim(email))),
   role league_role,
   league_id integer,
@@ -135,8 +140,14 @@ create table invitation (
   expires_at timestamptz not null default now() + interval '7 days',
   accepted_at timestamptz,
   cancelled_at timestamptz,
+  -- Only for an Invitation to be Association Admin.
+  association_id integer references association (id),
   check (league_id is null or role is not null),
-  check (accepted_at is null or cancelled_at is null)
+  check (accepted_at is null or cancelled_at is null),
+  constraint invitation_to_one_check
+    check (num_nonnulls(organization_id, association_id) = 1),
+  constraint invitation_association_role_check
+    check (association_id is null or role is null)
 );
 
 alter table invitation enable row level security;
@@ -144,12 +155,15 @@ alter table invitation enable row level security;
 create unique index invitation_open_idx
   on invitation (organization_id, email)
   where accepted_at is null and cancelled_at is null;
+create unique index invitation_open_association_idx
+  on invitation (association_id, email)
+  where accepted_at is null and cancelled_at is null;
 create unique index invitation_secret_hash_idx on invitation (secret_hash);
 
 revoke all on invitation from anon, authenticated;
 grant select (
   id, organization_id, email, role, league_id, invited_by, invited_by_email,
-  created_at, expires_at, accepted_at, cancelled_at
+  created_at, expires_at, accepted_at, cancelled_at, association_id
 ) on invitation to authenticated;
 -- Only the Invitation link reads it with the secret key, to find an open
 -- Invitation by its hash; everything else goes through the functions below.
@@ -158,23 +172,44 @@ grant select on invitation to service_role;
 create policy "Admins can read their associations' invitations"
   on invitation for select
   to authenticated
-  using (private.can_manage_members(organization_id));
+  using (
+    private.can_manage_members(organization_id)
+    or private.is_association_admin(association_id)
+  );
 
--- Sends an Invitation on behalf of inviter_id, or replaces the Organization's
--- open one for that email. Only the app's server calls this, with the
+-- What the audit log says about an Invitation, never its secret.
+create function private.invitation_audit_entry(audited public.invitation)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select case
+    when audited.association_id is not null then
+      jsonb_build_object('email', audited.email, 'role', 'association_admin')
+    else
+      jsonb_build_object('email', audited.email, 'role', audited.role, 'league_id', audited.league_id)
+  end;
+$$;
+
+-- Sends an Invitation on behalf of inviter_id, or replaces the open one for
+-- that email. It is to an Organization, or with invited_association_id and no
+-- target_organization_id, to be Association Admin. Only the app's server calls this, with the
 -- service role: it makes the secret, emails it and passes only its hash.
 -- The browser must never choose the secret, or it could invite any email
 -- (another Association's Admin, say) and follow its own link to sign in
--- as them. An Admin of either kind may invite, as in
--- private.can_manage_members, which can't be used here because the server has
--- no auth.uid().
+-- as them. An Admin of either kind may invite to an Organization, as in
+-- private.can_manage_members, and only an Association Admin to the Association,
+-- as in private.is_association_admin. Neither can be used here because the
+-- server has no auth.uid().
 create function public.send_invitation(
   target_organization_id integer,
   invitee_email text,
   invitee_role league_role,
   invitee_league_id integer,
   new_secret_hash text,
-  inviter_id uuid
+  inviter_id uuid,
+  invited_association_id integer default null
 )
 returns uuid
 language plpgsql
@@ -184,23 +219,35 @@ as $$
 declare
   normalized text := lower(trim(coalesce(invitee_email, '')));
   sender_email text := coalesce((select u.email from auth.users u where u.id = inviter_id), 'unknown');
-  target_association_id integer := (
+  target_association_id integer := coalesce(invited_association_id, (
     select o.association_id from public.organization o where o.id = target_organization_id
-  );
+  ));
+  inviter_is_association_admin boolean;
   existing public.invitation;
-  invitation_id uuid;
+  sent public.invitation;
 begin
-  if inviter_id is null or not (
-    exists (
-      select 1 from public.association_admin a
-      where a.association_id = target_association_id and a.user_id = inviter_id
-    )
-    or exists (
-      select 1
-      from public.organization_member m
-      join public.organization o on o.id = m.organization_id
-      where o.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
-    )
+  if num_nonnulls(target_organization_id, invited_association_id) <> 1 then
+    raise exception 'An invitation is to one organization or one association' using errcode = '22023';
+  end if;
+
+  -- Takes turns with accepting one and with removing an Association Admin, so
+  -- the checks below see who is one after the wait. See remove_association_admin.
+  perform 1 from public.association a
+  where a.id = invited_association_id
+  for no key update;
+  inviter_is_association_admin := exists (
+    select 1 from public.association_admin a
+    where a.association_id = target_association_id and a.user_id = inviter_id
+  );
+
+  if invited_association_id is not null and not inviter_is_association_admin then
+    raise exception 'Only an Association Admin can invite Association Admins' using errcode = '42501';
+  end if;
+  if not inviter_is_association_admin and not exists (
+    select 1
+    from public.organization_member m
+    join public.organization o on o.id = m.organization_id
+    where o.association_id = target_association_id and m.user_id = inviter_id and m.is_admin
   ) then
     raise exception 'Only an Admin can invite Members' using errcode = '42501';
   end if;
@@ -209,6 +256,9 @@ begin
   end if;
   if coalesce(new_secret_hash, '') = '' then
     raise exception 'An invitation needs a secret' using errcode = '22023';
+  end if;
+  if invited_association_id is not null and invitee_role is not null then
+    raise exception 'An Association Admin is invited without a team role' using errcode = '22023';
   end if;
   if invitee_league_id is not null and invitee_role is null then
     raise exception 'A league needs a role' using errcode = '22023';
@@ -227,10 +277,18 @@ begin
   ) then
     raise exception '% is already a Member', normalized using errcode = '23505';
   end if;
+  if exists (
+    select 1
+    from public.association_admin a
+    join auth.users u on u.id = a.user_id
+    where a.association_id = invited_association_id and lower(u.email) = normalized
+  ) then
+    raise exception '% is already an Association Admin', normalized using errcode = '23505';
+  end if;
 
   select * into existing
   from public.invitation i
-  where i.organization_id = target_organization_id
+  where (i.organization_id = target_organization_id or i.association_id = invited_association_id)
     and i.email = normalized
     and i.accepted_at is null
     and i.cancelled_at is null
@@ -246,37 +304,36 @@ begin
         created_at = now(),
         expires_at = now() + interval '7 days'
     where id = existing.id
-    returning id into invitation_id;
+    returning * into sent;
 
     insert into public.audit_log (association_id, organization_id, actor, entity, action, before, after)
     values (
       target_association_id, target_organization_id, sender_email, 'invitation', 'invitation.replaced',
-      jsonb_build_object('email', normalized, 'role', existing.role, 'league_id', existing.league_id),
-      jsonb_build_object('email', normalized, 'role', invitee_role, 'league_id', invitee_league_id)
+      private.invitation_audit_entry(existing), private.invitation_audit_entry(sent)
     );
   else
     insert into public.invitation (
-      organization_id, email, role, league_id, secret_hash, invited_by, invited_by_email
+      organization_id, association_id, email, role, league_id, secret_hash, invited_by, invited_by_email
     )
     values (
-      target_organization_id, normalized, invitee_role, invitee_league_id, new_secret_hash,
-      inviter_id, sender_email
+      target_organization_id, invited_association_id, normalized, invitee_role, invitee_league_id,
+      new_secret_hash, inviter_id, sender_email
     )
-    returning id into invitation_id;
+    returning * into sent;
 
     insert into public.audit_log (association_id, organization_id, actor, entity, action, after)
     values (
       target_association_id, target_organization_id, sender_email, 'invitation', 'invitation.sent',
-      jsonb_build_object('email', normalized, 'role', invitee_role, 'league_id', invitee_league_id)
+      private.invitation_audit_entry(sent)
     );
   end if;
 
-  return invitation_id;
+  return sent.id;
 end;
 $$;
 
-revoke execute on function public.send_invitation(integer, text, league_role, integer, text, uuid) from public, anon, authenticated;
-grant execute on function public.send_invitation(integer, text, league_role, integer, text, uuid) to service_role;
+revoke execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) from public, anon, authenticated;
+grant execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) to service_role;
 
 -- Cancels a pending Invitation. Anything else, including someone else's
 -- Association's, is reported the same way as one that doesn't exist.
@@ -292,7 +349,10 @@ begin
   select * into target
   from public.invitation i
   where i.id = invitation_id
-    and private.can_manage_members(i.organization_id)
+    and (
+      private.can_manage_members(i.organization_id)
+      or private.is_association_admin(i.association_id)
+    )
     and i.accepted_at is null
     and i.cancelled_at is null
     and i.expires_at > now()
@@ -306,11 +366,14 @@ begin
 
   insert into public.audit_log (association_id, organization_id, actor, entity, action, before)
   values (
-    (select o.association_id from public.organization o where o.id = target.organization_id),
+    coalesce(
+      target.association_id,
+      (select o.association_id from public.organization o where o.id = target.organization_id)
+    ),
     target.organization_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
     'invitation', 'invitation.cancelled',
-    jsonb_build_object('email', target.email, 'role', target.role, 'league_id', target.league_id)
+    private.invitation_audit_entry(target)
   );
 end;
 $$;
@@ -319,10 +382,10 @@ revoke execute on function public.cancel_invitation(uuid) from public, anon;
 grant execute on function public.cancel_invitation(uuid) to authenticated;
 
 -- Accepts the Invitation behind a link's secret for a user whose email it
--- names: makes them a Member of the inviting Organization, adds the team
--- entry if any (skipped if the League has since gone), and uses the
--- Invitation up. Only the app's server
--- calls this, with the service role, after it has worked out which user the
+-- names, and uses the Invitation up. One to an Organization makes them a
+-- Member of it and adds the team entry if any (skipped if the League has since
+-- gone). One to be Association Admin gives that Role and makes them a Member
+-- of nothing. Only the app's server calls this, with the service role, after it has worked out which user the
 -- link's email belongs to; the email check here means it can still only
 -- ever accept for the invited email. Returns where the invitee should land.
 create function public.accept_invitation(secret_hash_in text, accepting_user uuid)
@@ -341,6 +404,14 @@ declare
   target_association_id integer;
   applied_league_id integer;
 begin
+  -- One to be Association Admin locks the Association before the Invitation,
+  -- in the same order as send_invitation and remove_association_admin.
+  perform 1 from public.association a
+  where a.id = (
+    select i.association_id from public.invitation i where i.secret_hash = secret_hash_in
+  )
+  for no key update;
+
   select * into target
   from public.invitation i
   where i.secret_hash = secret_hash_in
@@ -359,6 +430,21 @@ begin
   end if;
 
   update public.invitation set accepted_at = now() where id = target.id;
+
+  if target.association_id is not null then
+    insert into public.association_admin (association_id, user_id)
+    values (target.association_id, accepting_user)
+    on conflict do nothing;
+
+    insert into public.audit_log (association_id, actor, entity, action, after)
+    values (
+      target.association_id, user_email, 'invitation', 'invitation.accepted',
+      private.invitation_audit_entry(target)
+    );
+
+    return query select target.association_id, null::public.league_role, null::integer;
+    return;
+  end if;
 
   select o.association_id into target_association_id
   from public.organization o
@@ -385,10 +471,8 @@ begin
   insert into public.audit_log (association_id, organization_id, actor, entity, action, after)
   values (
     target_association_id, target.organization_id, user_email, 'invitation', 'invitation.accepted',
-    jsonb_build_object(
-      'email', target.email, 'role', target.role, 'league_id', target.league_id,
-      'league_team_entry_added', applied_league_id is not null
-    )
+    private.invitation_audit_entry(target)
+      || jsonb_build_object('league_team_entry_added', applied_league_id is not null)
   );
 
   return query select
@@ -401,10 +485,10 @@ $$;
 revoke execute on function public.accept_invitation(text, uuid) from public, anon, authenticated;
 grant execute on function public.accept_invitation(text, uuid) to service_role;
 
--- The Organizations that have a pending Invitation for the signed-in
--- user's email, so a user who signs in before following the link isn't sent
--- to create an Association of their own. Invitations are otherwise
--- readable only by Admins.
+-- The Organizations and Associations that have a pending Invitation for the
+-- signed-in user's email, both named in organization_name, so a user who signs
+-- in before following the link isn't sent to create an Association of their
+-- own. Invitations are otherwise readable only by Admins.
 create function public.my_pending_invitations()
 returns table (organization_name text, expires_at timestamptz)
 language sql
@@ -412,9 +496,10 @@ stable
 security definer
 set search_path = ''
 as $$
-  select o.name, i.expires_at
+  select coalesce(o.name, a.name), i.expires_at
   from public.invitation i
-  join public.organization o on o.id = i.organization_id
+  left join public.organization o on o.id = i.organization_id
+  left join public.association a on a.id = i.association_id
   where i.email = lower((select auth.jwt() ->> 'email'))
     and i.accepted_at is null
     and i.cancelled_at is null
@@ -547,3 +632,89 @@ $$;
 
 revoke execute on function public.remove_member(integer, uuid) from public, anon;
 grant execute on function public.remove_member(integer, uuid) to authenticated;
+
+-- Managing Association Admins (#100). Accepting an Invitation, above, is how
+-- someone becomes one.
+
+-- An Association's Association Admins with their emails, for each other to
+-- manage. Returns nothing to anyone else. A security definer RPC for the same
+-- reason as organization_members.
+create function public.association_admins(target_association_id integer)
+returns table (user_id uuid, email text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select a.user_id, u.email::text
+  from public.association_admin a
+  join auth.users u on u.id = a.user_id
+  where a.association_id = target_association_id
+    and private.is_association_admin(target_association_id)
+  order by u.email;
+$$;
+
+revoke execute on function public.association_admins(integer) from public, anon;
+grant execute on function public.association_admins(integer) to authenticated;
+
+-- Takes the Association Admin Role from someone, who stays a Member of every
+-- Organization they are one of, with their teams. They may be the caller. The
+-- open Invitations they sent to be Association Admin are cancelled, or they
+-- could come back through one sent to another email of their own. Like
+-- remove_member, it locks before it checks the caller, so two Association
+-- Admins who remove each other take turns. Removing the last one is refused by
+-- keep_last_association_admin.
+create function public.remove_association_admin(target_association_id integer, removed_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform 1 from public.association a
+  where a.id = target_association_id
+  for no key update;
+
+  if not private.is_association_admin(target_association_id) then
+    raise exception 'Only an Association Admin can remove Association Admins' using errcode = '42501';
+  end if;
+
+  delete from public.association_admin
+  where association_id = target_association_id and user_id = removed_user_id;
+  if not found then
+    raise exception 'No such Association Admin' using errcode = 'P0002';
+  end if;
+
+  insert into public.audit_log (association_id, actor, entity, action, before)
+  values (
+    target_association_id,
+    coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+    'association_admin',
+    'association_admin.removed',
+    jsonb_build_object(
+      'user_id', removed_user_id,
+      'email', (select u.email from auth.users u where u.id = removed_user_id)
+    )
+  );
+
+  with cancelled as (
+    update public.invitation i
+    set cancelled_at = now()
+    where i.association_id = target_association_id
+      and i.invited_by = removed_user_id
+      and i.accepted_at is null
+      and i.cancelled_at is null
+    returning i.*
+  )
+  insert into public.audit_log (association_id, actor, entity, action, before)
+  select
+    target_association_id,
+    coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+    'invitation', 'invitation.cancelled',
+    jsonb_build_object('email', c.email, 'role', 'association_admin')
+  from cancelled c;
+end;
+$$;
+
+revoke execute on function public.remove_association_admin(integer, uuid) from public, anon;
+grant execute on function public.remove_association_admin(integer, uuid) to authenticated;

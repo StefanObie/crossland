@@ -32,6 +32,7 @@ create temporary view browser_function as
 select set_eq(
   $$ select signature, anon, authenticated from browser_function where prosecdef $$,
   $$ values
+    ('association_admins(integer)', false, true),
     ('cancel_invitation(uuid)', false, true),
     ('check_in_late_entry(integer, integer, integer)', false, true),
     ('correct_athlete_age(integer, integer, integer)', false, true),
@@ -42,6 +43,7 @@ select set_eq(
     ('league_results(text)', true, true),
     ('my_pending_invitations()', false, true),
     ('organization_members(integer)', false, true),
+    ('remove_association_admin(integer, uuid)', false, true),
     ('remove_member(integer, uuid)', false, true),
     ('reopen_heat(integer, integer, text)', false, true),
     ('save_athlete_ages(integer, integer, jsonb)', false, true),
@@ -54,8 +56,8 @@ select set_eq(
 );
 
 -- The browser may not pass the caller's identity or a secret, so this refuses
--- input parameters named for either, and unnamed ones. member_user_id is the
--- Member being changed, not the caller. argtypes gives unnamed ones a row too.
+-- input parameters named for either, and unnamed ones. member_user_id and
+-- removed_user_id are the user being changed, not the caller. argtypes gives unnamed ones a row too.
 select is_empty(
   $$ select f.signature, coalesce(nullif(a.name, ''), '(unnamed)')
        from browser_function f
@@ -65,7 +67,7 @@ select is_empty(
         and (
           coalesce(a.name, '') = ''
           or a.name ~* 'secret|hash|token|password|inviter|accepting_user|caller_id'
-          or (a.name ~* 'user_id' and lower(a.name) <> 'member_user_id')
+          or (a.name ~* 'user_id' and lower(a.name) not in ('member_user_id', 'removed_user_id'))
         )
   $$,
   'no function the browser can call has an unnamed parameter, or one named for an identity or a secret'

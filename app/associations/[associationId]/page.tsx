@@ -18,11 +18,15 @@ import { teamRows } from "@/lib/associations/team-rows";
 import type { OrganizationRef } from "@/lib/members/actions";
 import { serviceAccountEmail } from "@/lib/swim/drive";
 import { driveFolderLink } from "@/lib/swim/drive-folder";
-import { InviteForm } from "@/components/invitations/invite-form";
+import {
+  InviteAssociationAdminForm,
+  InviteForm,
+} from "@/components/invitations/invite-form";
 import { PendingInvitations } from "@/components/invitations/pending-invitations";
 import { NewLeagueButton } from "@/components/leagues/new-league-button";
 import { MembersList } from "@/components/members/members-list";
 import { AgeUpload } from "@/components/associations/age-upload";
+import { AssociationAdminsList } from "@/components/associations/association-admins-list";
 import { SwimFolderForm } from "@/components/associations/swim-folder-form";
 import { TeamRoles } from "@/components/associations/team-roles";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,8 +36,8 @@ type Params = Promise<{ associationId: string }>;
 type SearchParams = Promise<{ tab?: string | string[] }>;
 
 // The Association home: Leagues for every Member, Members and Default team
-// for Admins, Swim folder and Ages for Association Admins. It's also where an
-// Invitation lands someone with no League Role.
+// for Admins, Association admins, Swim folder and Ages for Association Admins.
+// It's also where an Invitation lands someone with no League Role.
 export default function AssociationPage({
   params,
   searchParams,
@@ -81,7 +85,7 @@ async function AssociationSection({
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">{association.name}</h1>
       {tabs.length > 1 && (
-        <nav className="flex gap-1 border-b" aria-label="Association">
+        <nav className="flex flex-wrap gap-1 border-b" aria-label="Association">
           {tabs.map((t) => (
             <Link
               key={t.id}
@@ -92,7 +96,7 @@ async function AssociationSection({
               }
               aria-current={t.id === tab ? "page" : undefined}
               className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
+                "-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap",
                 t.id === tab
                   ? "border-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
@@ -110,6 +114,12 @@ async function AssociationSection({
         <MembersTab associationId={associationIdNum} userId={userId} />
       )}
       {tab === "team" && <TeamTab associationId={associationIdNum} />}
+      {tab === "admins" && (
+        <AssociationAdminsTab
+          associationId={associationIdNum}
+          userId={userId}
+        />
+      )}
       {tab === "swim" && <SwimTab associationId={associationIdNum} />}
       {tab === "ages" && <AgeUpload associationId={associationIdNum} />}
     </div>
@@ -203,6 +213,37 @@ async function onlyOrganization(
   return { id: organization.id, associationId };
 }
 
+// The pending Invitations to an Organization, or to be Association Admin of an
+// Association, latest first.
+async function pendingInvitations(
+  to: "organization_id" | "association_id",
+  id: number,
+) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invitation")
+    .select("id, email, role, league_id, expires_at, invited_by_email")
+    .eq(to, id)
+    .is("accepted_at", null)
+    .is("cancelled_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return data.map((invitation) => ({
+    id: invitation.id,
+    email: invitation.email,
+    role: invitation.role,
+    leagueId: invitation.league_id,
+    expiresOn: new Date(invitation.expires_at).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+    sentBy: invitation.invited_by_email,
+  }));
+}
+
 // Members, pending Invitations and the invite form in one place.
 async function MembersTab({
   associationId,
@@ -216,7 +257,7 @@ async function MembersTab({
   const [
     { data: members, error: membersError },
     { data: leagues, error: leaguesError },
-    { data: invitations, error },
+    invitations,
     associationAdmins,
   ] = await Promise.all([
     supabase.rpc("organization_members", {
@@ -227,45 +268,26 @@ async function MembersTab({
       .select("id, name")
       .eq("organization_id", organization.id)
       .order("league_date", { ascending: false }),
-    supabase
-      .from("invitation")
-      .select("id, email, role, league_id, expires_at, invited_by_email")
-      .eq("organization_id", organization.id)
-      .is("accepted_at", null)
-      .is("cancelled_at", null)
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false }),
+    pendingInvitations("organization_id", organization.id),
     loadAssociationAdmins(associationId),
   ]);
   if (leaguesError) throw new Error(leaguesError.message);
   const associationAdminIds = new Set(associationAdmins.map((a) => a.user_id));
 
-  if (membersError || error) {
-    return (
-      <p className="text-sm text-destructive">
-        {(membersError ?? error)?.message}
-      </p>
-    );
+  if (membersError) {
+    return <p className="text-sm text-destructive">{membersError.message}</p>;
   }
 
   const leagueNames = new Map((leagues ?? []).map((l) => [l.id, l.name]));
-  const rows = (invitations ?? []).map((invitation) => ({
-    id: invitation.id,
-    email: invitation.email,
-    roleText: invitation.role
-      ? `${ROLE_LABEL[invitation.role]} on ${
-          invitation.league_id === null
+  const rows = invitations.map(({ role, leagueId, ...invitation }) => ({
+    ...invitation,
+    roleText: role
+      ? `${ROLE_LABEL[role]} on ${
+          leagueId === null
             ? "the default team"
-            : (leagueNames.get(invitation.league_id) ?? "a league that's gone")
+            : (leagueNames.get(leagueId) ?? "a league that's gone")
         }`
       : "No role",
-    expiresOn: new Date(invitation.expires_at).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    }),
-    sentBy: invitation.invited_by_email,
   }));
 
   return (
@@ -290,6 +312,62 @@ async function MembersTab({
         </CardHeader>
         <CardContent>
           <InviteForm organization={organization} leagues={leagues ?? []} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// The same for the Association Admin Role, which isn't held on an Organization.
+async function AssociationAdminsTab({
+  associationId,
+  userId,
+}: {
+  associationId: number;
+  userId: string;
+}) {
+  const supabase = await createClient();
+  const [{ data: admins, error }, invitations] = await Promise.all([
+    supabase.rpc("association_admins", {
+      target_association_id: associationId,
+    }),
+    pendingInvitations("association_id", associationId),
+  ]);
+  if (error) throw new Error(error.message);
+
+  return (
+    <div className="flex max-w-xl flex-col gap-6">
+      <p className="text-sm text-muted-foreground">
+        An Association Admin can do everything in every organization of the
+        association, without being a member.
+      </p>
+      <AssociationAdminsList
+        associationId={associationId}
+        rows={admins.map((admin) => ({
+          userId: admin.user_id,
+          email: admin.email,
+          isYou: admin.user_id === userId,
+        }))}
+      />
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Pending invitations</h2>
+        <PendingInvitations
+          associationId={associationId}
+          rows={invitations.map((invitation) => ({
+            id: invitation.id,
+            email: invitation.email,
+            roleText: "Association Admin",
+            expiresOn: invitation.expiresOn,
+            sentBy: invitation.sentBy,
+          }))}
+        />
+      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Invite an Association Admin</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <InviteAssociationAdminForm associationId={associationId} />
         </CardContent>
       </Card>
     </div>
