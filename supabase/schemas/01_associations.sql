@@ -223,9 +223,9 @@ create index organization_member_user_idx on organization_member (user_id);
 
 -- Association Admins (#97). The Role covers everything in every Organization
 -- of the Association without being a Member there, so it isn't held on a
--- membership. Nobody writes this table from the browser: create_association
--- adds the creator, and until there is a screen for it the maintainer changes
--- it in the Supabase dashboard.
+-- membership. Nobody writes this table directly: create_association adds the
+-- creator, accept_invitation adds someone invited, and
+-- remove_association_admin removes one.
 create table association_admin (
   association_id integer not null references association (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
