@@ -304,7 +304,8 @@ as $$
 $$;
 
 -- Whether the current user may manage the Organization's Members, Invitations
--- and Default team: its Admins of either kind may.
+-- and Default team: its Admins of either kind may. associationTabs in
+-- lib/associations/tabs.ts hides those tabs from everyone else.
 create function private.can_manage_members(target_organization_id integer)
 returns boolean
 language sql

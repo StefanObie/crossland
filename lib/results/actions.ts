@@ -27,7 +27,7 @@ const MAX_ATTEMPTS = 25;
 
 /**
  * Writes a League's Visibility and slug. RLS only lets an Admin of its
- * Association update a League, so a write that changes nothing means the
+ * Organization update a League, so a write that changes nothing means the
  * caller isn't one. `nextSlug(attempt)` gives the slug to try, or null for
  * none; a unique violation (23505) means another League has it, so it tries
  * again with the next attempt, unless `retry` is false, which is for a slug

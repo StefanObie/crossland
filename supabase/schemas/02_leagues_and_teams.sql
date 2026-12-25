@@ -4,8 +4,9 @@ create type league_visibility as enum ('public', 'protected', 'private');
 
 -- A League's Association and Organization are fixed once it's created (see
 -- league_association_is_fixed and league_organization_is_fixed below). It
--- keeps its Association next to its Organization because every access rule
--- reads it. The foreign key on both columns makes sure they agree.
+-- keeps its Association next to its Organization because its rows that name
+-- an athlete take theirs from it (set_association_from_league below). The
+-- foreign key on both columns makes sure they agree.
 create table league (
   id integer primary key generated always as identity,
   name text not null,
@@ -244,7 +245,8 @@ as $$
 $$;
 
 -- Whether the current user is an Admin, of either kind, of the Organization
--- that hosts the League. False for a League that doesn't exist.
+-- that hosts the League. getLeagueAccess in lib/access/league-access.ts repeats
+-- this rule for the app. False for a League that doesn't exist.
 create function private.is_league_admin(target_league_id integer)
 returns boolean
 language sql

@@ -9,7 +9,7 @@ import type { TeamChangeResult } from "@/lib/associations/team-rows";
 
 /**
  * Gives a Member a Role on a League's team, or takes it away. RLS only lets
- * an Admin of the League's Association do either, and the database writes
+ * an Admin of the League's Organization do either, and the database writes
  * each change to the audit log. Taking a Role away ends its entry rather
  * than deleting it.
  */

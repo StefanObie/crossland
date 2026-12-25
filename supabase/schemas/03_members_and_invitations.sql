@@ -333,8 +333,8 @@ $$;
 revoke execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) from public, anon, authenticated;
 grant execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) to service_role;
 
--- Cancels a pending Invitation. Anything else, including someone else's
--- Association's, is reported the same way as one that doesn't exist.
+-- Cancels a pending Invitation. Anything else, including another
+-- Organization's or Association's, is reported the same way as one that doesn't exist.
 create function public.cancel_invitation(invitation_id uuid)
 returns void
 language plpgsql
