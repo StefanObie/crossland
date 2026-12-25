@@ -361,6 +361,30 @@ create policy "Team members can read their leagues"
     or private.has_league_role(id)
   );
 
+-- The Leagues of the Association that the policy above hides from the current
+-- user, for the Leagues tab (#99). A Member sees the name, date and host of
+-- every League whatever its Visibility, and nothing more without a Role (Member
+-- in GLOSSARY.md), so this returns no id either. Nothing for anyone outside the
+-- Association. security definer because that policy hides the whole row.
+create function public.leagues_without_role(target_association_id integer)
+returns table (name text, league_date date, organization_name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.name, l.league_date, o.name
+  from public.league l
+  join public.organization o on o.id = l.organization_id
+  where l.association_id = target_association_id
+    and private.is_association_member(target_association_id)
+    and not private.has_league_role(l.id)
+  order by l.league_date, l.name, l.id;
+$$;
+
+revoke execute on function public.leagues_without_role(integer) from public, anon;
+grant execute on function public.leagues_without_role(integer) to authenticated;
+
 create policy "Admins can create leagues"
   on league for insert
   to authenticated

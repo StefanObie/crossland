@@ -595,6 +595,11 @@ isOneToOne: false
 "league_results":
 { Args: { "slug": string }; Returns: Json
                            },
+"leagues_without_role":
+{ Args: { "target_association_id": number }; Returns: {
+              "league_date": string,"name": string,"organization_name": string
+            }[]
+                           },
 "my_pending_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
               "expires_at": string,"organization_name": string

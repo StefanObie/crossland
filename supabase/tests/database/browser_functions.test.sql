@@ -41,6 +41,7 @@ select set_eq(
     ('latest_age_categories(integer, integer[])', false, true),
     ('league_medals(integer)', false, true),
     ('league_results(text)', true, true),
+    ('leagues_without_role(integer)', false, true),
     ('my_pending_invitations()', false, true),
     ('organization_members(integer)', false, true),
     ('remove_association_admin(integer, uuid)', false, true),
