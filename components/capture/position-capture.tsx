@@ -45,6 +45,7 @@ import { useCheckIns } from "@/components/call-room/use-check-ins";
 import { captureCheckIns, type CheckInFacts } from "@/lib/call-room/call-room";
 import { OperatorNotes } from "@/components/capture/operator-notes";
 import { HeatBanner } from "@/components/capture/heat-banner";
+import { UnsentCount } from "@/components/capture/unsent-count";
 import { HeatClosedNotice } from "@/components/capture/heat-closed-notice";
 import { useHeatClosed } from "@/components/capture/use-heat-closed";
 import { useRaceCaptures } from "@/components/capture/use-race-captures";
@@ -326,18 +327,21 @@ export function PositionCapture({
       </div>
 
       <div className="w-full max-w-sm">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <FinishedCount
-            finished={finished}
-            rosterSize={rosterSize}
-            overRoster={overRoster}
-          />
-          {usesCallRoom && (
-            <CheckedInCount
-              checkedIn={callRoom.checkedIn}
+        <div className="mb-2">
+          <div className="flex items-center justify-between gap-2">
+            <FinishedCount
+              finished={finished}
               rosterSize={rosterSize}
+              overRoster={overRoster}
             />
-          )}
+            {usesCallRoom && (
+              <CheckedInCount
+                checkedIn={callRoom.checkedIn}
+                rosterSize={rosterSize}
+              />
+            )}
+          </div>
+          <UnsentCount />
         </div>
         <ul className="flex flex-col gap-1">
           {allCaptures.map((c) => (
