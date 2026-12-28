@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { isSport } from "@/lib/associations/sport";
+import { associationAddress } from "@/lib/leagues/address";
 import { createClient } from "@/lib/supabase/server";
 
 export interface CreateAssociationState {
@@ -52,5 +53,13 @@ export async function createAssociation(
     return { error: error?.message ?? "Failed to create association." };
   }
 
-  redirect(`/associations/${associationId}`);
+  // The database makes the name its address uses.
+  const { data: association, error: associationError } = await supabase
+    .from("association")
+    .select("address_name")
+    .eq("id", associationId)
+    .single();
+  // It exists by now, so don't offer to create it again.
+  if (associationError) redirect("/associations");
+  redirect(associationAddress(association.address_name));
 }

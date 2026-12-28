@@ -1,4 +1,4 @@
-import { leagueAddress } from "@/lib/leagues/address";
+import { leagueAddress, type LeagueNames } from "@/lib/leagues/address";
 
 export type ResultsLink =
   | { kind: "results"; href: string }
@@ -13,19 +13,13 @@ export function resultsLink(input: {
   visibility: "public" | "protected" | "private";
   slug: string | null;
   isAdmin: boolean;
-  associationId: number;
-  leagueId: number;
+  league: LeagueNames;
 }): ResultsLink {
   if (input.visibility !== "private" && input.slug) {
     return { kind: "results", href: `/results/${input.slug}` };
   }
   return {
     kind: "private",
-    href: input.isAdmin
-      ? leagueAddress(
-          { associationId: input.associationId, leagueId: input.leagueId },
-          "results",
-        )
-      : null,
+    href: input.isAdmin ? leagueAddress(input.league, "results") : null,
   };
 }

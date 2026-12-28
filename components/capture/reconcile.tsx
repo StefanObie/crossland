@@ -101,6 +101,7 @@ import { RowInsertDivider } from "@/components/capture/row-insert-divider";
 import { RowRemoveMenu } from "@/components/capture/row-remove-menu";
 import { HeatContextBar } from "@/components/leagues/heat-context-bar";
 import type { HeatMode } from "@/lib/access/roles";
+import type { LeagueRef } from "@/lib/leagues/address";
 
 export interface RemotePositionCapture {
   id: string;
@@ -187,8 +188,7 @@ function NoteList({ notes }: { notes: OperatorNote[] }) {
 }
 
 export function Reconcile({
-  associationId,
-  leagueId,
+  league,
   runHeat,
   modes,
   heats,
@@ -205,8 +205,7 @@ export function Reconcile({
   otherHeatResults,
   onTeam,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   runHeat: number;
   /** The heat screens this Member can switch to. */
   modes: HeatMode[];
@@ -231,6 +230,7 @@ export function Reconcile({
    * the page couldn't read them, and then nothing is flagged. */
   onTeam: string[] | undefined;
 }) {
+  const { leagueId } = league;
   const router = useRouter();
   const rosterAthleteNos = useMemo(
     () => new Set(roster.map((a) => a.athleteNo)),
@@ -615,10 +615,7 @@ export function Reconcile({
         return;
       }
 
-      const latest = await loadLatestAgeCategories(
-        { associationId, leagueId },
-        offStartList,
-      );
+      const latest = await loadLatestAgeCategories(league, offStartList);
       if ("error" in latest) {
         toast.error(latest.error);
         return;
@@ -674,7 +671,7 @@ export function Reconcile({
   async function saveResults(confirmed: ConfirmedLateEntry[]) {
     try {
       const result = await saveReconciliation(
-        { associationId, leagueId },
+        league,
         runHeat,
         reconciliationPayload(rows),
         confirmed,
@@ -1139,8 +1136,7 @@ export function Reconcile({
       </Dialog>
 
       <HeatContextBar
-        associationId={associationId}
-        leagueId={leagueId}
+        league={league}
         mode="reconcile"
         modes={modes}
         runHeat={runHeat}

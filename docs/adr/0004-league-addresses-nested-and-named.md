@@ -9,6 +9,8 @@ We first used numeric ids, because names needed a schema change. We now use name
 ## Consequences
 
 - An address names every level, so a page has to check that the League really belongs to the named Organization and Association, and show not-found when it doesn't. RLS remains the access boundary. Someone who isn't signed in gets the same response whether or not the address exists.
+- Someone who is signed in gets not-found for an Association they aren't in, as if it didn't exist. A League of their own Association that they have no Role on says "No access" instead, so they know to ask an Admin. RLS hides its address name, so the page compares the date in the address with the hidden Leagues of that Organization: a mistyped address with the date of one also says "No access".
+- An Association's address forwards to its only Organization. A page for an Association with several isn't built yet.
 - Every link, redirect and revalidated path that names a League also needs its Organization and Association.
 - Renaming a League doesn't change its address. When an Admin changes the address, the old one forwards to the new one.
 - Associations sit at the top level, so none can take a name the app uses there, such as `results` or `auth`. A new top-level page needs its name reserved first, in `private.reserved_address_names`.

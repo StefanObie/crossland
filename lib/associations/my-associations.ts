@@ -23,11 +23,11 @@ export const getMyAssociations = cache(async (): Promise<MyAssociation[]> => {
   ] = await Promise.all([
     supabase
       .from("organization_member")
-      .select("is_admin, organization(association(id, name))")
+      .select("is_admin, organization(association(id, name, address_name))")
       .eq("user_id", userId),
     supabase
       .from("association_admin")
-      .select("association(id, name)")
+      .select("association(id, name, address_name)")
       .eq("user_id", userId),
   ]);
   if (membershipsError) throw new Error(membershipsError.message);

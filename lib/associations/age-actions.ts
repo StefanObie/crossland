@@ -93,7 +93,7 @@ export async function saveAgeUpload(
     .eq("association_id", associationId);
   if (leaguesError) console.error("age upload: list leagues", leaguesError);
   publishedResultsChanged(...(leagues ?? []).map(({ id }) => id));
-  revalidatePath(`/associations/${associationId}`, "layout");
+  revalidatePath("/[association]", "layout");
 
   return { updated };
 }

@@ -54,10 +54,10 @@ import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { noteAnchor } from "@/lib/capture/operator-note";
 import { offlineStore } from "@/lib/offline/app-store";
 import type { PositionCapture as Capture } from "@/lib/offline/race-captures";
+import type { LeagueRef } from "@/lib/leagues/address";
 
 export function PositionCapture({
-  associationId,
-  leagueId,
+  league,
   runHeat,
   modes,
   heats,
@@ -67,8 +67,7 @@ export function PositionCapture({
   remoteCheckIns,
   remoteHeatClosed,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   runHeat: number;
   /** The heat screens this Member can switch to. */
   modes: HeatMode[];
@@ -82,6 +81,7 @@ export function PositionCapture({
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
 }) {
+  const { leagueId } = league;
   const race = useRaceCaptures(
     offlineStore.positions,
     leagueId,
@@ -489,8 +489,7 @@ export function PositionCapture({
       </AlertDialog>
 
       <HeatContextBar
-        associationId={associationId}
-        leagueId={leagueId}
+        league={league}
         mode="position"
         modes={modes}
         runHeat={runHeat}

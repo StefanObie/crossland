@@ -3,8 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { organizationPageChanged } from "@/lib/associations/organization-page";
 import { createClient } from "@/lib/supabase/server";
-import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
+import {
+  leagueAddress,
+  leagueNames,
+  type LeagueIds,
+  type LeagueNames,
+  type LeagueRef,
+} from "@/lib/leagues/address";
 import type { ParsedEntryRow } from "@/lib/import/entry-row";
 import { parseAgeCategory } from "@/lib/import/age-category";
 import { storedDifferences } from "@/lib/import/stored-differences";
@@ -61,10 +68,10 @@ export async function createLeague(
   // New Leagues are Public, with the Organization and League names as their
   // slug. If another League has it, the unique constraint refuses the
   // insert and the next attempt adds a counter.
-  let data: { id: number } | null = null;
+  let created: { id: number; names: LeagueNames } | null = null;
   let slug = "";
   let lastError: string | undefined;
-  for (let attempt = 1; attempt <= 25 && !data; attempt++) {
+  for (let attempt = 1; attempt <= 25 && !created; attempt++) {
     slug = defaultSlug(organization.name, name, attempt);
     const result = await supabase
       .from("league")
@@ -80,24 +87,26 @@ export async function createLeague(
         results_slug: slug,
         pool_length_m: poolLength,
       })
-      .select("id")
+      .select(
+        "id, address_name, organization(address_name, association(address_name))",
+      )
       .single();
     if (result.error?.code === "23505") continue;
     if (result.error) {
       lastError = result.error.message;
       break;
     }
-    data = result.data;
+    created = { id: result.data.id, names: leagueNames(result.data) };
   }
 
-  if (!data) {
+  if (!created) {
     return { error: lastError ?? "Failed to create league." };
   }
 
   // A guess at its slug may have been cached as not-found.
-  publishedResultsChanged(data.id);
-  revalidatePath(`/associations/${associationId}`);
-  redirect(leagueAddress({ associationId, leagueId: data.id }, "start-list"));
+  publishedResultsChanged(created.id);
+  organizationPageChanged();
+  redirect(leagueAddress(created.names, "start-list"));
 }
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -199,7 +208,7 @@ export async function saveStartList(
   }
 
   publishedResultsChanged(leagueId);
-  revalidatePath(leagueAddress(league, "start-list"));
+  revalidatePath(leagueAddress(league.names, "start-list"));
   return { differences: storedDifferences(parsed, stored) };
 }
 
@@ -212,7 +221,7 @@ export type AthleteAgeLookup =
  * dialog, so they can see who they're correcting and the age on record.
  */
 export async function lookUpAthleteAge(
-  league: LeagueRef,
+  league: LeagueIds,
   athleteNo: number,
 ): Promise<AthleteAgeLookup> {
   if (!Number.isInteger(athleteNo) || athleteNo <= 0) {
@@ -350,7 +359,7 @@ async function loadLateEntryDecision(
  * dialog, so a known athlete's name, gender and age category can be filled in.
  */
 export async function lookUpLateEntry(
-  league: LeagueRef,
+  league: LeagueIds,
   athleteNo: number,
 ): Promise<LateEntryLookup> {
   if (!Number.isInteger(athleteNo) || athleteNo <= 0) {
@@ -489,7 +498,7 @@ export async function addLateEntry(
   }
 
   publishedResultsChanged(leagueId);
-  revalidatePath(leagueAddress(league, "start-list"));
+  revalidatePath(leagueAddress(league.names, "start-list"));
 
   if (parsedAge.age !== null) {
     const { data: leagueIds, error: ageError } = await supabase.rpc(
@@ -555,6 +564,6 @@ export async function checkInLateEntry(
   });
   if (error) return { error: error.message };
   publishedResultsChanged(league.leagueId);
-  revalidatePath(leagueAddress(league, "start-list"));
+  revalidatePath(leagueAddress(league.names, "start-list"));
   return {};
 }

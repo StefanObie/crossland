@@ -31,6 +31,7 @@ import {
 } from "@/lib/call-room/swim-call-room";
 import { createClient } from "@/lib/supabase/client";
 import { parseAthleteNo, parseBibPayload } from "@/lib/scan/payload";
+import type { LeagueRef } from "@/lib/leagues/address";
 
 /**
  * The Call room screen for a swim heat. Information only: a swim check-in
@@ -38,8 +39,7 @@ import { parseAthleteNo, parseBibPayload } from "@/lib/scan/payload";
  * Closed heat and nothing for reconciliation to read.
  */
 export function SwimCallRoom({
-  associationId,
-  leagueId,
+  league,
   swimHeat,
   modes,
   swimHeats,
@@ -47,8 +47,7 @@ export function SwimCallRoom({
   entries,
   remoteCheckIns,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   swimHeat: number;
   /** The heat screens this Member can switch to. */
   modes: HeatMode[];
@@ -59,6 +58,7 @@ export function SwimCallRoom({
   entries: SwimCallRoomEntry[];
   remoteCheckIns: SwimCheckInFacts[];
 }) {
+  const { leagueId } = league;
   const [athleteNoInput, setAthleteNoInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [pending, setPending] = useState<{
@@ -289,8 +289,7 @@ export function SwimCallRoom({
       </AlertDialog>
 
       <HeatContextBar
-        associationId={associationId}
-        leagueId={leagueId}
+        league={league}
         mode="call-room"
         modes={modes}
         runHeat={swimHeat}

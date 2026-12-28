@@ -1,13 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
 import { ROLE_LABEL, LEAGUE_ROLES, type LeagueRole } from "@/lib/access/roles";
 import { invitationEmail, type InvitedTo } from "@/lib/invitations/email";
 import { createInvitationSecret } from "@/lib/invitations/secret";
 import { sendEmail } from "@/lib/invitations/send-email";
-import type { OrganizationRef } from "@/lib/members/actions";
+import { organizationPageChanged } from "@/lib/associations/organization-page";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,7 +23,7 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
  * sender is an Admin and refuses an existing Member.
  */
 export async function sendInvitation(
-  organization: OrganizationRef,
+  organizationId: number,
   _prevState: SendInvitationState,
   formData: FormData,
 ): Promise<SendInvitationState> {
@@ -38,8 +37,7 @@ export async function sendInvitation(
 
   return storeAndEmail(
     formData,
-    organization.associationId,
-    { id: organization.id, role, leagueId },
+    { organization: { id: organizationId, role, leagueId } },
     async (supabase) => {
       // The names only dress the email, which falls back to "an organization"
       // and "the default team" without them.
@@ -48,7 +46,7 @@ export async function sendInvitation(
         supabase
           .from("organization")
           .select("name")
-          .eq("id", organization.id)
+          .eq("id", organizationId)
           .single(),
         leagueId === null
           ? { data: null }
@@ -73,7 +71,7 @@ export async function inviteAssociationAdmin(
   _prevState: SendInvitationState,
   formData: FormData,
 ): Promise<SendInvitationState> {
-  return storeAndEmail(formData, associationId, null, async (supabase) => {
+  return storeAndEmail(formData, { associationId }, async (supabase) => {
     const { data: association, error } = await supabase
       .from("association")
       .select("name")
@@ -85,8 +83,8 @@ export async function inviteAssociationAdmin(
 }
 
 /**
- * Stores an Invitation for the email in the form, to the Organization or, with
- * none, to be Association Admin, or replaces the open one,
+ * Stores an Invitation for the email in the form, to an Organization or to be
+ * Association Admin, or replaces the open one,
  * and emails its link. The secret in the link is made here and only its hash
  * is stored. The browser can't send an Invitation itself: whoever picks the
  * secret can follow the link and sign in as the invitee, so only this server
@@ -96,14 +94,18 @@ export async function inviteAssociationAdmin(
  */
 async function storeAndEmail(
   formData: FormData,
-  associationId: number,
-  organization: {
-    id: number;
-    role: LeagueRole | null;
-    leagueId: number | null;
-  } | null,
+  to:
+    | { associationId: number }
+    | {
+        organization: {
+          id: number;
+          role: LeagueRole | null;
+          leagueId: number | null;
+        };
+      },
   invitedTo: (supabase: SupabaseClient) => Promise<InvitedTo>,
 ): Promise<SendInvitationState> {
+  const organization = "organization" in to ? to.organization : null;
   const email = String(formData.get("email") ?? "").trim();
   if (!email) return { error: "Email is required." };
 
@@ -122,7 +124,8 @@ async function storeAndEmail(
       target_organization_id: (organization?.id ?? null) as number,
       invitee_role: (organization?.role ?? null) as LeagueRole,
       invitee_league_id: (organization?.leagueId ?? null) as number,
-      invited_association_id: organization ? undefined : associationId,
+      invited_association_id:
+        "associationId" in to ? to.associationId : undefined,
       invitee_email: email,
       new_secret_hash: hash,
       inviter_id: inviterId,
@@ -142,7 +145,7 @@ async function storeAndEmail(
     await sendEmail({ to: email, replyTo: inviterEmail, ...message });
   } catch (sendError) {
     await supabase.rpc("cancel_invitation", { invitation_id: invitationId });
-    revalidatePath(`/associations/${associationId}`);
+    organizationPageChanged();
     return {
       error:
         sendError instanceof Error
@@ -151,12 +154,11 @@ async function storeAndEmail(
     };
   }
 
-  revalidatePath(`/associations/${associationId}`);
+  organizationPageChanged();
   return { sentTo: email.toLowerCase() };
 }
 
 export async function cancelInvitation(
-  associationId: number,
   invitationId: string,
 ): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -165,7 +167,7 @@ export async function cancelInvitation(
   });
   if (error) return { error: error.message };
 
-  revalidatePath(`/associations/${associationId}`);
+  organizationPageChanged();
   return {};
 }
 

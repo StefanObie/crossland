@@ -55,7 +55,7 @@ export async function saveReconciliation(
 
   publishedResultsChanged(league.leagueId);
   if (lateEntries.length > 0) {
-    revalidatePath(leagueAddress(league, "start-list"));
+    revalidatePath(leagueAddress(league.names, "start-list"));
   }
   return { closed: { closedAt, closedBy: claims?.claims.email ?? "unknown" } };
 }

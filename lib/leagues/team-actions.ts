@@ -37,7 +37,7 @@ export async function setTeamRole(
     if (error) return { error: error.message };
   }
 
-  revalidatePath(leagueAddress(league, "team"));
+  revalidatePath(leagueAddress(league.names, "team"));
   return {};
 }
 
@@ -50,7 +50,7 @@ export async function removeFromTeam(
   const { error } = await endEntries(supabase, league.leagueId, userId);
   if (error) return { error: error.message };
 
-  revalidatePath(leagueAddress(league, "team"));
+  revalidatePath(leagueAddress(league.names, "team"));
   return {};
 }
 

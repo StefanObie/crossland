@@ -44,7 +44,7 @@ export async function markMedalsPresented(
     return { error: error.code === "42501" ? NOT_OFFICIAL : error.message };
   }
   if (data.length === 0) return { error: NOT_OFFICIAL };
-  revalidatePath(leagueAddress(ref, "medals"));
+  revalidatePath(leagueAddress(ref.names, "medals"));
   return {};
 }
 
@@ -65,6 +65,6 @@ export async function clearMedalsPresented(
   if (error) return { error: error.message };
   // RLS hides the row from anyone but an Official, so nothing is deleted.
   if (data.length === 0) return { error: NOT_OFFICIAL };
-  revalidatePath(leagueAddress(ref, "medals"));
+  revalidatePath(leagueAddress(ref.names, "medals"));
   return {};
 }

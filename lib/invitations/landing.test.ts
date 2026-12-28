@@ -3,31 +3,38 @@ import { describe, expect, it } from "vitest";
 import { acceptDecision, inviteeSignInMethod, landingPath } from "./landing";
 
 describe("landingPath", () => {
+  const association = "fictional-north";
+  const league = {
+    association,
+    organization: "fictional-high",
+    league: "league-1-2027-03-06",
+  };
+  const home =
+    "/fictional-north/org/fictional-high/leagues/league-1-2027-03-06";
+
   it("sends Callers, Timekeepers and Placers to their League screen", () => {
-    expect(landingPath({ associationId: 1, role: "caller", leagueId: 7 })).toBe(
-      "/associations/1/leagues/7/call-room",
+    expect(landingPath({ association, role: "caller", league })).toBe(
+      `${home}/call-room`,
     );
-    expect(
-      landingPath({ associationId: 1, role: "timekeeper", leagueId: 7 }),
-    ).toBe("/associations/1/leagues/7/timer");
-    expect(landingPath({ associationId: 1, role: "placer", leagueId: 7 })).toBe(
-      "/associations/1/leagues/7/position",
+    expect(landingPath({ association, role: "timekeeper", league })).toBe(
+      `${home}/timer`,
+    );
+    expect(landingPath({ association, role: "placer", league })).toBe(
+      `${home}/position`,
     );
   });
 
   it("sends an Official to the League page", () => {
-    expect(
-      landingPath({ associationId: 1, role: "official", leagueId: 7 }),
-    ).toBe("/associations/1/leagues/7");
+    expect(landingPath({ association, role: "official", league })).toBe(home);
   });
 
   it("sends everyone else to the Association address", () => {
-    expect(landingPath({ associationId: 3, role: null, leagueId: null })).toBe(
-      "/associations/3",
+    expect(landingPath({ association, role: null, league: null })).toBe(
+      "/fictional-north",
     );
-    expect(
-      landingPath({ associationId: 3, role: "caller", leagueId: null }),
-    ).toBe("/associations/3");
+    expect(landingPath({ association, role: "caller", league: null })).toBe(
+      "/fictional-north",
+    );
   });
 });
 

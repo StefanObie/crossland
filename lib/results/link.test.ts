@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { resultsLink } from "./link";
 
-const ids = { associationId: 1, leagueId: 2 };
+const league = {
+  association: "fictional-north",
+  organization: "fictional-high",
+  league: "league-1-2027-03-06",
+};
 
 describe("resultsLink", () => {
   it("links to the public results for a Public League", () => {
@@ -11,7 +15,7 @@ describe("resultsLink", () => {
         visibility: "public",
         slug: "a-b",
         isAdmin: false,
-        ...ids,
+        league,
       }),
     ).toEqual({ kind: "results", href: "/results/a-b" });
   });
@@ -22,17 +26,17 @@ describe("resultsLink", () => {
         visibility: "protected",
         slug: "x9",
         isAdmin: true,
-        ...ids,
+        league,
       }),
     ).toEqual({ kind: "results", href: "/results/x9" });
   });
 
   it("sends an Admin of a Private League to Settings → Visibility", () => {
     expect(
-      resultsLink({ visibility: "private", slug: null, isAdmin: true, ...ids }),
+      resultsLink({ visibility: "private", slug: null, isAdmin: true, league }),
     ).toEqual({
       kind: "private",
-      href: "/associations/1/leagues/2/settings/results",
+      href: "/fictional-north/org/fictional-high/leagues/league-1-2027-03-06/settings/results",
     });
   });
 
@@ -42,14 +46,14 @@ describe("resultsLink", () => {
         visibility: "private",
         slug: null,
         isAdmin: false,
-        ...ids,
+        league,
       }),
     ).toEqual({ kind: "private", href: null });
   });
 
   it("treats a missing slug as private", () => {
     expect(
-      resultsLink({ visibility: "public", slug: null, isAdmin: false, ...ids }),
+      resultsLink({ visibility: "public", slug: null, isAdmin: false, league }),
     ).toEqual({ kind: "private", href: null });
   });
 });

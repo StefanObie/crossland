@@ -80,6 +80,7 @@ import {
   type Review,
   type SavedSwimResult,
 } from "@/lib/swim/auto-save";
+import type { LeagueRef } from "@/lib/leagues/address";
 
 export type ExistingSwimResult = SavedSwimResult;
 
@@ -171,14 +172,12 @@ type Polling = PollingStatus & {
 type Change = "new" | "updated" | "unchanged" | "overrides-manual";
 
 export function SwimImport({
-  associationId,
-  leagueId,
+  league,
   leagueName,
   roster,
   existing,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   leagueName: string;
   roster: RosterEntry[];
   existing: ExistingSwimResult[];
@@ -276,8 +275,7 @@ export function SwimImport({
     });
   }
 
-  const fetchLatest = () =>
-    runFetch(() => fetchSwimResultsFile({ associationId, leagueId }));
+  const fetchLatest = () => runFetch(() => fetchSwimResultsFile(league));
 
   function updateRow(localId: string, patch: Partial<ResolvedSwimRow>) {
     setRows((prev) =>
@@ -367,7 +365,7 @@ export function SwimImport({
     setSaveError(null);
     startSaving(async () => {
       const result = await saveSwimResults(
-        { associationId, leagueId },
+        league,
         stage.name === "review" ? stage.fileName : "",
         savableRows.map(toInput),
         {
@@ -411,10 +409,7 @@ export function SwimImport({
   const poll = useEffectEvent(async () => {
     if (!polling || isSaving || isFetching) return;
 
-    const result = await pollSwimResultsFile(
-      { associationId, leagueId },
-      polling.lastRead,
-    );
+    const result = await pollSwimResultsFile(league, polling.lastRead);
     const checkedAt = new Date().toISOString();
     const markChecked = () =>
       setPolling((prev) =>
@@ -455,7 +450,7 @@ export function SwimImport({
     let heldCount = plan.held.length;
     if (plan.autoSave.length > 0) {
       const saveResult = await autoSaveSwimResults(
-        { associationId, leagueId },
+        league,
         result.file.name,
         plan.autoSave.map(toInput),
         drive,
@@ -574,9 +569,7 @@ export function SwimImport({
       isFetching={isFetching}
       onFetch={requestFetch}
       onChooseFolder={(folderId) =>
-        runFetch(() =>
-          chooseLeagueFolder({ associationId, leagueId }, folderId),
-        )
+        runFetch(() => chooseLeagueFolder(league, folderId))
       }
     />
   );

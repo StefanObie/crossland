@@ -5,11 +5,7 @@ import { ArrowRightIcon } from "lucide-react";
 
 import { Logo } from "@/components/logo";
 import { createClient } from "@/lib/supabase/server";
-import {
-  ASSOCIATION_COOKIE,
-  rememberedAssociationId,
-  resolveLanding,
-} from "@/lib/associations/landing";
+import { ASSOCIATION_COOKIE, resolveLanding } from "@/lib/associations/landing";
 import { getMyAssociations } from "@/lib/associations/my-associations";
 import { getFeaturedLeague } from "@/lib/results/featured";
 
@@ -83,10 +79,10 @@ async function HostingLine() {
   const associations = await getMyAssociations();
   const cookieStore = await cookies();
   const landing = resolveLanding(
-    associations.map((association) => association.id),
-    rememberedAssociationId(cookieStore.get(ASSOCIATION_COOKIE)?.value),
+    associations.map((association) => association.addressName),
+    cookieStore.get(ASSOCIATION_COOKIE)?.value,
   );
-  const association = associations.find((a) => a.id === landing);
+  const association = associations.find((a) => a.addressName === landing);
 
   return (
     <p className="mt-6 text-sm">

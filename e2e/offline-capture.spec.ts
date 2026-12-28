@@ -6,6 +6,7 @@ import {
   type Page,
 } from "@playwright/test";
 
+import { leaguePath } from "./league-path";
 import { query, runSql } from "./run-sql";
 import { signedInAs } from "./signed-in";
 
@@ -400,12 +401,7 @@ test.describe("Position screen", () => {
 });
 
 async function openHeat(phone: Page, screen: "timer" | "position") {
-  const [league] = query<{ association_id: number }>(
-    `select association_id from league where id = ${LEAGUE_ID}`,
-  );
-  await phone.goto(
-    `/associations/${league.association_id}/leagues/${LEAGUE_ID}/${screen}/${RUN_HEAT}`,
-  );
+  await phone.goto(`${leaguePath(LEAGUE_ID)}/${screen}/${RUN_HEAT}`);
 }
 
 /**
