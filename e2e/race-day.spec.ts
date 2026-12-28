@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 
 import { leagueToday } from "../lib/leagues/today";
+import { leaguePath } from "./league-path";
 import { query, runSql } from "./run-sql";
 import { signedInAs } from "./signed-in";
 
@@ -354,12 +355,7 @@ async function openHeat(page: Page, league: string, screen: string) {
 
 /** Opens a Call room heat of the seeded League: "1", or "swim/3". */
 async function openCallRoom(page: Page, heat: string) {
-  const [{ association_id }] = query<{ association_id: number }>(
-    `select association_id from league where id = ${SEEDED_LEAGUE}`,
-  );
-  await page.goto(
-    `/associations/${association_id}/leagues/${SEEDED_LEAGUE}/call-room/${heat}`,
-  );
+  await page.goto(`${leaguePath(SEEDED_LEAGUE)}/call-room/${heat}`);
 }
 
 /** Typed instead of scanned. */

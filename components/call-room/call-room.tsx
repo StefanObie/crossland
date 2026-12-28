@@ -37,12 +37,12 @@ import { checkInLateEntry } from "@/lib/leagues/actions";
 import type { HeatClosed } from "@/lib/capture/heat-closed";
 import { createClient } from "@/lib/supabase/client";
 import { parseAthleteNo, parseBibPayload } from "@/lib/scan/payload";
+import type { LeagueRef } from "@/lib/leagues/address";
 
 const CLOSED_MESSAGE = "This heat is closed. Check-ins can't be changed.";
 
 export function CallRoom({
-  associationId,
-  leagueId,
+  league,
   runHeat,
   modes,
   heats,
@@ -52,8 +52,7 @@ export function CallRoom({
   remoteCheckIns,
   remoteHeatClosed,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   runHeat: number;
   /** The heat screens this Member can switch to. */
   modes: HeatMode[];
@@ -68,6 +67,7 @@ export function CallRoom({
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
 }) {
+  const { leagueId } = league;
   const [athleteNoInput, setAthleteNoInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   // Late entries this Caller added, shown before the page is next loaded.
@@ -186,11 +186,7 @@ export function CallRoom({
     athlete: AssociationAthlete,
   ): Promise<string | null> {
     const { athleteNo, fullName } = athlete;
-    const { error } = await checkInLateEntry(
-      { associationId, leagueId },
-      runHeat,
-      athleteNo,
-    );
+    const { error } = await checkInLateEntry(league, runHeat, athleteNo);
     if (error) return error;
     setLateEntries((prev) => [...prev, { athleteNo, fullName, runHeat }]);
     apply({ athleteNo, runHeat });
@@ -377,8 +373,7 @@ export function CallRoom({
       </AlertDialog>
 
       <HeatContextBar
-        associationId={associationId}
-        leagueId={leagueId}
+        league={league}
         mode="call-room"
         modes={modes}
         runHeat={runHeat}

@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { leagueAddress, type LeagueScreenAddress } from "./address";
+import {
+  associationAddress,
+  leagueAddress,
+  organizationAddress,
+  readAddress,
+  type LeagueScreenAddress,
+} from "./address";
 
-const league = { associationId: 2, leagueId: 7 };
-const base = "/associations/2/leagues/7";
+const league = {
+  association: "fictional-north",
+  organization: "fictional-high",
+  league: "league-1-2027-03-06",
+};
+const base = "/fictional-north/org/fictional-high/leagues/league-1-2027-03-06";
+
+describe("associationAddress and organizationAddress", () => {
+  it("address the pages above a League", () => {
+    expect(associationAddress("fictional-north")).toBe("/fictional-north");
+    expect(organizationAddress(league)).toBe(
+      "/fictional-north/org/fictional-high",
+    );
+  });
+});
 
 describe("leagueAddress", () => {
   it("addresses the League home", () => {
@@ -36,5 +55,36 @@ describe("leagueAddress", () => {
     expect(leagueAddress(league, "call-room-swim", 2)).toBe(
       `${base}/call-room/swim/2`,
     );
+  });
+});
+
+describe("readAddress", () => {
+  it("reads the names back from any page of a League", () => {
+    expect(readAddress(base)).toEqual(league);
+    expect(readAddress(`${base}/settings/start-list`)).toEqual(league);
+  });
+
+  it("has no League on an Organization page", () => {
+    const names = {
+      association: "fictional-north",
+      organization: "fictional-high",
+      league: null,
+    };
+    expect(readAddress("/fictional-north/org/fictional-high")).toEqual(names);
+    expect(readAddress("/fictional-north/org/fictional-high/")).toEqual(names);
+  });
+
+  it("is null on every other page", () => {
+    for (const path of [
+      "/",
+      "/profile",
+      "/associations",
+      "/associations/new",
+      "/results/fictional-high-league-1",
+      "/fictional-north",
+      "/fictional-north/org",
+    ]) {
+      expect(readAddress(path)).toBeNull();
+    }
   });
 });

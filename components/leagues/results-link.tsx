@@ -2,14 +2,13 @@ import Link from "next/link";
 
 import { createClient } from "@/lib/supabase/server";
 import { resultsLink } from "@/lib/results/link";
+import type { LeagueRef } from "@/lib/leagues/address";
 
 export async function ResultsLink({
-  associationId,
-  leagueId,
+  league: { leagueId, names },
   isAdmin,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   isAdmin: boolean;
 }) {
   const supabase = await createClient();
@@ -25,8 +24,7 @@ export async function ResultsLink({
     visibility: league.visibility,
     slug: league.results_slug,
     isAdmin,
-    associationId,
-    leagueId,
+    league: names,
   });
 
   const className = "text-sm text-muted-foreground";

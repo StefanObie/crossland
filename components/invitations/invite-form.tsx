@@ -8,7 +8,6 @@ import {
   sendInvitation,
   type SendInvitationState,
 } from "@/lib/invitations/actions";
-import type { OrganizationRef } from "@/lib/members/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -37,11 +36,11 @@ export function InviteAssociationAdminForm({
 
 /** Invites someone to an Organization, optionally with a Role on a team. */
 export function InviteForm({
-  organization,
+  organizationId,
   leagues = [],
   league,
 }: {
-  organization: OrganizationRef;
+  organizationId: number;
   /** The Leagues it hosts, to choose a team from. */
   leagues?: { id: number; name: string }[];
   /** Invites to this League's team only: the Role is required, and there's
@@ -49,7 +48,7 @@ export function InviteForm({
   league?: { id: number; name: string };
 }) {
   return (
-    <EmailInvitationForm action={sendInvitation.bind(null, organization)}>
+    <EmailInvitationForm action={sendInvitation.bind(null, organizationId)}>
       <Field>
         <FieldLabel htmlFor="role">
           {league ? "Role" : "Role (optional)"}

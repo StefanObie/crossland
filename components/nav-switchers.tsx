@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { HeaderLeague, HeaderAssociation } from "@/lib/header/header";
-import { leagueAddress } from "@/lib/leagues/address";
+import { associationAddress, leagueAddress } from "@/lib/leagues/address";
 import { cn } from "@/lib/utils";
 
 const TRIGGER =
@@ -36,7 +36,7 @@ export function AssociationSwitcher({
       <DropdownMenuContent align="start" className="max-w-[90vw]">
         {associations.map((association) => (
           <DropdownMenuItem key={association.id} asChild>
-            <Link href={`/associations/${association.id}`}>
+            <Link href={associationAddress(association.addressName)}>
               <span className="truncate">{association.name}</span>
             </Link>
           </DropdownMenuItem>
@@ -76,12 +76,7 @@ export function LeagueSwitcher({
       <DropdownMenuContent align="start" className="max-w-[90vw]">
         {options.map((league) => (
           <DropdownMenuItem key={league.id} asChild>
-            <Link
-              href={leagueAddress({
-                associationId: league.associationId,
-                leagueId: league.id,
-              })}
-            >
+            <Link href={leagueAddress(league.names)}>
               <span className="truncate">{league.name}</span>
             </Link>
           </DropdownMenuItem>

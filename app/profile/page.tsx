@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "@/lib/auth/actions";
 import { createClient } from "@/lib/supabase/server";
 import { getMyAssociations } from "@/lib/associations/my-associations";
+import { associationAddress } from "@/lib/leagues/address";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,7 +38,10 @@ async function Profile() {
           </p>
         )}
         {associations.map((association) => (
-          <Link key={association.id} href={`/associations/${association.id}`}>
+          <Link
+            key={association.id}
+            href={associationAddress(association.addressName)}
+          >
             <Card className="hover:bg-accent transition-colors">
               <CardHeader>
                 <CardTitle>{association.name}</CardTitle>

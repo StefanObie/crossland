@@ -1,6 +1,9 @@
+import { readAddress, type LeagueNames } from "@/lib/leagues/address";
+
 export interface HeaderAssociation {
   id: number;
   name: string;
+  addressName: string;
   isAdmin: boolean;
 }
 
@@ -9,6 +12,7 @@ export interface HeaderLeague {
   name: string;
   leagueDate: string;
   associationId: number;
+  names: LeagueNames;
 }
 
 export interface HeaderModel {
@@ -21,6 +25,20 @@ export interface HeaderModel {
     canCreate: boolean;
     associationId: number;
   } | null;
+}
+
+/** The League whose pages `pathname` is one of, if it is among `leagues`. */
+export function openLeague(
+  pathname: string,
+  leagues: HeaderLeague[],
+): HeaderLeague | undefined {
+  const address = readAddress(pathname);
+  return leagues.find(
+    ({ names }) =>
+      names.association === address?.association &&
+      names.organization === address.organization &&
+      names.league === address.league,
+  );
 }
 
 const SELECT_ASSOCIATION = "Select association";
@@ -39,7 +57,8 @@ export function headerModel({
   pathname: string;
   associations: HeaderAssociation[];
   leagues: HeaderLeague[];
-  remembered: number | null;
+  /** The remembered Association's address name. */
+  remembered: string | null;
 }): HeaderModel {
   if (pathname === "/associations/new") {
     return {
@@ -48,11 +67,9 @@ export function headerModel({
     };
   }
 
-  const match = pathname.match(
-    /^\/associations\/(\d+)(?:\/leagues\/(\d+))?(?:\/|$)/,
-  );
-  const associationId = match ? Number(match[1]) : remembered;
-  const association = associations.find((a) => a.id === associationId);
+  const address = readAddress(pathname);
+  const addressName = address ? address.association : remembered;
+  const association = associations.find((a) => a.addressName === addressName);
 
   if (!association) {
     return {
@@ -61,11 +78,7 @@ export function headerModel({
     };
   }
 
-  const current = match?.[2]
-    ? leagues.find(
-        (l) => l.id === Number(match[2]) && l.associationId === association.id,
-      )
-    : undefined;
+  const current = openLeague(pathname, leagues);
 
   return {
     association: { kind: "switcher", label: association.name },

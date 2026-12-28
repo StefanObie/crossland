@@ -7,7 +7,6 @@ import {
   removeMember,
   setMemberAdmin,
   type MemberChangeResult,
-  type OrganizationRef,
 } from "@/lib/members/actions";
 import {
   AlertDialog,
@@ -39,10 +38,10 @@ export interface MemberRow {
  * Association Admins are marked, but that Role isn't changed here.
  */
 export function MembersList({
-  organization,
+  organizationId,
   rows,
 }: {
-  organization: OrganizationRef;
+  organizationId: number;
   rows: MemberRow[];
 }) {
   const [isPending, startTransition] = useTransition();
@@ -77,7 +76,7 @@ export function MembersList({
               onClick={() =>
                 run(() =>
                   setMemberAdmin(
-                    organization,
+                    organizationId,
                     row.userId,
                     !row.isOrganizationAdmin,
                   ),
@@ -105,7 +104,7 @@ export function MembersList({
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() =>
-                      run(() => removeMember(organization, row.userId))
+                      run(() => removeMember(organizationId, row.userId))
                     }
                   >
                     Remove

@@ -4,11 +4,8 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { getMyAssociations } from "@/lib/associations/my-associations";
-import {
-  ASSOCIATION_COOKIE,
-  rememberedAssociationId,
-  resolveLanding,
-} from "@/lib/associations/landing";
+import { ASSOCIATION_COOKIE, resolveLanding } from "@/lib/associations/landing";
+import { associationAddress } from "@/lib/leagues/address";
 
 export default function AssociationsPage() {
   return (
@@ -43,9 +40,9 @@ async function Landing(): Promise<null> {
 
   const cookieStore = await cookies();
   const landing = resolveLanding(
-    associations.map((association) => association.id),
-    rememberedAssociationId(cookieStore.get(ASSOCIATION_COOKIE)?.value),
+    associations.map((association) => association.addressName),
+    cookieStore.get(ASSOCIATION_COOKIE)?.value,
   );
   // No remembered Association and several to choose from: Profile lists them.
-  redirect(landing === "picker" ? "/profile" : `/associations/${landing}`);
+  redirect(landing === null ? "/profile" : associationAddress(landing));
 }

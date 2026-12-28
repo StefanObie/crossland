@@ -9,6 +9,7 @@ import {
   type AthleteAgeLookup,
   type CorrectAthleteAgeState,
 } from "@/lib/leagues/actions";
+import type { LeagueRef } from "@/lib/leagues/address";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,13 +34,7 @@ const initialState: CorrectAthleteAgeState = {};
  * day. By Athlete number rather than a row of the Start list table, because
  * athletes belong to the Association, not to this League.
  */
-export function CorrectAgeForm({
-  associationId,
-  leagueId,
-}: {
-  associationId: number;
-  leagueId: number;
-}) {
+export function CorrectAgeForm({ league }: { league: LeagueRef }) {
   const [open, setOpen] = useState(false);
   // A new key each time the dialog opens starts the form afresh.
   const [formKey, setFormKey] = useState(0);
@@ -62,27 +57,21 @@ export function CorrectAgeForm({
         <DialogHeader>
           <DialogTitle>Correct an athlete&apos;s age</DialogTitle>
         </DialogHeader>
-        <AgeForm
-          key={formKey}
-          associationId={associationId}
-          leagueId={leagueId}
-          onDone={close}
-        />
+        <AgeForm key={formKey} league={league} onDone={close} />
       </DialogContent>
     </Dialog>
   );
 }
 
 function AgeForm({
-  associationId,
-  leagueId,
+  league,
   onDone,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   onDone: () => void;
 }) {
-  const action = correctAthleteAge.bind(null, { associationId, leagueId });
+  const { associationId, leagueId } = league;
+  const action = correctAthleteAge.bind(null, league);
   const [state, formAction, pending] = useActionState(action, initialState);
   const [athleteNo, setAthleteNo] = useState("");
   const [lookup, setLookup] = useState<{

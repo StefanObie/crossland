@@ -45,8 +45,9 @@ export async function updateSession(request: NextRequest) {
   if (
     request.nextUrl.pathname !== "/" &&
     !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth") &&
+    // With the slash, because an Association's address can start with the same
+    // letters, like /authentic-runners.
+    !request.nextUrl.pathname.startsWith("/auth/") &&
     // Published results are for anyone (#28).
     !request.nextUrl.pathname.startsWith("/results/")
   ) {

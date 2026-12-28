@@ -33,7 +33,7 @@ export function AppNavigation({
   associations: HeaderAssociation[];
   leagues: HeaderLeague[];
   team: NavTeamEntry[];
-  remembered: number | null;
+  remembered: string | null;
   today: string;
   email: string | null;
 }) {

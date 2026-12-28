@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { LAST_ASSOCIATION_ADMIN } from "@/lib/associations/last-association-admin";
+import { organizationPageChanged } from "@/lib/associations/organization-page";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -29,7 +29,7 @@ export async function removeAssociationAdmin(
     };
   }
 
-  revalidatePath(`/associations/${associationId}`);
+  organizationPageChanged();
   if (claims?.claims.sub === userId) redirect("/associations");
   return {};
 }

@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { UploadIcon } from "lucide-react";
 
-import { leagueAddress } from "@/lib/leagues/address";
+import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import { saveStartList } from "@/lib/leagues/actions";
 import { AddLateEntryForm } from "@/components/leagues/add-late-entry-form";
 import { CorrectAgeForm } from "@/components/leagues/correct-age-form";
@@ -51,12 +51,10 @@ type Stage =
   | { name: "parsing" };
 
 export function StartList({
-  associationId,
-  leagueId,
+  league,
   committed,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   committed: StartListEntry[];
 }) {
   const [stage, setStage] = useState<Stage>({ name: "committed" });
@@ -104,7 +102,7 @@ export function StartList({
     const { parsed } = stage;
     setSaveError(null);
     startSaving(async () => {
-      const result = await saveStartList({ associationId, leagueId }, parsed);
+      const result = await saveStartList(league, parsed);
       if ("fatalError" in result) {
         setSaveError(result.fatalError);
         return;
@@ -144,8 +142,7 @@ export function StartList({
         <Dropzone onFile={handleFile} error={parseError} />
       ) : (
         <CommittedTable
-          associationId={associationId}
-          leagueId={leagueId}
+          league={league}
           entries={committed}
           onFile={handleFile}
           error={parseError}
@@ -239,14 +236,12 @@ function Dropzone({
 }
 
 function CommittedTable({
-  associationId,
-  leagueId,
+  league,
   entries,
   onFile,
   error,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   entries: StartListEntry[];
   onFile: (file: File) => void;
   error: string | null;
@@ -262,15 +257,15 @@ function CommittedTable({
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button asChild variant="outline">
             <a
-              href={leagueAddress({ associationId, leagueId }, "bibs-pdf")}
+              href={leagueAddress(league.names, "bibs-pdf")}
               target="_blank"
               rel="noreferrer"
             >
               Download QR codes
             </a>
           </Button>
-          <AddLateEntryForm associationId={associationId} leagueId={leagueId} />
-          <CorrectAgeForm associationId={associationId} leagueId={leagueId} />
+          <AddLateEntryForm league={league} />
+          <CorrectAgeForm league={league} />
           <Button variant="outline" onClick={() => inputRef.current?.click()}>
             Import new data
           </Button>

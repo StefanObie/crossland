@@ -1,5 +1,10 @@
 import type { LeagueRole } from "@/lib/access/roles";
-import { leagueAddress, type LeagueScreenAddress } from "@/lib/leagues/address";
+import {
+  associationAddress,
+  leagueAddress,
+  type LeagueNames,
+  type LeagueScreenAddress,
+} from "@/lib/leagues/address";
 
 const SCREEN: Partial<Record<LeagueRole, LeagueScreenAddress>> = {
   caller: "call-room",
@@ -14,19 +19,16 @@ const SCREEN: Partial<Record<LeagueRole, LeagueScreenAddress>> = {
  * that has since gone, which comes back with no league).
  */
 export function landingPath(landing: {
-  associationId: number;
+  association: string;
   role: LeagueRole | null;
-  leagueId: number | null;
+  league: LeagueNames | null;
 }): string {
-  if (landing.role !== null && landing.leagueId !== null) {
-    const league = {
-      associationId: landing.associationId,
-      leagueId: landing.leagueId,
-    };
-    const screen = SCREEN[landing.role];
+  const { association, role, league } = landing;
+  if (role !== null && league !== null) {
+    const screen = SCREEN[role];
     return screen ? leagueAddress(league, screen) : leagueAddress(league);
   }
-  return `/associations/${landing.associationId}`;
+  return associationAddress(association);
 }
 
 export type AcceptDecision =

@@ -131,7 +131,7 @@ export async function saveSwimResults(
   }
 
   publishedResultsChanged(leagueId);
-  revalidatePath(leagueAddress(league, "swim"));
+  revalidatePath(leagueAddress(league.names, "swim"));
   return { saved: rows.length };
 }
 
@@ -202,7 +202,7 @@ export async function autoSaveSwimResults(
   }
 
   publishedResultsChanged(leagueId);
-  revalidatePath(leagueAddress(league, "swim"));
+  revalidatePath(leagueAddress(league.names, "swim"));
   return { saved: toSave.length, held };
 }
 
@@ -300,6 +300,6 @@ export async function setPoolLength(
   if (error) return { error: error.message };
 
   publishedResultsChanged(league.leagueId);
-  revalidatePath(leagueAddress(league, "swim"));
+  revalidatePath(leagueAddress(league.names, "swim"));
   return {};
 }

@@ -1,11 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
+import { organizationPageChanged } from "@/lib/associations/organization-page";
 import { createClient } from "@/lib/supabase/server";
 import type { LeagueRole } from "@/lib/access/roles";
 import type { TeamChangeResult } from "@/lib/associations/team-rows";
-import type { OrganizationRef } from "@/lib/members/actions";
 
 /**
  * Gives a Member a Role on their Organization's Default team, or takes it
@@ -15,7 +13,7 @@ import type { OrganizationRef } from "@/lib/members/actions";
  * team.
  */
 export async function setDefaultTeamRole(
-  organization: OrganizationRef,
+  organizationId: number,
   userId: string,
   role: LeagueRole,
   held: boolean,
@@ -25,7 +23,7 @@ export async function setDefaultTeamRole(
   if (held) {
     const { error } = await supabase
       .from("default_team_member")
-      .insert({ organization_id: organization.id, user_id: userId, role });
+      .insert({ organization_id: organizationId, user_id: userId, role });
     // 23505: they already hold it (someone else just gave it), which is
     // what was asked for.
     if (error && error.code !== "23505") {
@@ -41,29 +39,29 @@ export async function setDefaultTeamRole(
     const { error } = await supabase
       .from("default_team_member")
       .delete()
-      .eq("organization_id", organization.id)
+      .eq("organization_id", organizationId)
       .eq("user_id", userId)
       .eq("role", role);
     if (error) return { error: error.message };
   }
 
-  revalidatePath(`/associations/${organization.associationId}`);
+  organizationPageChanged();
   return {};
 }
 
 /** Takes every Role a Member holds on the Default team away. */
 export async function removeFromDefaultTeam(
-  organization: OrganizationRef,
+  organizationId: number,
   userId: string,
 ): Promise<TeamChangeResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("default_team_member")
     .delete()
-    .eq("organization_id", organization.id)
+    .eq("organization_id", organizationId)
     .eq("user_id", userId);
   if (error) return { error: error.message };
 
-  revalidatePath(`/associations/${organization.associationId}`);
+  organizationPageChanged();
   return {};
 }

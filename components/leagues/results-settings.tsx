@@ -9,6 +9,7 @@ import {
   setVisibility,
   type ResultsSettingsResult,
 } from "@/lib/results/actions";
+import type { LeagueRef } from "@/lib/leagues/address";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,13 +53,11 @@ const BREAKS_LINKS =
  * Admin whatever this shows.
  */
 export function ResultsSettings({
-  associationId,
-  leagueId,
+  league,
   visibility,
   slug,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   visibility: Visibility;
   slug: string | null;
 }) {
@@ -108,10 +107,7 @@ export function ResultsSettings({
           // is one to lose, ask first.
           const loses = slug !== null;
           const choose = () =>
-            run(
-              () => setVisibility({ associationId, leagueId }, option.value),
-              "Saved.",
-            );
+            run(() => setVisibility(league, option.value), "Saved.");
           return (
             <li
               key={option.value}
@@ -211,10 +207,7 @@ export function ResultsSettings({
                   <AlertDialogAction
                     onClick={() =>
                       run(async () => {
-                        const result = await setResultsSlug(
-                          { associationId, leagueId },
-                          draft,
-                        );
+                        const result = await setResultsSlug(league, draft);
                         if (result.slug) setDraft(result.slug);
                         return result;
                       }, "Address saved.")
@@ -268,8 +261,7 @@ export function ResultsSettings({
                   <AlertDialogAction
                     onClick={() =>
                       run(
-                        () =>
-                          regenerateResultsLink({ associationId, leagueId }),
+                        () => regenerateResultsLink(league),
                         "New link created.",
                       )
                     }

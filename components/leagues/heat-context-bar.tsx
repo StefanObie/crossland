@@ -21,7 +21,11 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { HeatMode } from "@/lib/access/roles";
-import { leagueAddress } from "@/lib/leagues/address";
+import {
+  leagueAddress,
+  organizationAddress,
+  type LeagueRef,
+} from "@/lib/leagues/address";
 import { counterpartHeat, SCREEN_LABEL } from "@/lib/navigation/navigation";
 
 const MODE_LABEL: Record<HeatMode, string> = {
@@ -38,8 +42,7 @@ const MODE_LABEL: Record<HeatMode, string> = {
  * lives inside the sheet rather than as its own persistent control. Corner arrows jump directly to the adjacent heat.
  */
 export function HeatContextBar({
-  associationId,
-  leagueId,
+  league,
   mode,
   modes,
   runHeat,
@@ -47,8 +50,7 @@ export function HeatContextBar({
   otherCallRoomHeats = [],
   swim = false,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   mode: HeatMode;
   /** The modes this Member can use; the others aren't offered. */
   modes: HeatMode[];
@@ -63,7 +65,6 @@ export function HeatContextBar({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const league = { associationId, leagueId };
   const otherSideHeat = counterpartHeat(runHeat, otherCallRoomHeats);
   // Reconcile and League settings are both from Official up, and modes is
   // what every heat screen already knows about the Member.
@@ -78,7 +79,7 @@ export function HeatContextBar({
       : null;
 
   function heatHref(heat: number) {
-    return leagueAddress(league, swim ? "call-room-swim" : mode, heat);
+    return leagueAddress(league.names, swim ? "call-room-swim" : mode, heat);
   }
 
   return (
@@ -134,7 +135,7 @@ export function HeatContextBar({
                 >
                   <Link
                     href={leagueAddress(
-                      league,
+                      league.names,
                       "call-room",
                       swim ? otherSideHeat : runHeat,
                     )}
@@ -152,7 +153,7 @@ export function HeatContextBar({
                 >
                   <Link
                     href={leagueAddress(
-                      league,
+                      league.names,
                       "call-room-swim",
                       swim ? runHeat : otherSideHeat,
                     )}
@@ -200,7 +201,7 @@ export function HeatContextBar({
                       size="sm"
                       onClick={() => {
                         setOpen(false);
-                        router.push(leagueAddress(league, m, runHeat));
+                        router.push(leagueAddress(league.names, m, runHeat));
                       }}
                     >
                       {MODE_LABEL[m]}
@@ -213,7 +214,7 @@ export function HeatContextBar({
             <div className="grid auto-cols-fr grid-flow-col gap-2 border-t pt-4">
               <Button asChild variant="ghost" className="h-11">
                 <Link
-                  href={`/associations/${associationId}`}
+                  href={organizationAddress(league.names)}
                   onClick={() => setOpen(false)}
                 >
                   <Building2Icon aria-hidden />
@@ -223,7 +224,7 @@ export function HeatContextBar({
               {canOpenSettings && (
                 <Button asChild variant="ghost" className="h-11">
                   <Link
-                    href={leagueAddress(league, "settings")}
+                    href={leagueAddress(league.names, "settings")}
                     onClick={() => setOpen(false)}
                   >
                     <SettingsIcon aria-hidden />

@@ -1,8 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
 import { isAssociationAdmin } from "@/lib/associations/my-associations";
+import { organizationPageChanged } from "@/lib/associations/organization-page";
 import { createClient } from "@/lib/supabase/server";
 import { canUse } from "@/lib/access/roles";
 import { getLeagueAccess } from "@/lib/access/league-access";
@@ -194,7 +193,7 @@ export async function setSwimFolder(
       .delete()
       .eq("association_id", associationId);
     if (error) return { error: error.message };
-    revalidatePath(`/associations/${associationId}`);
+    organizationPageChanged();
     return { saved: true };
   }
 
@@ -219,7 +218,7 @@ export async function setSwimFolder(
     };
   }
 
-  revalidatePath(`/associations/${associationId}`);
+  organizationPageChanged();
   return { saved: true };
 }
 
@@ -238,7 +237,7 @@ async function swimFolderContext(league: LeagueRef): Promise<
       leagueDate: string;
     }
 > {
-  const access = await getLeagueAccess(league.associationId, league.leagueId);
+  const access = await getLeagueAccess(league);
   if (!access || !canUse(access, "swim")) {
     return { status: "error", message: "Only an Official can fetch swims." };
   }

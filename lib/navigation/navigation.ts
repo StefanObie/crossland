@@ -7,11 +7,16 @@ import {
 } from "@/lib/access/roles";
 import {
   headerModel,
+  openLeague,
   type HeaderLeague,
   type HeaderModel,
   type HeaderAssociation,
 } from "@/lib/header/header";
-import { leagueAddress } from "@/lib/leagues/address";
+import {
+  associationAddress,
+  leagueAddress,
+  readAddress,
+} from "@/lib/leagues/address";
 
 /** A Role the signed-in Member currently holds on a League's team. */
 export interface NavTeamEntry {
@@ -55,10 +60,8 @@ export interface NavModel {
   heatScreen: boolean;
 }
 
-const LEAGUE_PATH = /^\/associations\/(\d+)(?:\/leagues\/(\d+))?(?:\/|$)/;
-
 const HEAT_SCREEN_PATH =
-  /^\/associations\/\d+\/leagues\/\d+\/(?:timer|position|reconcile|call-room|call-room\/swim)\/\d+\/?$/;
+  /^\/[^/]+\/org\/[^/]+\/leagues\/[^/]+\/(?:timer|position|reconcile|call-room|call-room\/swim)\/\d+\/?$/;
 
 /** Whether a path is one of the per-heat screens (ADR 0004 addresses). */
 export function isHeatScreen(pathname: string): boolean {
@@ -104,13 +107,13 @@ export function navModel({
   associations: HeaderAssociation[];
   leagues: HeaderLeague[];
   team: NavTeamEntry[];
-  remembered: number | null;
+  remembered: string | null;
   today: string;
 }): NavModel {
   const header = headerModel({ pathname, associations, leagues, remembered });
-  const match = pathname.match(LEAGUE_PATH);
-  const associationId = match ? Number(match[1]) : remembered;
-  const association = associations.find((a) => a.id === associationId);
+  const address = readAddress(pathname);
+  const addressName = address ? address.association : remembered;
+  const association = associations.find((a) => a.addressName === addressName);
   const heatScreen = isHeatScreen(pathname);
 
   if (!association) {
@@ -125,17 +128,14 @@ export function navModel({
   const options = leagues
     .filter((l) => l.associationId === association.id)
     .sort((a, b) => b.leagueDate.localeCompare(a.leagueDate));
-  const open = match?.[2]
-    ? options.find((l) => l.id === Number(match[2]))
-    : undefined;
-  const chosen = open ?? nearestLeague(options, today);
+  const chosen = openLeague(pathname, options) ?? nearestLeague(options, today);
 
-  const associationHref = `/associations/${association.id}`;
   return {
     header,
     association: {
-      href: associationHref,
-      active: pathname === associationHref,
+      href: associationAddress(association.addressName),
+      // That address forwards to its Organization, so this is its page.
+      active: address !== null && address.league === null,
     },
     league: chosen && {
       id: chosen.id,
@@ -155,7 +155,6 @@ function leagueLinks(
   team: NavTeamEntry[],
   pathname: string,
 ) {
-  const ref = { associationId: association.id, leagueId: league.id };
   const access: LeagueAccess = {
     isAdmin: association.isAdmin,
     roles: team.filter((e) => e.leagueId === league.id).map((e) => e.role),
@@ -163,14 +162,14 @@ function leagueLinks(
   const within = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
-  const home = leagueAddress(ref);
-  const settings = leagueAddress(ref, "settings");
-  const swimCallRoom = leagueAddress(ref, "call-room-swim");
+  const home = leagueAddress(league.names);
+  const settings = leagueAddress(league.names, "settings");
+  const swimCallRoom = leagueAddress(league.names, "call-room-swim");
 
   return {
     home: { href: home, active: pathname === home },
     screens: homeTiles(access).map((screen) => {
-      const href = leagueAddress(ref, screen);
+      const href = leagueAddress(league.names, screen);
       return {
         screen,
         label: SCREEN_LABEL[screen],

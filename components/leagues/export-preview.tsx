@@ -1,6 +1,6 @@
 "use client";
 
-import { leagueAddress } from "@/lib/leagues/address";
+import { leagueAddress, type LeagueRef } from "@/lib/leagues/address";
 import { DownloadIcon } from "lucide-react";
 
 import { hasBothTimes, type ExportPreviewRow } from "@/lib/export/select-rows";
@@ -22,16 +22,14 @@ import {
 } from "@/components/ui/empty";
 
 export function ExportPreview({
-  associationId,
-  leagueId,
+  league,
   leagueName,
   rows,
   excludedCount,
   openHeatAthleteCount,
   openHeats,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   leagueName: string;
   rows: ExportPreviewRow[];
   excludedCount: number;
@@ -125,16 +123,14 @@ export function ExportPreview({
             </Button>
           ) : (
             <Button asChild>
-              <a
-                href={leagueAddress({ associationId, leagueId }, "export-xml")}
-              >
+              <a href={leagueAddress(league.names, "export-xml")}>
                 <DownloadIcon />
                 Download XML
               </a>
             </Button>
           )}
           <Button asChild variant="outline">
-            <a href={leagueAddress({ associationId, leagueId }, "export-xlsx")}>
+            <a href={leagueAddress(league.names, "export-xlsx")}>
               <DownloadIcon />
               Download Excel
             </a>

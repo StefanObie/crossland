@@ -1,25 +1,17 @@
-/** The cookie that remembers the last Association the user visited. */
+/** The cookie that holds the address name of the last Association visited. */
 export const ASSOCIATION_COOKIE = "association";
 
-/** The remembered Association id from the cookie's value, or null if there isn't a usable one. */
-export function rememberedAssociationId(
-  value: string | undefined,
-): number | null {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
-
 /**
- * Where bare `/associations` and `/leagues` land: the remembered
- * Association if the user is still a Member of it, otherwise their only
- * Association, otherwise the picker.
+ * Where bare `/associations` and `/leagues` land, given the address names of
+ * the user's Associations: the remembered one if it is still among them,
+ * otherwise the only one, otherwise null, to let them choose.
  */
 export function resolveLanding(
-  associationIds: number[],
-  remembered: number | null,
-): number | "picker" {
-  if (remembered !== null && associationIds.includes(remembered)) {
+  associations: string[],
+  remembered: string | undefined,
+): string | null {
+  if (remembered !== undefined && associations.includes(remembered)) {
     return remembered;
   }
-  return associationIds.length === 1 ? associationIds[0] : "picker";
+  return associations.length === 1 ? associations[0] : null;
 }

@@ -107,11 +107,42 @@ export async function POST(request: NextRequest) {
     if (verifyError) return fail("verifyOtp", verifyError);
   }
 
+  // The invitee is signed in by now, and can see what they were invited to.
+  const [
+    { data: association, error: associationError },
+    { data: league, error: leagueError },
+  ] = await Promise.all([
+    supabase
+      .from("association")
+      .select("address_name")
+      .eq("id", landing.landing_association_id)
+      .single(),
+    landing.landing_league_id === null
+      ? { data: null, error: null }
+      : supabase
+          .from("league")
+          .select("address_name, organization(address_name)")
+          .eq("id", landing.landing_league_id)
+          .maybeSingle(),
+  ]);
+  if (associationError || leagueError) {
+    // They are in, so this still brings them to one of their Associations.
+    console.error(
+      "Invitation accepted, but its address wasn't found:",
+      (associationError ?? leagueError)?.message,
+    );
+    return redirectTo("/associations");
+  }
+
   return redirectTo(
     landingPath({
-      associationId: landing.landing_association_id,
+      association: association.address_name,
       role: landing.landing_role,
-      leagueId: landing.landing_league_id,
+      league: league && {
+        association: association.address_name,
+        organization: league.organization.address_name,
+        league: league.address_name,
+      },
     }),
   );
 }

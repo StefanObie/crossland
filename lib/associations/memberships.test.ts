@@ -6,8 +6,16 @@ import { associationsOf } from "@/lib/associations/memberships";
 // about an Association Admin in association_admin.test.sql, for
 // private.is_association_member.
 
-const a = { id: 951, name: "Association A" };
-const b = { id: 952, name: "Association B" };
+const a = {
+  id: 951,
+  name: "Association A",
+  address_name: "association-a",
+};
+const b = {
+  id: 952,
+  name: "Association B",
+  address_name: "association-b",
+};
 
 test("a Member of an Organization is a Member of its Association", () => {
   expect(
@@ -16,6 +24,7 @@ test("a Member of an Organization is a Member of its Association", () => {
     {
       id: 951,
       name: "Association A",
+      addressName: "association-a",
       isAdmin: false,
       isAssociationAdmin: false,
     },
@@ -29,6 +38,7 @@ test("an Admin of one of its Organizations is Admin of the Association, whicheve
     {
       id: 951,
       name: "Association A",
+      addressName: "association-a",
       isAdmin: true,
       isAssociationAdmin: false,
     },
@@ -58,6 +68,7 @@ test("an Association Admin is Admin of it without being a Member", () => {
     {
       id: 951,
       name: "Association A",
+      addressName: "association-a",
       isAdmin: true,
       isAssociationAdmin: true,
     },

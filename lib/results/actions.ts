@@ -98,7 +98,7 @@ export async function setVisibility(
   if (result.error) return { error: result.error };
 
   publishedResultsChanged(leagueId);
-  revalidatePath(leagueAddress(ref, "results"));
+  revalidatePath(leagueAddress(ref.names, "results"));
   return {};
 }
 
@@ -138,7 +138,7 @@ export async function setResultsSlug(
   if (result.error) return { error: result.error };
 
   publishedResultsChanged(leagueId);
-  revalidatePath(leagueAddress(ref, "results"));
+  revalidatePath(leagueAddress(ref.names, "results"));
   return { slug };
 }
 
@@ -164,6 +164,6 @@ export async function regenerateResultsLink(
   if (result.error) return { error: result.error };
 
   publishedResultsChanged(leagueId);
-  revalidatePath(leagueAddress(ref, "results"));
+  revalidatePath(leagueAddress(ref.names, "results"));
   return {};
 }

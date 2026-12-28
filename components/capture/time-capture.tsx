@@ -44,10 +44,10 @@ import { captureScreenState } from "@/lib/capture/screen-state";
 import { offlineStore } from "@/lib/offline/app-store";
 import { formatElapsed } from "@/lib/scan/time";
 import type { TimeCapture as Capture } from "@/lib/offline/race-captures";
+import type { LeagueRef } from "@/lib/leagues/address";
 
 export function TimeCapture({
-  associationId,
-  leagueId,
+  league,
   runHeat,
   modes,
   heats,
@@ -58,8 +58,7 @@ export function TimeCapture({
   remoteLeagueRace,
   remoteHeatClosed,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   runHeat: number;
   /** The heat screens this Member can switch to. */
   modes: HeatMode[];
@@ -74,6 +73,7 @@ export function TimeCapture({
   /** Undefined when the page couldn't read it; the phone's copy is used. */
   remoteHeatClosed: HeatClosed | undefined;
 }) {
+  const { leagueId } = league;
   const race = useRaceCaptures(
     offlineStore.times,
     leagueId,
@@ -357,8 +357,7 @@ export function TimeCapture({
       </AlertDialog>
 
       <HeatContextBar
-        associationId={associationId}
-        leagueId={leagueId}
+        league={league}
         mode="timer"
         modes={modes}
         runHeat={runHeat}

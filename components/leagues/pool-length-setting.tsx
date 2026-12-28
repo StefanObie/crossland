@@ -9,6 +9,7 @@ import {
   POOL_LENGTHS,
   type PoolLength,
 } from "@/lib/results/points";
+import type { LeagueRef } from "@/lib/leagues/address";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
   Select,
@@ -24,12 +25,10 @@ import {
  * the published results straight away.
  */
 export function PoolLengthSetting({
-  associationId,
-  leagueId,
+  league,
   poolLength,
 }: {
-  associationId: number;
-  leagueId: number;
+  league: LeagueRef;
   poolLength: PoolLength;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -38,10 +37,7 @@ export function PoolLengthSetting({
     const length = Number(value);
     if (!isPoolLength(length)) return;
     startTransition(async () => {
-      const { error } = await setPoolLength(
-        { associationId, leagueId },
-        length,
-      );
+      const { error } = await setPoolLength(league, length);
       if (error) toast.error(error);
       else toast.success("Saved.");
     });
