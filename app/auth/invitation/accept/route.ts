@@ -6,6 +6,7 @@ import {
   landingPath,
 } from "@/lib/invitations/landing";
 import { hashInvitationSecret } from "@/lib/invitations/secret";
+import { leagueNames } from "@/lib/leagues/address";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -121,7 +122,9 @@ export async function POST(request: NextRequest) {
       ? { data: null, error: null }
       : supabase
           .from("league")
-          .select("address_name, organization(address_name)")
+          .select(
+            "address_name, organization(address_name, association(address_name))",
+          )
           .eq("id", landing.landing_league_id)
           .maybeSingle(),
   ]);
@@ -138,11 +141,7 @@ export async function POST(request: NextRequest) {
     landingPath({
       association: association.address_name,
       role: landing.landing_role,
-      league: league && {
-        association: association.address_name,
-        organization: league.organization.address_name,
-        league: league.address_name,
-      },
+      league: league && leagueNames(league),
     }),
   );
 }

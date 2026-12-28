@@ -7,6 +7,7 @@ import { organizationPageChanged } from "@/lib/associations/organization-page";
 import { createClient } from "@/lib/supabase/server";
 import {
   leagueAddress,
+  leagueNames,
   type LeagueIds,
   type LeagueNames,
   type LeagueRef,
@@ -95,15 +96,7 @@ export async function createLeague(
       lastError = result.error.message;
       break;
     }
-    const { id, address_name, organization: host } = result.data;
-    created = {
-      id,
-      names: {
-        association: host.association.address_name,
-        organization: host.address_name,
-        league: address_name,
-      },
-    };
+    created = { id: result.data.id, names: leagueNames(result.data) };
   }
 
   if (!created) {

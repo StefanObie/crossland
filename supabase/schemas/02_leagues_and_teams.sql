@@ -245,8 +245,8 @@ as $$
 $$;
 
 -- Whether the current user is an Admin, of either kind, of the Organization
--- that hosts the League. getLeagueAccess in lib/access/league-access.ts repeats
--- this rule for the app. False for a League that doesn't exist.
+-- that hosts the League. accessTo in lib/access/league-access.ts repeats this
+-- rule for the app. False for a League that doesn't exist.
 create function private.is_league_admin(target_league_id integer)
 returns boolean
 language sql

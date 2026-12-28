@@ -60,12 +60,12 @@ export interface NavModel {
   heatScreen: boolean;
 }
 
-const HEAT_SCREEN_PATH =
-  /^\/[^/]+\/org\/[^/]+\/leagues\/[^/]+\/(?:timer|position|reconcile|call-room|call-room\/swim)\/\d+\/?$/;
+const HEAT_SCREEN =
+  /\/(?:timer|position|reconcile|call-room|call-room\/swim)\/\d+\/?$/;
 
 /** Whether a path is one of the per-heat screens (ADR 0004 addresses). */
 export function isHeatScreen(pathname: string): boolean {
-  return HEAT_SCREEN_PATH.test(pathname);
+  return Boolean(readAddress(pathname)?.league) && HEAT_SCREEN.test(pathname);
 }
 
 /**

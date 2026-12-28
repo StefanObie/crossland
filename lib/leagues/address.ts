@@ -9,6 +9,27 @@ export interface LeagueNames extends OrganizationNames {
   league: string;
 }
 
+/** A League's row, with the names of what it is under. */
+interface NamedLeagueRow {
+  address_name: string;
+  organization: {
+    address_name: string;
+    association: { address_name: string };
+  };
+}
+
+/** The names in a League's address, from its row in the database. */
+export function leagueNames({
+  address_name,
+  organization,
+}: NamedLeagueRow): LeagueNames {
+  return {
+    association: organization.association.address_name,
+    organization: organization.address_name,
+    league: address_name,
+  };
+}
+
 /** What the database knows a League and its Association by. */
 export interface LeagueIds {
   associationId: number;
@@ -113,4 +134,12 @@ export function readAddress(
   if (!match) return null;
   const [, association, organization, league] = match;
   return { association, organization, league: league ?? null };
+}
+
+/**
+ * The date in a League's address name, which private.free_address_name puts
+ * after the name and before any counter. Null when there is none.
+ */
+export function leagueDateIn(league: string): string | null {
+  return /-(\d{4}-\d{2}-\d{2})(?:-\d+)?$/.exec(league)?.[1] ?? null;
 }

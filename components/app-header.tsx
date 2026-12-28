@@ -4,6 +4,7 @@ import { AppNavigation } from "@/components/app-navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ASSOCIATION_COOKIE, resolveLanding } from "@/lib/associations/landing";
 import { getMyAssociations } from "@/lib/associations/my-associations";
+import { leagueNames } from "@/lib/leagues/address";
 import { leagueToday } from "@/lib/leagues/today";
 
 /** Loads what the fixed navigation lists, for the signed-in user. */
@@ -49,11 +50,7 @@ export async function AppHeader() {
         name: l.name,
         leagueDate: l.league_date,
         associationId: l.association_id,
-        names: {
-          association: l.organization.association.address_name,
-          organization: l.organization.address_name,
-          league: l.address_name,
-        },
+        names: leagueNames(l),
       }))}
       team={(team ?? []).map((t) => ({ leagueId: t.league_id, role: t.role }))}
       remembered={remembered}

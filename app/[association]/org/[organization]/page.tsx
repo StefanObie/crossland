@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { findOrganization } from "@/lib/access/league-access";
 import {
   leagueAddress,
+  leagueNames,
   organizationAddress,
   type LeagueNames,
   type OrganizationNames,
@@ -141,7 +142,7 @@ async function LeaguesTab({
   association,
   isAdmin,
 }: {
-  association: { id: number; name: string; addressName: string };
+  association: { id: number; name: string };
   isAdmin: boolean;
 }) {
   const supabase = await createClient();
@@ -153,7 +154,7 @@ async function LeaguesTab({
     supabase
       .from("league")
       .select(
-        "id, name, league_date, season, address_name, organization(name, address_name)",
+        "id, name, league_date, season, address_name, organization(name, address_name, association(address_name))",
       )
       .eq("association_id", association.id),
     supabase.rpc("leagues_without_role", {
@@ -171,21 +172,16 @@ async function LeaguesTab({
 
   const { upcoming, past } = splitLeagues<ListedLeague>(
     [
-      ...(leagues ?? []).map(
-        ({ id, season, address_name, organization, ...league }) => ({
-          ...league,
-          organization_name: organization.name,
-          withRole: {
-            id,
-            season,
-            names: {
-              association: association.addressName,
-              organization: organization.address_name,
-              league: address_name,
-            },
-          },
-        }),
-      ),
+      ...(leagues ?? []).map((league) => ({
+        name: league.name,
+        league_date: league.league_date,
+        organization_name: league.organization.name,
+        withRole: {
+          id: league.id,
+          season: league.season,
+          names: leagueNames(league),
+        },
+      })),
       ...(withoutRole ?? []).map((league) => ({ ...league, withRole: null })),
     ],
     leagueToday(),

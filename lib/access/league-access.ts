@@ -2,17 +2,19 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { isAssociationAdmin } from "@/lib/associations/my-associations";
-import type {
-  LeagueIds,
-  LeagueNames,
-  LeagueRef,
-  OrganizationNames,
+import {
+  leagueDateIn,
+  type LeagueIds,
+  type LeagueNames,
+  type LeagueRef,
+  type OrganizationNames,
 } from "@/lib/leagues/address";
 import { createClient } from "@/lib/supabase/server";
 import type { LeagueAccess } from "@/lib/access/roles";
 
-interface OrganizationIds {
+interface FoundOrganization {
   id: number;
+  name: string;
   association_id: number;
 }
 
@@ -33,7 +35,7 @@ export interface FoundLeague {
 export function findOrganization({
   association,
   organization,
-}: OrganizationNames): Promise<OrganizationIds> {
+}: OrganizationNames): Promise<FoundOrganization> {
   return organizationNamed(association, organization);
 }
 
@@ -43,26 +45,25 @@ const organizationNamed = cache(
   async (
     association: string,
     organization: string,
-  ): Promise<OrganizationIds> => {
+  ): Promise<FoundOrganization> => {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("organization")
-      .select("id, association_id, association!inner(address_name)")
+      .select("id, name, association_id, association!inner(address_name)")
       .eq("address_name", organization)
       .eq("association.address_name", association)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) notFound();
-    return { id: data.id, association_id: data.association_id };
+    return data;
   },
 );
 
 /**
  * The League an address names, and what the signed-in user holds on it. Null
- * when they may be missing a Role on it, for a page to say "no access".
- * Not found when the Organization isn't, and when the League surely isn't
- * under it: they would see it there as its Admin, or they see it elsewhere.
- * RLS remains the access boundary.
+ * when it is hidden from them because they have no Role on it, for a page to
+ * say "no access". Not found when there is no such League under that
+ * Organization and Association. RLS remains the access boundary.
  */
 export function findLeague({
   association,
@@ -91,8 +92,8 @@ const leagueNamed = cache(
 
     const found = visible.find((l) => l.organization_id === host.id);
     if (!found) {
-      if (visible.length > 0 || (await isOrganizationAdmin(host))) notFound();
-      return null;
+      if (await isHidden(host, league)) return null;
+      notFound();
     }
     return {
       ref: {
@@ -107,6 +108,27 @@ const leagueNamed = cache(
     };
   },
 );
+
+/**
+ * Whether an Organization has a League with the date in this address name that
+ * the signed-in user has no Role on. A Member may know the date and host of
+ * those, but not their address names, so the date is what there is to go by.
+ */
+async function isHidden(
+  host: FoundOrganization,
+  league: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("leagues_without_role", {
+    target_association_id: host.association_id,
+  });
+  if (error) throw new Error(error.message);
+  const date = leagueDateIn(league);
+  return data.some(
+    (hidden) =>
+      hidden.league_date === date && hidden.organization_name === host.name,
+  );
+}
 
 /**
  * What the signed-in user holds on a League: whether they're its Admin, and
@@ -133,38 +155,25 @@ export async function getLeagueAccess({
   });
 }
 
+/**
+ * What the signed-in user holds on a League they can see. Its Admins are the
+ * Organization Admins of the Organization that hosts it and the Association
+ * Admins, as private.is_league_admin has it (Role in GLOSSARY.md).
+ */
 async function accessTo(
   leagueId: number,
-  host: OrganizationIds,
+  host: { id: number; association_id: number },
 ): Promise<LeagueAccess> {
   const supabase = await createClient();
-  const userId = await signedInUserId();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
   if (!userId) return { isAdmin: false, roles: [] };
 
-  const [isAdmin, { data: team, error }] = await Promise.all([
-    isOrganizationAdmin(host),
-    supabase
-      .from("league_team_member")
-      .select("role")
-      .eq("league_id", leagueId)
-      .eq("user_id", userId)
-      .is("ended_at", null),
-  ]);
-  if (error) throw new Error(error.message);
-  return { isAdmin, roles: team.map((entry) => entry.role) };
-}
-
-/**
- * Whether the signed-in user is Admin of the Leagues an Organization hosts:
- * its Organization Admins are, and the Association Admins, as
- * private.is_league_admin has it (Role in GLOSSARY.md).
- */
-async function isOrganizationAdmin(host: OrganizationIds): Promise<boolean> {
-  const supabase = await createClient();
-  const userId = await signedInUserId();
-  if (!userId) return false;
-
-  const [associationAdmin, { data: membership, error }] = await Promise.all([
+  const [
+    associationAdmin,
+    { data: membership, error: membershipError },
+    { data: team, error: teamError },
+  ] = await Promise.all([
     isAssociationAdmin(host.association_id),
     supabase
       .from("organization_member")
@@ -172,13 +181,18 @@ async function isOrganizationAdmin(host: OrganizationIds): Promise<boolean> {
       .eq("organization_id", host.id)
       .eq("user_id", userId)
       .maybeSingle(),
+    supabase
+      .from("league_team_member")
+      .select("role")
+      .eq("league_id", leagueId)
+      .eq("user_id", userId)
+      .is("ended_at", null),
   ]);
-  if (error) throw new Error(error.message);
-  return associationAdmin || (membership?.is_admin ?? false);
-}
+  if (membershipError) throw new Error(membershipError.message);
+  if (teamError) throw new Error(teamError.message);
 
-async function signedInUserId(): Promise<string | undefined> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  return data?.claims.sub;
+  return {
+    isAdmin: associationAdmin || (membership?.is_admin ?? false),
+    roles: team.map((entry) => entry.role),
+  };
 }
