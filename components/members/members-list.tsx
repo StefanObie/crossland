@@ -53,6 +53,11 @@ export function MembersList({
     });
   }
 
+  // An Organization that waits for its first Admin has none (#105).
+  if (rows.length === 0) {
+    return <p className="text-sm text-muted-foreground">No members yet.</p>;
+  }
+
   return (
     <ul className="flex flex-col divide-y rounded-md border">
       {rows.map((row) => (

@@ -378,7 +378,7 @@ select results_eq(
 set local role service_role;
 select throws_ok(
   $$ select public.invite_first_admin(951, pg_temp.organization_called('Mixed Club'), null, 'invitee@first.test', 'hash-x', '00000000-0000-0000-0000-0000000f000a') $$,
-  '23505', 'invitee@first.test is already a Member there. Make them an Admin on its Members tab.',
+  '23505', 'invitee@first.test is already a Member there, so make them an Admin on its Members tab',
   'someone who is already a Member isn''t invited'
 );
 reset role;

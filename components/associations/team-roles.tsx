@@ -52,15 +52,29 @@ export function TeamRoles({
     });
   }
 
+  const heading = (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <h2 className="text-lg font-medium">{title}</h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      {action}
+    </div>
+  );
+
+  // An Organization that waits for its first Admin has none (#105).
+  if (rows.length === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        {heading}
+        <p className="text-sm text-muted-foreground">No members yet.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-lg font-medium">{title}</h2>
-          <p className="text-sm text-muted-foreground">{description}</p>
-        </div>
-        {action}
-      </div>
+      {heading}
 
       {/* A table of five columns doesn't fit a phone, so each Member stacks. */}
       <ul className="divide-y rounded-lg border sm:hidden">

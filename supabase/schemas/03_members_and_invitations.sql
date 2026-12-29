@@ -438,7 +438,7 @@ begin
       join auth.users u on u.id = m.user_id
       where m.organization_id = target_organization_id and lower(u.email) = normalized
     ) then
-      raise exception '% is already a Member there. Make them an Admin on its Members tab.', normalized
+      raise exception '% is already a Member there, so make them an Admin on its Members tab', normalized
         using errcode = '23505';
     end if;
   end if;
