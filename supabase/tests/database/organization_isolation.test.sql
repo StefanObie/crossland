@@ -11,7 +11,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(264);
+select plan(272);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000120101', 'association-admin@isolation.test'),
@@ -84,6 +84,8 @@ insert into league_folder (league_id, drive_folder_id)
 select l, 'folder' || l from unnest(array[12011, 12012]) l;
 insert into medal_presentation (league_id, gender, age_category_code, podium)
 select l, 'F', 'U13', '[]' from unnest(array[12011, 12012]) l;
+insert into old_address (association_id, organization_id, league_id, address_name)
+select 1201, l, l, 'before-2026-10-01' from unnest(array[12011, 12012]) l;
 insert into league_team_member (league_id, user_id, role) values
   (12011, '00000000-0000-0000-0000-000000120105', 'timekeeper'),
   (12012, '00000000-0000-0000-0000-000000120107', 'placer');
@@ -100,7 +102,7 @@ as $$
     'entry', 'position_capture', 'time_capture', 'operator_note', 'league_race',
     'run_result', 'reconciliation_row', 'call_room_check_in',
     'swim_call_room_check_in', 'swim_result', 'league_folder',
-    'medal_presentation', 'league_team_member', 'audit_log'
+    'medal_presentation', 'league_team_member', 'old_address', 'audit_log'
   ];
 $$;
 

@@ -18,6 +18,9 @@ const theirs: LeagueNames = {
   league: "address-check-2027-03-06",
 };
 const madeUp: LeagueNames = { ...theirs, association: "authentic-nowhere" };
+// What the Associations were called before, theirs and the seeded one.
+const theirOldName = "authentic-before";
+const ourOldName = "authentic-seeded-before";
 
 /** The same pages for each: from the Association down to a download. */
 function pagesOf(names: LeagueNames): string[] {
@@ -43,6 +46,17 @@ test.beforeAll(() => {
      where name = '${ASSOCIATION}'
        or id = (select association_id from league where id = ${SEEDED_LEAGUE})`,
   );
+  runSql(
+    `insert into old_address (association_id, address_name)
+     select id, '${theirOldName}' from association where name = '${ASSOCIATION}'
+     union all
+     select association_id, '${ourOldName}' from league where id = ${SEEDED_LEAGUE}`,
+  );
+  runSql(
+    `insert into association_admin (association_id, user_id)
+     select a.id, u.id from association a, auth.users u
+     where a.name = '${ASSOCIATION}' and u.email = 'admin@example.com'`,
+  );
   // The Default team was copied onto it, and nobody may have a Role.
   runSql(
     `delete from league_team_member
@@ -67,11 +81,15 @@ test.describe("A Placer", () => {
     page,
   }) => {
     const nowhere = pagesOf(madeUp);
-    for (const [index, address] of pagesOf(theirs).entries()) {
-      const exists = await open(page, address);
-      expect(exists, address).toEqual(await open(page, nowhere[index]));
-      if (!address.endsWith("/xlsx")) {
-        expect(exists.text, address).toContain("could not be found");
+    const theirOld = { ...theirs, association: theirOldName };
+    for (const names of [theirs, theirOld]) {
+      for (const [index, address] of pagesOf(names).entries()) {
+        const exists = await open(page, address);
+        await expect(page).toHaveURL(address);
+        expect(exists, address).toEqual(await open(page, nowhere[index]));
+        if (!address.endsWith("/xlsx")) {
+          expect(exists.text, address).toContain("could not be found");
+        }
       }
     }
   });
@@ -92,8 +110,131 @@ test.describe("A Placer", () => {
       `select id from league where name = '${LEAGUE}'
        and association_id = (select association_id from league where id = ${SEEDED_LEAGUE})`,
     );
-    await page.goto(leaguePath(id));
+    const address = leaguePath(id);
+    await page.goto(address);
     await expect(page.getByText("No access", { exact: true })).toBeVisible();
+
+    // An old address of it says no more than one it never had.
+    runSql(
+      `insert into old_address (association_id, organization_id, league_id, address_name)
+       select association_id, organization_id, id, 'once-2027-03-06' from league where id = ${id}`,
+    );
+    const once = address.replace(/[^/]+$/, "once-2027-03-06");
+    const never = address.replace(/[^/]+$/, "never-2027-03-06");
+    const old = await open(page, once);
+    await expect(page).toHaveURL(once);
+    expect(old).toEqual(await open(page, never));
+  });
+});
+
+test.describe("An Association Admin", () => {
+  test.use({ storageState: signedInAs("admin") });
+
+  test("changes a League's address, and both old ones forward", async ({
+    page,
+  }) => {
+    const [{ id }] = query<{ id: number }>(
+      `select id from league where name = '${LEAGUE}'
+       and association_id = (select association_id from league where id = ${SEEDED_LEAGUE})`,
+    );
+    const first = leaguePath(id);
+    const second = first.replace(/[^/]+$/, "second-name-2027-03-06");
+    const newest = first.replace(/[^/]+$/, "third-name-2027-03-06");
+
+    await page.goto(`${first}/settings/results`);
+    // The page at the old address stays in the document, hidden.
+    const form = page.locator("form:visible", { hasText: "League address" });
+    const field = form.getByLabel("League address");
+    const save = form.getByRole("button", { name: "Save" });
+
+    await field.fill("Second: NAME!");
+    await expect(form).toContainText(`New address: ${second}`);
+    await save.click();
+    await expect(page).toHaveURL(`${second}/settings/results`);
+    await expect(form).toContainText(`Address now: ${second}`);
+
+    await field.fill("third name");
+    await save.click();
+    await expect(page).toHaveURL(`${newest}/settings/results`);
+
+    for (const old of [first, second]) {
+      await page.goto(`${old}/timer`);
+      await expect(page).toHaveURL(`${newest}/timer`);
+      await expect(page.getByText("No run heats found")).toBeVisible();
+    }
+
+    // Straight to the newest, for a download and below an old Association too.
+    const [, , ...below] = first.split("/");
+    for (const old of [first, ["", ourOldName, ...below].join("/")]) {
+      const answer = await page.request.get(`${old}/settings/export/xlsx`, {
+        maxRedirects: 0,
+      });
+      expect(answer.status()).toBe(307);
+      expect(answer.headers()["location"]).toBe(
+        `${newest}/settings/export/xlsx`,
+      );
+    }
+  });
+
+  test("changes an Organization's and an Association's address, and back", async ({
+    page,
+  }) => {
+    const { association, organization } = theirs;
+    const original = `/${association}/org/${organization}?tab=address`;
+    for (const [label, renamed] of [
+      ["Organization address", `/${association}/org/renamed?tab=address`],
+      ["Association address", `/renamed/org/${organization}?tab=address`],
+    ]) {
+      const form = page.locator("form:visible", { hasText: label });
+      const field = form.getByLabel(label);
+      const save = form.getByRole("button", { name: "Save" });
+      await page.goto(original);
+      const before = await field.inputValue();
+
+      await field.fill("Renamed");
+      await save.click();
+      await expect(page).toHaveURL(renamed);
+      await expect(field).toHaveValue("renamed");
+
+      await field.fill(before);
+      await save.click();
+      await expect(page).toHaveURL(original);
+      await expect(field).toHaveValue(before);
+      await expect(save).toBeDisabled();
+
+      await page.goto(renamed);
+      await expect(page).toHaveURL(original);
+    }
+  });
+
+  test("keeps the tab when an old address forwards", async ({ page }) => {
+    const [, association, org, organization] =
+      leaguePath(SEEDED_LEAGUE).split("/");
+    await page.goto(`/${ourOldName}/${org}/${organization}?tab=address`);
+    await expect(page).toHaveURL(
+      `/${association}/${org}/${organization}?tab=address`,
+    );
+    await expect(page.getByLabel("Association address")).toHaveValue(
+      association,
+    );
+
+    await page.goto(`/${ourOldName}`);
+    await expect(page).toHaveURL(`/${association}/${org}/${organization}`);
+  });
+
+  test("is told that an address is reserved, and nothing changes", async ({
+    page,
+  }) => {
+    const [, association, org, organization] =
+      leaguePath(SEEDED_LEAGUE).split("/");
+    const tab = `/${association}/${org}/${organization}?tab=address`;
+    await page.goto(tab);
+    const form = page.locator("form", { hasText: "Association address" });
+    await form.getByLabel("Association address").fill("Results");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toContainText("The app keeps that address");
+    await page.goto(tab);
+    await expect(form).toContainText(`Address now: /${association}`);
   });
 });
 
@@ -110,6 +251,7 @@ function removeRows() {
   const leagues = `select id from league where name = '${LEAGUE}'`;
   const associations = `select id from association where name = '${ASSOCIATION}'`;
   for (const rows of [
+    `old_address where address_name in ('${theirOldName}', '${ourOldName}')`,
     `audit_log where league_id in (${leagues}) or association_id in (${associations})`,
     `league_team_member where league_id in (${leagues})`,
     `league where name = '${LEAGUE}'`,

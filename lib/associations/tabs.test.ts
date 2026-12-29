@@ -16,6 +16,7 @@ test("an Organization Admin doesn't see the Association admins, Swim folder or A
     "Leagues",
     "Members",
     "Default team",
+    "Address",
   ]);
 });
 
@@ -24,6 +25,7 @@ test("an Association Admin sees every tab", () => {
     "Leagues",
     "Members",
     "Default team",
+    "Address",
     "Association admins",
     "Swim folder",
     "Ages",

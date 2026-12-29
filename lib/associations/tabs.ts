@@ -4,6 +4,7 @@ export type AssociationTab =
   | "leagues"
   | "members"
   | "team"
+  | "address"
   | "admins"
   | "swim"
   | "ages";
@@ -13,7 +14,8 @@ export type AssociationTab =
  * lib/access/roles.ts, it only hides: the database decides what they can do.
  * The source of truth for what each Role covers is Role in GLOSSARY.md, which
  * private.is_association_admin and private.is_association_member enforce, and
- * private.can_manage_members for the Members and Default team tabs.
+ * private.can_manage_members for the Members and Default team tabs. The Address
+ * tab has the Association's address too, for Association Admins only.
  */
 export function associationTabs({
   isAdmin,
@@ -29,6 +31,7 @@ export function associationTabs({
     tabs.push(
       { id: "members", label: "Members" },
       { id: "team", label: "Default team" },
+      { id: "address", label: "Address" },
     );
   }
   if (isAssociationAdmin) {

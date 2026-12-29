@@ -307,6 +307,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"old_address": {
+                  Row: {
+                    "address_name": string,"association_id": number,"id": number,"league_id": number | null,"organization_id": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_name": string,"association_id": number,"id"?: never,"league_id"?: number | null,"organization_id"?: number | null
+                  }
+                  Update: {
+                    "address_name"?: string,"association_id"?: number,"id"?: never,"league_id"?: number | null,"organization_id"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "old_address_association_id_fkey"
+      columns: ["association_id"]
+isOneToOne: false
+      referencedRelation: "association"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "old_address_league_id_fkey"
+      columns: ["league_id"]
+isOneToOne: false
+      referencedRelation: "league"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "old_address_organization_fkey"
+      columns: ["organization_id","association_id"]
+isOneToOne: false
+      referencedRelation: "organization"
+      referencedColumns: ["id","association_id"]
+    }
+                  ]
                 },"operator_note": {
                   Row: {
                     "anchor": number,"author_id": string | null,"body": string,"created_at": string,"device_id": string,"id": string,"league_id": number,"run_heat": number,"screen": string
@@ -569,6 +601,9 @@ isOneToOne: false
                            },
 "cancel_invitation":
 { Args: { "invitation_id": string }; Returns: undefined
+                           },
+"change_address":
+{ Args: { "level": string,"new_address_name": string,"target_id": number }; Returns: string
                            },
 "check_in_late_entry":
 { Args: { "target_athlete_no": number,"target_league_id": number,"target_run_heat": number }; Returns: undefined
