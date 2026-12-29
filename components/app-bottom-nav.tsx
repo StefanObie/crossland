@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The fixed navigation on a phone. A per-heat screen has its own bar in this
- * spot, whose drawer carries these same links instead.
+ * spot, whose drawer has the Association and League settings links instead.
  */
 export function AppBottomNav({ model }: { model: NavModel }) {
   if (model.heatScreen) return null;

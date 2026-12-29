@@ -10,7 +10,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(55);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000095001', 'high-admin@organization.test'),
@@ -77,8 +77,7 @@ select throws_ok(
 
 ---------------------------------------------------------------------------
 -- A Member of one of its Organizations is a Member of the Association, and
--- an Admin of one is its Admin. associationsOf in
--- lib/associations/memberships.ts is tested with the same cases.
+-- an Admin of one is its Admin.
 ---------------------------------------------------------------------------
 
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095001", "role": "authenticated", "email": "high-admin@organization.test"}';
@@ -120,6 +119,30 @@ reset role;
 delete from organization_member
 where organization_id = 9521 and user_id = '00000000-0000-0000-0000-000000095001';
 set local role authenticated;
+
+---------------------------------------------------------------------------
+-- Which Organizations someone belongs to, and is Admin of. associationsOf in
+-- lib/associations/memberships.ts is tested with the same cases.
+---------------------------------------------------------------------------
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095003", "role": "authenticated", "email": "high@organization.test"}';
+select ok(private.is_organization_member(9511), 'a Member of one Organization belongs to that one');
+select ok(not private.is_organization_member(9512), 'and not to another in the Association');
+select ok(not private.is_organization_member(9511, as_admin => true), 'and isn''t its Admin');
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095002", "role": "authenticated", "email": "both@organization.test"}';
+select ok(private.is_organization_member(9511, as_admin => true), 'an Admin of one Organization and Member of another is Admin of the first');
+select ok(
+  private.is_organization_member(9512) and not private.is_organization_member(9512, as_admin => true),
+  'and only a Member of the other'
+);
+
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-000000095007", "role": "authenticated", "email": "association-admin@organization.test"}';
+select ok(
+  private.is_organization_member(9511, as_admin => true) and private.is_organization_member(9512, as_admin => true),
+  'an Association Admin is Admin of every Organization without being a Member'
+);
+select ok(not private.is_organization_member(9521), 'and gets nothing in another Association');
 
 ---------------------------------------------------------------------------
 -- Listing Members works on one Organization, for Admins only.
