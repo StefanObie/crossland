@@ -105,14 +105,29 @@ test.describe("A Placer", () => {
     await expect(page.getByText("could not be found")).toBeVisible();
   });
 
-  test("gets No access at a League they have no Role on", async ({ page }) => {
+  test("gets No access only at the address of a League they have no Role on", async ({
+    page,
+  }) => {
     const [{ id }] = query<{ id: number }>(
       `select id from league where name = '${LEAGUE}'
        and association_id = (select association_id from league where id = ${SEEDED_LEAGUE})`,
     );
     const address = leaguePath(id);
+    const noAccess = page.getByText("No access", { exact: true });
     await page.goto(address);
-    await expect(page.getByText("No access", { exact: true })).toBeVisible();
+    await expect(noAccess).toBeVisible();
+
+    // Mistyped, with the same date.
+    await page.goto(address.replace("address-check", "adress-check"));
+    await expect(page.getByText("could not be found")).toBeVisible();
+
+    // A League's address keeps the date it was created with.
+    runSql(`update league set league_date = '2027-04-10' where id = ${id}`);
+    expect(leaguePath(id)).toBe(address);
+    await page.goto(address);
+    await expect(noAccess).toBeVisible();
+    // The Admin below changes this League's address, which ends in its date.
+    runSql(`update league set league_date = '2027-03-06' where id = ${id}`);
 
     // An old address of it says no more than one it never had.
     runSql(

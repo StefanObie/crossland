@@ -188,15 +188,9 @@ export function readAddress(
   return { association, organization, league: league ?? null };
 }
 
+/** The date in a League's address name, which private.free_address_name puts
+ * after the name and before any counter. */
 const DATE_ENDING = /-(\d{4}-\d{2}-\d{2})(?:-\d+)?$/;
-
-/**
- * The date in a League's address name, which private.free_address_name puts
- * after the name and before any counter. Null when there is none.
- */
-export function leagueDateIn(league: string): string | null {
-  return DATE_ENDING.exec(league)?.[1] ?? null;
-}
 
 /** What an Admin can change of a League's address name: all before its date. */
 export function leagueNamePart(league: string): string {
@@ -212,6 +206,7 @@ export function leagueNamePart(league: string): string {
  */
 export function leagueAddressName(typed: string, leagueDate: string): string {
   const tidied = normaliseSlug(typed);
-  if (tidied === "" || leagueDateIn(tidied) === leagueDate) return tidied;
+  const dateTyped = DATE_ENDING.exec(tidied)?.[1];
+  if (tidied === "" || dateTyped === leagueDate) return tidied;
   return `${tidied}-${leagueDate}`;
 }

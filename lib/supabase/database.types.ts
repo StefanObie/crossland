@@ -619,6 +619,9 @@ isOneToOne: false
               "league_date": string,"name": string,"organization_name": string,"results_slug": string
             }[]
                            },
+"has_league_without_role":
+{ Args: { "target_address_name": string,"target_organization_id": number }; Returns: boolean
+                           },
 "latest_age_categories":
 { Args: { "athlete_nos": (number)[],"target_association_id": number }; Returns: {
               "age_category_code": string,"athlete_no": number

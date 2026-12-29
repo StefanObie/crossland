@@ -8,7 +8,6 @@ import {
   ASKED_PATH_HEADER,
   forwardedPath,
   leagueAddress,
-  leagueDateIn,
   organizationAddress,
   type LeagueIds,
   type LeagueNames,
@@ -20,7 +19,6 @@ import type { LeagueAccess } from "@/lib/access/roles";
 
 interface FoundOrganization {
   id: number;
-  name: string;
   association_id: number;
   /** What it and its Association are called now, which isn't what the address
    * calls them when that is an old one. */
@@ -101,7 +99,7 @@ const organizationNamed = cache(
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("organization")
-      .select("id, name, association_id, association!inner(address_name)")
+      .select("id, association_id, association!inner(address_name)")
       .eq("address_name", organization)
       .eq("association.address_name", association)
       .maybeSingle();
@@ -125,13 +123,13 @@ async function organizationOnceNamed(
   const [current, old] = await Promise.all([
     supabase
       .from("organization")
-      .select("id, name, association_id, address_name")
+      .select("id, association_id, address_name")
       .eq("association_id", parent.id)
       .eq("address_name", organization)
       .maybeSingle(),
     supabase
       .from("old_address")
-      .select("organization(id, name, association_id, address_name)")
+      .select("organization(id, association_id, address_name)")
       .eq("association_id", parent.id)
       .eq("address_name", organization)
       .not("organization_id", "is", null)
@@ -186,7 +184,7 @@ const leagueNamed = cache(
       visible.find((l) => l.organization_id === host.id) ??
       (await leagueOnceNamed(host.id, league));
     if (!found) {
-      if (await isHidden(host, league)) return null;
+      if (await isHidden(host.id, league)) return null;
       notFound();
     }
     const names = { ...host.names, league: found.address_name };
@@ -224,24 +222,21 @@ async function leagueOnceNamed(organizationId: number, league: string) {
 }
 
 /**
- * Whether an Organization has a League with the date in this address name that
- * the signed-in user has no Role on. A Member may know the date and host of
- * those, but not their address names, so the date is what there is to go by.
+ * Whether an Organization has a League with this address name that the
+ * signed-in user has no Role on. RLS hides its row, so the database answers
+ * that question and nothing more about it (ADR 0004).
  */
 async function isHidden(
-  host: FoundOrganization,
+  organizationId: number,
   league: string,
 ): Promise<boolean> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("leagues_without_role", {
-    target_association_id: host.association_id,
+  const { data, error } = await supabase.rpc("has_league_without_role", {
+    target_organization_id: organizationId,
+    target_address_name: league,
   });
   if (error) throw new Error(error.message);
-  const date = leagueDateIn(league);
-  return data.some(
-    (hidden) =>
-      hidden.league_date === date && hidden.organization_name === host.name,
-  );
+  return data;
 }
 
 /**
