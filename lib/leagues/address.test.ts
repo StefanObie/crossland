@@ -165,6 +165,11 @@ describe("the address of what an Admin gives a new name", () => {
     expect(addressSettingsPage(association, "new")).toBe(
       "/new/org/high?tab=address",
     );
+    const withItsOwnPage = {
+      ...association,
+      names: { association: "north" },
+    };
+    expect(addressSettingsPage(withItsOwnPage, "new")).toBe("/new?tab=address");
     expect(addressSettingsPage(organization, "new")).toBe(
       "/north/org/new?tab=address",
     );
@@ -184,6 +189,9 @@ describe("forwardedPath", () => {
     expect(
       forwardedPath("/north/org/high?tab=address", "/north/org/high", "/south"),
     ).toBe("/south?tab=address");
+    expect(forwardedPath("/north?tab=swim", "/north", "/south")).toBe(
+      "/south?tab=swim",
+    );
   });
 
   it("leads to the top of the new address when it can't tell the rest", () => {

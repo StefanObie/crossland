@@ -365,7 +365,7 @@ create policy "Team members can read their leagues"
   );
 
 -- The Leagues of the Association that the policy above hides from the current
--- user, for the Leagues tab (#99). A Member sees the name, date and host of
+-- user, for the lists of Leagues (#99). A Member sees the name, date and host of
 -- every League whatever its Visibility, and nothing more without a Role (Member
 -- in GLOSSARY.md, whose venue isn't stored yet), so this returns no id either.
 -- Nothing for anyone outside the Association. security definer because that

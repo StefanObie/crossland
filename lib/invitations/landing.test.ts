@@ -4,37 +4,52 @@ import { acceptDecision, inviteeSignInMethod, landingPath } from "./landing";
 
 describe("landingPath", () => {
   const association = "fictional-north";
+  const organization = "fictional-high";
   const league = {
     association,
-    organization: "fictional-high",
+    organization,
     league: "league-1-2027-03-06",
   };
   const home =
     "/fictional-north/org/fictional-high/leagues/league-1-2027-03-06";
 
   it("sends Callers, Timekeepers and Placers to their League screen", () => {
-    expect(landingPath({ association, role: "caller", league })).toBe(
-      `${home}/call-room`,
-    );
-    expect(landingPath({ association, role: "timekeeper", league })).toBe(
-      `${home}/timer`,
-    );
-    expect(landingPath({ association, role: "placer", league })).toBe(
-      `${home}/position`,
-    );
+    expect(
+      landingPath({ association, organization, role: "caller", league }),
+    ).toBe(`${home}/call-room`);
+    expect(
+      landingPath({ association, organization, role: "timekeeper", league }),
+    ).toBe(`${home}/timer`);
+    expect(
+      landingPath({ association, organization, role: "placer", league }),
+    ).toBe(`${home}/position`);
   });
 
   it("sends an Official to the League page", () => {
-    expect(landingPath({ association, role: "official", league })).toBe(home);
+    expect(
+      landingPath({ association, organization, role: "official", league }),
+    ).toBe(home);
   });
 
-  it("sends everyone else to the Association address", () => {
-    expect(landingPath({ association, role: null, league: null })).toBe(
-      "/fictional-north",
+  it("sends everyone else to the page of the Organization they joined", () => {
+    const joined = { association, organization, league: null };
+    expect(landingPath({ ...joined, role: null })).toBe(
+      "/fictional-north/org/fictional-high",
     );
-    expect(landingPath({ association, role: "caller", league: null })).toBe(
-      "/fictional-north",
+    expect(landingPath({ ...joined, role: "caller" })).toBe(
+      "/fictional-north/org/fictional-high",
     );
+  });
+
+  it("sends a new Association Admin to the Association address", () => {
+    expect(
+      landingPath({
+        association,
+        organization: null,
+        role: null,
+        league: null,
+      }),
+    ).toBe("/fictional-north");
   });
 });
 

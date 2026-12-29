@@ -274,8 +274,6 @@ $$;
 -- or an Organization Admin of any of its Organizations. Only for what the
 -- Organizations share, such as athletes: what belongs to one of them asks
 -- is_organization_member below. Role in GLOSSARY.md names the Roles.
--- associationsOf in lib/associations/memberships.ts repeats this rule, and both
--- are tested with the same cases.
 create function private.is_association_member(target_association_id integer, as_admin boolean default false)
 returns boolean
 language sql
@@ -298,6 +296,9 @@ $$;
 -- its Organization Admin. An Association Admin of its Association counts as
 -- both, without being a Member there. An Admin of another Organization in the
 -- Association doesn't (#98). False for an Organization that doesn't exist.
+-- Role in GLOSSARY.md is the source of truth. associationsOf in
+-- lib/associations/memberships.ts repeats this rule, and both are tested with
+-- the same cases.
 create function private.is_organization_member(target_organization_id integer, as_admin boolean default false)
 returns boolean
 language sql
@@ -319,7 +320,7 @@ as $$
 $$;
 
 -- Whether the current user may manage the Organization's Members, Invitations
--- and Default team: its Admins of either kind may. associationTabs in
+-- and Default team: its Admins of either kind may. organizationTabs in
 -- lib/associations/tabs.ts hides those tabs from everyone else.
 create function private.can_manage_members(target_organization_id integer)
 returns boolean

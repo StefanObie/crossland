@@ -5,8 +5,12 @@ import { ArrowRightIcon } from "lucide-react";
 
 import { Logo } from "@/components/logo";
 import { createClient } from "@/lib/supabase/server";
-import { ASSOCIATION_COOKIE, resolveLanding } from "@/lib/associations/landing";
+import {
+  ORGANIZATION_COOKIE,
+  resolveLanding,
+} from "@/lib/associations/landing";
 import { getMyAssociations } from "@/lib/associations/my-associations";
+import { openPlace, placeName } from "@/lib/header/header";
 import { getFeaturedLeague } from "@/lib/results/featured";
 
 export default function Home() {
@@ -56,7 +60,7 @@ async function FeaturedLeagueCard() {
 }
 
 // Signing in is only for someone hosting a race, so it stays out of the way of
-// people here for results; a Member opens their Association through the
+// people here for results; a Member opens their Organization through the
 // Association landing.
 async function HostingLine() {
   const supabase = await createClient();
@@ -79,10 +83,10 @@ async function HostingLine() {
   const associations = await getMyAssociations();
   const cookieStore = await cookies();
   const landing = resolveLanding(
-    associations.map((association) => association.addressName),
-    cookieStore.get(ASSOCIATION_COOKIE)?.value,
+    associations,
+    cookieStore.get(ORGANIZATION_COOKIE)?.value,
   );
-  const association = associations.find((a) => a.addressName === landing);
+  const place = openPlace("/", associations, landing);
 
   return (
     <p className="mt-6 text-sm">
@@ -90,7 +94,7 @@ async function HostingLine() {
         href="/associations"
         className="font-medium underline underline-offset-4"
       >
-        {association ? `Open ${association.name}` : "Open my Associations"}
+        {place ? `Open ${placeName(place)}` : "Open my Associations"}
       </Link>
     </p>
   );

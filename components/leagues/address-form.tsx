@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 
 import { changeAddress } from "@/lib/leagues/address-actions";
 import {
+  addressNameNow,
   addressWithName,
   leagueAddressName,
   leagueNamePart,
@@ -35,10 +36,7 @@ export function AddressForm({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
 
-  const current =
-    target.level === "league"
-      ? target.names.league
-      : target.names[target.level];
+  const current = addressNameNow(target);
   const currentPart =
     target.level === "league" ? leagueNamePart(current) : current;
   const [typed, setTyped] = useState(currentPart);

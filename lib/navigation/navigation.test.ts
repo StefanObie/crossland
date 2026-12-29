@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { anAssociation, type Held } from "@/lib/associations/testing";
 import {
   counterpartHeat,
   isHeatScreen,
@@ -8,18 +9,32 @@ import {
 } from "@/lib/navigation/navigation";
 
 const associations = [
-  {
+  anAssociation({
     id: 1,
     name: "Fictional North",
     addressName: "fictional-north",
-    isAdmin: false,
-  },
-  {
+    organizations: [
+      {
+        id: 10,
+        name: "Fictional High",
+        addressName: "fictional-high",
+        held: "member",
+      },
+    ],
+  }),
+  anAssociation({
     id: 2,
     name: "Pretend Cape",
     addressName: "pretend-cape",
-    isAdmin: true,
-  },
+    organizations: [
+      {
+        id: 20,
+        name: "Pretend Club",
+        addressName: "pretend-club",
+        held: "admin",
+      },
+    ],
+  }),
 ];
 const leagues = [
   {
@@ -79,7 +94,10 @@ const model = (
     associations,
     leagues,
     team: [{ leagueId: 11, role: "official" }],
-    remembered: "fictional-north",
+    remembered: {
+      association: "fictional-north",
+      organization: "fictional-high",
+    },
     today: "2026-05-01",
     ...overrides,
   });
@@ -228,5 +246,129 @@ describe("navModel", () => {
   it("flags heat screens", () => {
     expect(model(`${home}/timer/2`).heatScreen).toBe(true);
     expect(model(home).heatScreen).toBe(false);
+  });
+});
+
+describe("navModel with one Organization", () => {
+  it("has no Organization of its own to link to", () => {
+    expect(model(organization).organization).toBeNull();
+    expect(model(home).organization).toBeNull();
+  });
+
+  it("makes a new League in it, under the Association's name", () => {
+    expect(model("/pretend-cape/org/pretend-club").newLeagueIn).toEqual({
+      id: 20,
+      name: "Pretend Cape",
+    });
+    expect(model(organization).newLeagueIn).toBeNull();
+  });
+});
+
+describe("navModel with several Organizations", () => {
+  const clubPage = "/fictional-north/org/imaginary-club";
+  const clubLeague = {
+    id: 13,
+    name: "Club Night",
+    leagueDate: "2026-05-02",
+    associationId: 1,
+    names: {
+      association: "fictional-north",
+      organization: "imaginary-club",
+      league: "club-night-2026-05-02",
+    },
+  };
+  const several = (
+    pathname: string,
+    {
+      high = "member" as Held["held"],
+      club = "admin" as Held["held"],
+      isAssociationAdmin = false,
+    } = {},
+  ) =>
+    model(pathname, {
+      associations: [
+        anAssociation(
+          {
+            id: 1,
+            name: "Fictional North",
+            addressName: "fictional-north",
+            organizations: [
+              {
+                id: 10,
+                name: "Fictional High",
+                addressName: "fictional-high",
+                held: high,
+              },
+              {
+                id: 11,
+                name: "Imaginary Club",
+                addressName: "imaginary-club",
+                held: club,
+              },
+            ],
+          },
+          isAssociationAdmin,
+        ),
+      ],
+      leagues: [...leagues, clubLeague],
+      team: [],
+    });
+
+  it("links to the Association and the open Organization, one active at a time", () => {
+    const onItsPage = several(clubPage);
+    expect(onItsPage.association).toEqual({
+      href: "/fictional-north",
+      active: false,
+    });
+    expect(onItsPage.organization).toEqual({ href: clubPage, active: true });
+
+    const inLeague = several(`${clubPage}/leagues/club-night-2026-05-02`);
+    expect(inLeague.association.active).toBe(false);
+    expect(inLeague.organization).toEqual({ href: clubPage, active: false });
+
+    const above = several("/fictional-north");
+    expect(above.association).toEqual({
+      href: "/fictional-north",
+      active: true,
+    });
+    expect(above.organization).toBeNull();
+  });
+
+  it("has the nearest League of the open Organization, or of them all", () => {
+    expect(several(organization).league?.id).toBe(11);
+    expect(several(clubPage).league?.id).toBe(13);
+    // Round 2 is on the day itself, and Club Night the day after.
+    expect(several("/fictional-north").league?.id).toBe(11);
+    expect(
+      several("/fictional-north").league?.options.map((l) => l.id),
+    ).toEqual([12, 13, 11, 10]);
+  });
+
+  it("makes a new League in the open Organization, for its Admins", () => {
+    const club = { id: 11, name: "Imaginary Club" };
+    expect(several(clubPage).newLeagueIn).toEqual(club);
+    expect(
+      several(`${clubPage}/leagues/club-night-2026-05-02`).newLeagueIn,
+    ).toEqual(club);
+    expect(several(organization).newLeagueIn).toBeNull();
+    expect(several(organization).league?.canCreate).toBe(false);
+  });
+
+  it("lets an Association Admin who is a Member of neither make one in each", () => {
+    const held = {
+      high: "nothing",
+      club: "nothing",
+      isAssociationAdmin: true,
+    } as const;
+    expect(several(organization, held).newLeagueIn?.id).toBe(10);
+    expect(several(clubPage, held).newLeagueIn?.id).toBe(11);
+    // No Organization is open there to host it.
+    expect(several("/fictional-north", held).newLeagueIn).toBeNull();
+    expect(several("/fictional-north", held).league?.canCreate).toBe(false);
+  });
+
+  it("gives an Admin of one Organization no League settings in another", () => {
+    expect(several(organization).league?.settings).toBeNull();
+    expect(several(clubPage).league?.settings).not.toBeNull();
   });
 });

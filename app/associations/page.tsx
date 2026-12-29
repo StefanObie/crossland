@@ -4,8 +4,11 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { getMyAssociations } from "@/lib/associations/my-associations";
-import { ASSOCIATION_COOKIE, resolveLanding } from "@/lib/associations/landing";
-import { associationAddress } from "@/lib/leagues/address";
+import {
+  landingAddress,
+  ORGANIZATION_COOKIE,
+  resolveLanding,
+} from "@/lib/associations/landing";
 
 export default function AssociationsPage() {
   return (
@@ -15,8 +18,8 @@ export default function AssociationsPage() {
   );
 }
 
-// Lands on the remembered Association, the user's only one, or Profile's
-// Association list. A user with no Association goes to create one, unless an
+// Lands on the remembered Organization, the user's only one, or Profile's list
+// (resolveLanding). A user with no Association goes to create one, unless an
 // Invitation is waiting for them (#34).
 async function Landing(): Promise<null> {
   const supabase = await createClient();
@@ -40,9 +43,8 @@ async function Landing(): Promise<null> {
 
   const cookieStore = await cookies();
   const landing = resolveLanding(
-    associations.map((association) => association.addressName),
-    cookieStore.get(ASSOCIATION_COOKIE)?.value,
+    associations,
+    cookieStore.get(ORGANIZATION_COOKIE)?.value,
   );
-  // No remembered Association and several to choose from: Profile lists them.
-  redirect(landing === null ? "/profile" : associationAddress(landing));
+  redirect(landingAddress(landing));
 }

@@ -108,7 +108,7 @@ async function ReconcileHeatSection({
       .maybeSingle(),
     supabase
       .from("league")
-      .select("name, association_id")
+      .select("name, association_id, organization_id")
       .eq("id", leagueId)
       .maybeSingle(),
     supabase
@@ -145,14 +145,14 @@ async function ReconcileHeatSection({
   if (checkInsError) throw new Error(checkInsError.message);
 
   // Who can still capture on the League, to flag captures by anyone who
-  // has since left its team (#36): the team, and the Association's Admins of
+  // has since left its team (#36): the team, and the League's Admins of
   // either kind.
   const [{ data: organizationAdmins }, { data: associationAdmins }] = league
     ? await Promise.all([
         supabase
           .from("organization_member")
-          .select("user_id, organization!inner(association_id)")
-          .eq("organization.association_id", league.association_id)
+          .select("user_id")
+          .eq("organization_id", league.organization_id)
           .eq("is_admin", true),
         supabase
           .from("association_admin")

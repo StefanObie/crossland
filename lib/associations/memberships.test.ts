@@ -2,96 +2,96 @@ import { expect, test } from "vitest";
 
 import { associationsOf } from "@/lib/associations/memberships";
 
-// The first three cases are also in organization_member.test.sql, and the ones
-// about an Association Admin in association_admin.test.sql, for
-// private.is_association_member.
+// The same cases are in organization_member.test.sql, for
+// private.is_organization_member.
 
+const high = { id: 9511, name: "Fictional High", address_name: "high" };
+const club = { id: 9512, name: "Imaginary Club", address_name: "club" };
 const a = {
   id: 951,
   name: "Association A",
   address_name: "association-a",
+  organization: [club, high],
 };
 const b = {
   id: 952,
   name: "Association B",
   address_name: "association-b",
+  organization: [
+    { id: 9521, name: "Association B", address_name: "association-b" },
+  ],
 };
+const member = (organization_id: number, is_admin = false) => ({
+  organization_id,
+  is_admin,
+});
 
-test("a Member of an Organization is a Member of its Association", () => {
-  expect(
-    associationsOf([{ is_admin: false, organization: { association: a } }], []),
-  ).toEqual([
+test("lists Associations and their Organizations by name", () => {
+  expect(associationsOf([b, a], [], [])).toMatchObject([
     {
       id: 951,
       name: "Association A",
       addressName: "association-a",
-      isAdmin: false,
-      isAssociationAdmin: false,
-    },
-  ]);
-});
-
-test("an Admin of one of its Organizations is Admin of the Association, whichever comes first", () => {
-  const admin = { is_admin: true, organization: { association: a } };
-  const member = { is_admin: false, organization: { association: a } };
-  const expected = [
-    {
-      id: 951,
-      name: "Association A",
-      addressName: "association-a",
-      isAdmin: true,
-      isAssociationAdmin: false,
-    },
-  ];
-
-  expect(associationsOf([admin, member], [])).toEqual(expected);
-  expect(associationsOf([member, admin], [])).toEqual(expected);
-});
-
-test("being Admin of one Association says nothing about another, and they are sorted by name", () => {
-  expect(
-    associationsOf(
-      [
-        { is_admin: false, organization: { association: b } },
-        { is_admin: true, organization: { association: a } },
+      organizations: [
+        {
+          id: 9511,
+          name: "Fictional High",
+          names: { association: "association-a", organization: "high" },
+        },
+        { id: 9512, name: "Imaginary Club" },
       ],
-      [],
-    ),
-  ).toMatchObject([
-    { id: 951, isAdmin: true },
-    { id: 952, isAdmin: false },
+    },
+    { id: 952, organizations: [{ id: 9521 }] },
   ]);
 });
 
-test("an Association Admin is Admin of it without being a Member", () => {
-  expect(associationsOf([], [{ association: a }])).toEqual([
-    {
-      id: 951,
-      name: "Association A",
-      addressName: "association-a",
-      isAdmin: true,
-      isAssociationAdmin: true,
-    },
+test("a Member of one Organization can open that one and not the other", () => {
+  const [association] = associationsOf([a], [member(9511)], []);
+  expect(association.isAssociationAdmin).toBe(false);
+  expect(association.organizations).toMatchObject([
+    { id: 9511, canOpen: true, isMember: true, isAdmin: false },
+    { id: 9512, canOpen: false, isMember: false, isAdmin: false },
+  ]);
+});
+
+test("an Admin of one Organization and Member of another is Admin of only the first", () => {
+  const memberships = [member(9511, true), member(9512)];
+  expect(associationsOf([a], memberships, [])[0].organizations).toMatchObject([
+    { id: 9511, canOpen: true, isAdmin: true },
+    { id: 9512, canOpen: true, isAdmin: false },
+  ]);
+});
+
+test("an Association Admin is Admin of every Organization without being a Member", () => {
+  const [association] = associationsOf([a], [], [{ association_id: 951 }]);
+  expect(association.isAssociationAdmin).toBe(true);
+  expect(association.organizations).toMatchObject([
+    { id: 9511, canOpen: true, isMember: false, isAdmin: true },
+    { id: 9512, canOpen: true, isMember: false, isAdmin: true },
   ]);
 });
 
 test("an Association Admin who is an ordinary Member is still Admin", () => {
-  expect(
-    associationsOf(
-      [{ is_admin: false, organization: { association: a } }],
-      [{ association: a }],
-    ),
-  ).toMatchObject([{ id: 951, isAdmin: true, isAssociationAdmin: true }]);
+  const [association] = associationsOf(
+    [a],
+    [member(9511)],
+    [{ association_id: 951 }],
+  );
+  expect(association.organizations[0]).toMatchObject({
+    isMember: true,
+    isAdmin: true,
+  });
 });
 
 test("an Association Admin of one Association gets nothing in another", () => {
-  expect(
-    associationsOf(
-      [{ is_admin: false, organization: { association: b } }],
-      [{ association: a }],
-    ),
-  ).toMatchObject([
-    { id: 951, isAssociationAdmin: true },
-    { id: 952, isAdmin: false, isAssociationAdmin: false },
-  ]);
+  const [, other] = associationsOf(
+    [a, b],
+    [member(9521)],
+    [{ association_id: 951 }],
+  );
+  expect(other).toMatchObject({
+    id: 952,
+    isAssociationAdmin: false,
+    organizations: [{ isMember: true, isAdmin: false }],
+  });
 });

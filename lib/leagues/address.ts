@@ -83,7 +83,8 @@ const PATH: Record<LeagueScreenAddress, string> = {
   "bibs-pdf": "/settings/start-list/bibs/pdf",
 };
 
-/** An Association's address, which forwards to its only Organization. */
+/** An Association's address, which forwards to its Organization while it has
+ * only one. */
 export function associationAddress(association: string): string {
   return `/${association}`;
 }
@@ -125,11 +126,25 @@ export function leagueAddress(
  * those of the page they change it on. */
 export type AddressTarget =
   | {
-      level: "association" | "organization";
+      level: "association";
       id: number;
-      names: OrganizationNames;
+      /** Without an Organization, the page is the Association's own. */
+      names: { association: string; organization?: string };
     }
+  | { level: "organization"; id: number; names: OrganizationNames }
   | { level: "league"; id: number; names: LeagueNames; leagueDate: string };
+
+/** The address name it has now. */
+export function addressNameNow(target: AddressTarget): string {
+  switch (target.level) {
+    case "association":
+      return target.names.association;
+    case "organization":
+      return target.names.organization;
+    case "league":
+      return target.names.league;
+  }
+}
 
 /** The whole address an Association, Organization or League has with `name` as
  * its address name. */
@@ -149,9 +164,20 @@ export function addressSettingsPage(
   target: AddressTarget,
   name: string,
 ): string {
-  return target.level === "league"
-    ? leagueAddress({ ...target.names, league: name }, "results")
-    : `${organizationAddress({ ...target.names, [target.level]: name })}?tab=address`;
+  switch (target.level) {
+    case "association": {
+      const { organization } = target.names;
+      const page =
+        organization === undefined
+          ? associationAddress(name)
+          : organizationAddress({ association: name, organization });
+      return `${page}?tab=address`;
+    }
+    case "organization":
+      return `${organizationAddress({ ...target.names, organization: name })}?tab=address`;
+    case "league":
+      return leagueAddress({ ...target.names, league: name }, "results");
+  }
 }
 
 /** The request header in which proxy.ts passes on the path and query that were

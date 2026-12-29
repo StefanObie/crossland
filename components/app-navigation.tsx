@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { AppBottomNav } from "@/components/app-bottom-nav";
@@ -13,7 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { HeaderLeague, HeaderAssociation } from "@/lib/header/header";
+import type { Landing } from "@/lib/associations/landing";
+import type { MyAssociation } from "@/lib/associations/memberships";
+import { visitedOrganization, type HeaderLeague } from "@/lib/header/header";
 import {
   isHeatScreen,
   navModel,
@@ -30,10 +32,10 @@ export function AppNavigation({
   today,
   email,
 }: {
-  associations: HeaderAssociation[];
+  associations: MyAssociation[];
   leagues: HeaderLeague[];
   team: NavTeamEntry[];
-  remembered: string | null;
+  remembered: Landing | null;
   today: string;
   email: string | null;
 }) {
@@ -47,9 +49,12 @@ export function AppNavigation({
     remembered,
     today,
   });
-  const createFor = associations.find(
-    (a) => a.id === model.league?.associationId,
-  );
+  const { newLeagueIn } = model;
+  const visited = visitedOrganization(pathname, associations);
+  useEffect(() => {
+    // Offline it is simply not remembered.
+    if (visited) navigator.sendBeacon("/associations/visited", visited);
+  }, [visited]);
   const onCreateLeague = () => setCreating(true);
 
   return (
@@ -69,13 +74,13 @@ export function AppNavigation({
       />
       <AppBottomNav model={model} />
 
-      {createFor && (
+      {newLeagueIn && (
         <Dialog open={creating} onOpenChange={setCreating}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>New league in {createFor.name}</DialogTitle>
+              <DialogTitle>New league in {newLeagueIn.name}</DialogTitle>
             </DialogHeader>
-            <CreateLeagueForm associations={[createFor]} />
+            <CreateLeagueForm organizationId={newLeagueIn.id} />
           </DialogContent>
         </Dialog>
       )}

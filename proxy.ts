@@ -1,6 +1,5 @@
 import { updateSession } from "@/lib/supabase/proxy";
-import { ASSOCIATION_COOKIE } from "@/lib/associations/landing";
-import { ASKED_PATH_HEADER, readAddress } from "@/lib/leagues/address";
+import { ASKED_PATH_HEADER } from "@/lib/leagues/address";
 import { type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
@@ -9,21 +8,7 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   request.headers.set(ASKED_PATH_HEADER, pathname + search);
 
-  const response = await updateSession(request);
-
-  // Visiting any page of an Association remembers it, for where bare
-  // /associations and /leagues land next time. Its own address forwards to one
-  // of those pages. Server Components can't set cookies, so it's done here.
-  const visited = readAddress(pathname);
-  if (visited && !response.headers.has("location")) {
-    response.cookies.set(ASSOCIATION_COOKIE, visited.association, {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-      sameSite: "lax",
-    });
-  }
-
-  return response;
+  return updateSession(request);
 }
 
 export const config = {

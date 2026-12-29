@@ -40,11 +40,11 @@ export async function createLeague(
   const name = String(formData.get("name") ?? "").trim();
   const leagueDate = String(formData.get("leagueDate") ?? "").trim();
   const season = Number(formData.get("season"));
-  const associationId = Number(formData.get("associationId"));
+  const organizationId = Number(formData.get("organizationId"));
   const poolLength = Number(formData.get("poolLength"));
 
-  if (!Number.isInteger(associationId) || associationId <= 0) {
-    return { error: "Choose an association." };
+  if (!Number.isInteger(organizationId) || organizationId <= 0) {
+    return { error: "Choose an organization." };
   }
   if (!name || !leagueDate || !Number.isInteger(season)) {
     return { error: "Name, date, and season are all required." };
@@ -54,16 +54,15 @@ export async function createLeague(
   }
 
   const supabase = await createClient();
-  // Its name starts the address. None is visible to someone who isn't a Member
-  // of the association.
+  // Its name starts the slug. It isn't visible to someone who isn't in its
+  // Association.
   const { data: organization, error: organizationError } = await supabase
     .from("organization")
-    .select("name")
-    .eq("association_id", associationId)
-    .limit(1)
+    .select("name, association_id")
+    .eq("id", organizationId)
     .maybeSingle();
   if (organizationError) return { error: organizationError.message };
-  if (!organization) return { error: "Choose an association." };
+  if (!organization) return { error: "Choose an organization." };
 
   // New Leagues are Public, with the Organization and League names as their
   // slug. If another League has it, the unique constraint refuses the
@@ -75,14 +74,13 @@ export async function createLeague(
     slug = defaultSlug(organization.name, name, attempt);
     const result = await supabase
       .from("league")
-      // RLS only lets an Admin of the organization insert this. The database
-      // gives it the association's only Organization, and refuses it when
-      // there are more (private.choose_league_organization).
+      // RLS only lets an Admin of the Organization insert this.
       .insert({
         name,
         league_date: leagueDate,
         season,
-        association_id: associationId,
+        association_id: organization.association_id,
+        organization_id: organizationId,
         visibility: "public",
         results_slug: slug,
         pool_length_m: poolLength,

@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
   const { data: open, error: openError } = await admin
     .from("invitation")
-    .select("email")
+    .select("email, organization_id")
     .eq("secret_hash", hash)
     .is("accepted_at", null)
     .is("cancelled_at", null)
@@ -111,6 +111,7 @@ export async function POST(request: NextRequest) {
   // The invitee is signed in by now, and can see what they were invited to.
   const [
     { data: association, error: associationError },
+    { data: organization, error: organizationError },
     { data: league, error: leagueError },
   ] = await Promise.all([
     supabase
@@ -118,6 +119,13 @@ export async function POST(request: NextRequest) {
       .select("address_name")
       .eq("id", landing.landing_association_id)
       .single(),
+    open!.organization_id === null
+      ? { data: null, error: null }
+      : supabase
+          .from("organization")
+          .select("address_name")
+          .eq("id", open!.organization_id)
+          .maybeSingle(),
     landing.landing_league_id === null
       ? { data: null, error: null }
       : supabase
@@ -128,11 +136,11 @@ export async function POST(request: NextRequest) {
           .eq("id", landing.landing_league_id)
           .maybeSingle(),
   ]);
-  if (associationError || leagueError) {
+  if (associationError || organizationError || leagueError) {
     // They are in, so this still brings them to one of their Associations.
     console.error(
       "Invitation accepted, but its address wasn't found:",
-      (associationError ?? leagueError)?.message,
+      (associationError ?? organizationError ?? leagueError)?.message,
     );
     return redirectTo("/associations");
   }
@@ -140,6 +148,7 @@ export async function POST(request: NextRequest) {
   return redirectTo(
     landingPath({
       association: association.address_name,
+      organization: organization?.address_name ?? null,
       role: landing.landing_role,
       league: league && leagueNames(league),
     }),

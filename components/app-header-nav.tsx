@@ -6,7 +6,7 @@ import {
   LeagueSwitcher,
   AssociationSwitcher,
 } from "@/components/nav-switchers";
-import type { HeaderAssociation } from "@/lib/header/header";
+import type { MyAssociation } from "@/lib/associations/memberships";
 import type { NavModel } from "@/lib/navigation/navigation";
 
 /**
@@ -21,7 +21,7 @@ export function AppHeaderNav({
   onCreateLeague,
 }: {
   model: NavModel;
-  associations: HeaderAssociation[];
+  associations: MyAssociation[];
   email: string | null;
   onCreateLeague: () => void;
 }) {
