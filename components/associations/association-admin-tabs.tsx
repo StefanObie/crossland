@@ -4,12 +4,13 @@ import { serviceAccountEmail } from "@/lib/swim/drive";
 import { driveFolderLink } from "@/lib/swim/drive-folder";
 import { AssociationAdminsList } from "@/components/associations/association-admins-list";
 import { SwimFolderForm } from "@/components/associations/swim-folder-form";
+import { AddOrganizationForm } from "@/components/invitations/first-admin-forms";
 import { InviteAssociationAdminForm } from "@/components/invitations/invite-form";
 import { PendingInvitations } from "@/components/invitations/pending-invitations";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-/** Who holds the Association Admin Role, its pending Invitations and the form
- * to send one. */
+/** Who holds the Association Admin Role, its pending Invitations, the form to
+ * send one, and the one to add another Organization. */
 export async function AssociationAdminsTab({
   associationId,
   userId,
@@ -58,6 +59,14 @@ export async function AssociationAdminsTab({
         </CardHeader>
         <CardContent>
           <InviteAssociationAdminForm associationId={associationId} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Add another organization</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AddOrganizationForm associationId={associationId} />
         </CardContent>
       </Card>
     </div>

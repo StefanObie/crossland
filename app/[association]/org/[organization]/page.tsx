@@ -185,16 +185,20 @@ async function MembersTab({
   }
 
   const leagueNames = new Map((leagues ?? []).map((l) => [l.id, l.name]));
-  const rows = invitations.map(({ role, leagueId, ...invitation }) => ({
-    ...invitation,
-    roleText: role
-      ? `${ROLE_LABEL[role]} on ${
-          leagueId === null
-            ? "the default team"
-            : (leagueNames.get(leagueId) ?? "a league that's gone")
-        }`
-      : "No role",
-  }));
+  const rows = invitations.map(
+    ({ role, leagueId, asAdmin, ...invitation }) => ({
+      ...invitation,
+      roleText: role
+        ? `${ROLE_LABEL[role]} on ${
+            leagueId === null
+              ? "the default team"
+              : (leagueNames.get(leagueId) ?? "a league that's gone")
+          }`
+        : asAdmin
+          ? "Organization Admin"
+          : "No role",
+    }),
+  );
 
   return (
     <div className="flex max-w-xl flex-col gap-6">
