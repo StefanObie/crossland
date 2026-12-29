@@ -28,7 +28,9 @@ $$;
 
 -- Address names (#101, ADR 0004): what an Association, Organization or League
 -- is called in an address. The database makes them when a row is created, and
--- changing the row's name or date later leaves them as they are.
+-- changing the row's name or date later leaves them as they are. Only
+-- change_address in 02_leagues_and_teams.sql changes one, and old_address there
+-- keeps the old ones, which nothing else in the same place can get.
 
 -- Associations sit at the top level of the address, so they can't have the
 -- name of a page there. The first line is the pages the app has now, which
@@ -79,8 +81,9 @@ begin
 end;
 $$;
 
--- Always overwrites what the writer sent, so nobody can choose one. security
--- definer so it sees every name that is taken, also those RLS hides.
+-- Always overwrites what the writer sent, so nobody can choose one for a new
+-- row. security definer so it sees every name that is taken, also those RLS
+-- hides.
 create function private.set_address_name()
 returns trigger
 language plpgsql
@@ -98,6 +101,10 @@ begin
         new.name, 'association',
         private.reserved_address_names()
           || array(select a.address_name from public.association a)
+          || array(
+            select past.address_name from public.old_address past
+            where past.organization_id is null
+          )
       );
     when 'organization' then
       new.address_name := private.free_address_name(
@@ -105,6 +112,10 @@ begin
         array(
           select o.address_name from public.organization o
           where o.association_id = new.association_id
+          union all
+          select past.address_name from public.old_address past
+          where past.association_id = new.association_id
+            and past.organization_id is not null and past.league_id is null
         )
       );
     when 'league' then
@@ -113,6 +124,10 @@ begin
         array(
           select l.address_name from public.league l
           where l.organization_id = new.organization_id
+          union all
+          select past.address_name from public.old_address past
+          where past.organization_id = new.organization_id
+            and past.league_id is not null
         ),
         new.league_date
       );
@@ -138,7 +153,7 @@ create table association (
   -- user's account.
   responsibility_accepted_by uuid,
   responsibility_accepted_at timestamptz,
-  -- Its part of an address, such as fictional-north. Always made by
+  -- Its part of an address, such as fictional-north. First made by
   -- association_set_address_name below, so the default is never stored.
   address_name text not null default '',
   -- The maintainer's two switches (#93), changed in the Supabase dashboard:
@@ -172,7 +187,7 @@ create table organization (
   unique (association_id, name),
   -- What a League's foreign key points at, so the two Associations agree.
   unique (id, association_id),
-  -- Its part of an address, such as fictional-high. Always made by
+  -- Its part of an address, such as fictional-high. First made by
   -- organization_set_address_name below, so the default is never stored.
   address_name text not null default '',
   constraint organization_address_name_key unique (association_id, address_name),

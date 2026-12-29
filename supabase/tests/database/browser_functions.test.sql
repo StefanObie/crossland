@@ -34,6 +34,7 @@ select set_eq(
   $$ values
     ('association_admins(integer)', false, true),
     ('cancel_invitation(uuid)', false, true),
+    ('change_address(text, integer, text)', false, true),
     ('check_in_late_entry(integer, integer, integer)', false, true),
     ('correct_athlete_age(integer, integer, integer)', false, true),
     ('create_association(text, sport, boolean)', false, true),
