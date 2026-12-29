@@ -177,14 +177,14 @@ create trigger association_set_address_name
   for each row execute function private.set_address_name();
 
 -- Organizations (#63). An Organization hosts Leagues and belongs to one
--- Association. For now every Association has exactly one, made along with it
--- (association_create_organization below), and nobody can add, change or
--- remove one from the browser.
+-- Association. Every Association gets one, made along with it
+-- (association_create_organization below), and an Association Admin adds more
+-- by inviting the first Admin of each (invite_first_admin in
+-- 03_members_and_invitations.sql). Nobody can change or remove one.
 create table organization (
   id integer primary key generated always as identity,
   association_id integer not null references association (id) on delete cascade,
   name text not null check (name <> ''),
-  unique (association_id, name),
   -- What a League's foreign key points at, so the two Associations agree.
   unique (id, association_id),
   -- Its part of an address, such as fictional-high. First made by
@@ -194,6 +194,10 @@ create table organization (
   constraint organization_address_name_format
     check (address_name ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(address_name) <= 80)
 );
+
+-- Two in one Association can't differ only in capitals. invite_first_admin
+-- says so in words.
+create unique index organization_name_idx on organization (association_id, lower(name));
 
 alter table organization enable row level security;
 grant select on organization to authenticated;
@@ -438,7 +442,8 @@ create policy "Members can read their organizations' memberships"
     )
   );
 
--- An Organization never loses its last Admin: the database refuses to
+-- An Organization never loses its last Admin, though one that was just added
+-- has none until its first accepts (#105): the database refuses to
 -- demote or remove the only one, however the change is made. A Member
 -- going because the Organization itself is being deleted is not a loss.
 -- It can't see a change that isn't committed yet, so whatever demotes or
