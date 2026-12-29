@@ -207,7 +207,8 @@ export function leagueNamePart(league: string): string {
  * The address name a League gets from what an Admin types: tidied like a
  * Results slug, with its date at the end. Someone who types a whole address
  * name, date and all, gets that one. Empty when nothing usable is typed.
- * public.change_address decides whether the League can have it.
+ * public.change_address repeats the rule (ADR 0004) and decides whether the
+ * League can have it.
  */
 export function leagueAddressName(typed: string, leagueDate: string): string {
   const tidied = normaliseSlug(typed);

@@ -52,6 +52,11 @@ test.beforeAll(() => {
      union all
      select association_id, '${ourOldName}' from league where id = ${SEEDED_LEAGUE}`,
   );
+  runSql(
+    `insert into association_admin (association_id, user_id)
+     select a.id, u.id from association a, auth.users u
+     where a.name = '${ASSOCIATION}' and u.email = 'admin@example.com'`,
+  );
   // The Default team was copied onto it, and nobody may have a Role.
   runSql(
     `delete from league_team_member
@@ -168,6 +173,37 @@ test.describe("An Association Admin", () => {
       expect(answer.headers()["location"]).toBe(
         `${newest}/settings/export/xlsx`,
       );
+    }
+  });
+
+  test("changes an Organization's and an Association's address, and back", async ({
+    page,
+  }) => {
+    const { association, organization } = theirs;
+    const original = `/${association}/org/${organization}?tab=address`;
+    for (const [label, renamed] of [
+      ["Organization address", `/${association}/org/renamed?tab=address`],
+      ["Association address", `/renamed/org/${organization}?tab=address`],
+    ]) {
+      const form = page.locator("form:visible", { hasText: label });
+      const field = form.getByLabel(label);
+      const save = form.getByRole("button", { name: "Save" });
+      await page.goto(original);
+      const before = await field.inputValue();
+
+      await field.fill("Renamed");
+      await save.click();
+      await expect(page).toHaveURL(renamed);
+      await expect(field).toHaveValue("renamed");
+
+      await field.fill(before);
+      await save.click();
+      await expect(page).toHaveURL(original);
+      await expect(field).toHaveValue(before);
+      await expect(save).toBeDisabled();
+
+      await page.goto(renamed);
+      await expect(page).toHaveURL(original);
     }
   });
 

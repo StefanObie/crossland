@@ -717,6 +717,11 @@ create policy "Members can read old addresses of what they can read"
 -- Association, an Organization Admin those of their own Organization and its
 -- Leagues. Returns the name as it is saved: tidied, like a Results slug, but
 -- never altered to fit. Its messages are shown to the user.
+--
+-- ADR 0004 says what a League's holds. leagueAddressName in
+-- lib/leagues/address.ts puts the date after what the Admin types, and this
+-- refuses one without it. A counter after the date only comes from the
+-- database, so it is refused too, unless the League had that very name before.
 create function public.change_address(level text, target_id integer, new_address_name text)
 returns text
 language plpgsql

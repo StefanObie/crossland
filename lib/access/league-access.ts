@@ -2,6 +2,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
+import { safeNextPath } from "@/lib/auth/next-path";
 import { isAssociationAdmin } from "@/lib/associations/my-associations";
 import {
   ASKED_PATH_HEADER,
@@ -86,7 +87,8 @@ export async function findAssociation(
  * address. Only for someone who may open what is there. */
 async function forwardOldAddress(from: string, to: string): Promise<void> {
   if (from === to) return;
-  redirect(forwardedPath((await headers()).get(ASKED_PATH_HEADER), from, to));
+  const asked = (await headers()).get(ASKED_PATH_HEADER);
+  redirect(safeNextPath(forwardedPath(asked, from, to)) ?? to);
 }
 
 // Cached per request by the names themselves, so the layout and page share
