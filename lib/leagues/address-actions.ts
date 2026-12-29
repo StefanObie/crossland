@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 
 import { safeNextPath } from "@/lib/auth/next-path";
 import { addressSettingsPage, type AddressTarget } from "@/lib/leagues/address";
@@ -30,5 +30,9 @@ export async function changeAddress(
 
   // Every link below the old address, and the header's.
   revalidatePath("/", "layout");
-  redirect(safeNextPath(addressSettingsPage(target, saved)) ?? "/associations");
+  // Replaces the old address, so Back doesn't lead to it.
+  redirect(
+    safeNextPath(addressSettingsPage(target, saved)) ?? "/associations",
+    RedirectType.replace,
+  );
 }
