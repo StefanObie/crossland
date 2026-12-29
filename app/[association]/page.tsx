@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 
-import { getMyAssociations } from "@/lib/associations/my-associations";
+import { findAssociation } from "@/lib/access/league-access";
 import { organizationAddress } from "@/lib/leagues/address";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,15 +16,13 @@ export default function AssociationPage({ params }: { params: Params }) {
 }
 
 // Every Association has exactly one Organization for now, so its address
-// forwards to that one's page.
+// forwards to that one's page. An old one does too.
 async function ForwardToOrganization({
   params,
 }: {
   params: Params;
 }): Promise<null> {
-  const { association: addressName } = await params;
-  const associations = await getMyAssociations();
-  const association = associations.find((a) => a.addressName === addressName);
+  const association = await findAssociation((await params).association);
   if (!association) notFound();
 
   const supabase = await createClient();
@@ -36,7 +34,7 @@ async function ForwardToOrganization({
   if (error) throw new Error(error.message);
   redirect(
     organizationAddress({
-      association: addressName,
+      association: association.addressName,
       organization: organization.address_name,
     }),
   );

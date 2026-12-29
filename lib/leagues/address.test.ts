@@ -3,6 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   associationAddress,
   leagueAddress,
+  addressSettingsPage,
+  addressWithName,
+  forwardedPath,
+  leagueAddressName,
+  leagueNamePart,
   organizationAddress,
   readAddress,
   type LeagueScreenAddress,
@@ -86,5 +91,88 @@ describe("readAddress", () => {
     ]) {
       expect(readAddress(path)).toBeNull();
     }
+  });
+});
+
+describe("leagueAddressName", () => {
+  it("tidies what an Admin types and puts the League's date after it", () => {
+    expect(leagueAddressName(" Final: Day 2! ", "2027-03-06")).toBe(
+      "final-day-2-2027-03-06",
+    );
+  });
+
+  it("doesn't add the date to a whole address name that has it", () => {
+    expect(leagueAddressName("final-2027-03-06", "2027-03-06")).toBe(
+      "final-2027-03-06",
+    );
+    // The way back to one the database gave a counter.
+    expect(leagueAddressName("final-2027-03-06-2", "2027-03-06")).toBe(
+      "final-2027-03-06-2",
+    );
+    expect(leagueAddressName("final-2026-03-07", "2027-03-06")).toBe(
+      "final-2026-03-07-2027-03-06",
+    );
+  });
+
+  it("is empty when nothing usable is typed", () => {
+    expect(leagueAddressName(" !? ", "2027-03-06")).toBe("");
+  });
+});
+
+describe("leagueNamePart", () => {
+  it("is what stands before the date and any counter", () => {
+    expect(leagueNamePart("league-1-2027-03-06")).toBe("league-1");
+    expect(leagueNamePart("league-1-2027-03-06-2")).toBe("league-1");
+  });
+});
+
+describe("the address of what an Admin gives a new name", () => {
+  const names = { association: "north", organization: "high" };
+  const association = { level: "association", id: 1, names } as const;
+  const organization = { level: "organization", id: 1, names } as const;
+  const final = {
+    level: "league",
+    id: 1,
+    names: { ...names, league: "final-2027-03-06" },
+    leagueDate: "2027-03-06",
+  } as const;
+
+  it("has the new name in its own place", () => {
+    expect(addressWithName(association, "new")).toBe("/new");
+    expect(addressWithName(organization, "new")).toBe("/north/org/new");
+    expect(addressWithName(final, "new-2027-03-06")).toBe(
+      "/north/org/high/leagues/new-2027-03-06",
+    );
+  });
+
+  it("leads back to the page where it was changed", () => {
+    expect(addressSettingsPage(association, "new")).toBe(
+      "/new/org/high?tab=address",
+    );
+    expect(addressSettingsPage(organization, "new")).toBe(
+      "/north/org/new?tab=address",
+    );
+    expect(addressSettingsPage(final, "new-2027-03-06")).toBe(
+      "/north/org/high/leagues/new-2027-03-06/settings/results",
+    );
+  });
+});
+
+describe("forwardedPath", () => {
+  const from = "/north/org/high/leagues/old-2027-03-06";
+  const to = "/south/org/high/leagues/new-2027-03-06";
+
+  it("keeps what comes after the part that changed", () => {
+    expect(forwardedPath(from, from, to)).toBe(to);
+    expect(forwardedPath(`${from}/timer/1`, from, to)).toBe(`${to}/timer/1`);
+    expect(
+      forwardedPath("/north/org/high?tab=address", "/north/org/high", "/south"),
+    ).toBe("/south?tab=address");
+  });
+
+  it("leads to the top of the new address when it can't tell the rest", () => {
+    expect(forwardedPath(null, from, to)).toBe(to);
+    expect(forwardedPath("/elsewhere", from, to)).toBe(to);
+    expect(forwardedPath(`${from}-2/timer`, from, to)).toBe(to);
   });
 });

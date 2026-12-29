@@ -1,6 +1,7 @@
 -- Address names (#101): the database gives every Association, Organization and
 -- League a readable name for its address (ADR 0004), whoever creates it and
--- however. Nobody can choose or change one from the browser.
+-- however. Nobody can choose one for a new row, or change one other than with
+-- change_address (change_address.test.sql).
 --
 -- Association A has an Admin in each of two Organizations and an Official;
 -- Association B has an Admin. They share names on purpose.
@@ -195,7 +196,7 @@ select results_eq(
 );
 select throws_ok(
   $$ update league set address_name = 'my-own-choice' where id = 1031 $$,
-  'P0001', 'A league''s address name cannot be changed',
+  'P0001', 'A league''s address name can only be changed by change_address',
   'an Admin can''t change a League''s address name'
 );
 select lives_ok(

@@ -1,3 +1,5 @@
+import { normaliseSlug } from "@/lib/results/slug";
+
 /** The names an address gives an Organization and the Association it is in. */
 export interface OrganizationNames {
   association: string;
@@ -119,6 +121,56 @@ export function leagueAddress(
   return heat === undefined ? path : `${path}/${heat}`;
 }
 
+/** What an Admin changes the address of (public.change_address). `names` are
+ * those of the page they change it on. */
+export type AddressTarget =
+  | {
+      level: "association" | "organization";
+      id: number;
+      names: OrganizationNames;
+    }
+  | { level: "league"; id: number; names: LeagueNames; leagueDate: string };
+
+/** The whole address an Association, Organization or League has with `name` as
+ * its address name. */
+export function addressWithName(target: AddressTarget, name: string): string {
+  switch (target.level) {
+    case "association":
+      return associationAddress(name);
+    case "organization":
+      return organizationAddress({ ...target.names, organization: name });
+    case "league":
+      return leagueAddress({ ...target.names, league: name });
+  }
+}
+
+/** The page an Admin changes it on, once it has `name` as its address name. */
+export function addressSettingsPage(
+  target: AddressTarget,
+  name: string,
+): string {
+  return target.level === "league"
+    ? leagueAddress({ ...target.names, league: name }, "results")
+    : `${organizationAddress({ ...target.names, [target.level]: name })}?tab=address`;
+}
+
+/** The request header in which proxy.ts passes on the path and query that were
+ * asked for, because a page can't see them. */
+export const ASKED_PATH_HEADER = "x-asked-path";
+
+/**
+ * Where an old address forwards to: the same page below `to` as was asked for
+ * below `from`, or `to` itself when `asked` isn't below `from`.
+ */
+export function forwardedPath(
+  asked: string | null,
+  from: string,
+  to: string,
+): string {
+  const rest = asked?.startsWith(from) ? asked.slice(from.length) : "";
+  return /^[/?]/.test(rest) ? to + rest : to;
+}
+
 const NAMES_PATH =
   /^\/([a-z0-9-]+)\/org\/([a-z0-9-]+)(?:\/leagues\/([a-z0-9-]+))?(?:\/|$)/;
 
@@ -134,4 +186,27 @@ export function readAddress(
   if (!match) return null;
   const [, association, organization, league] = match;
   return { association, organization, league: league ?? null };
+}
+
+/** The date in a League's address name, which private.free_address_name puts
+ * after the name and before any counter. */
+const DATE_ENDING = /-(\d{4}-\d{2}-\d{2})(?:-\d+)?$/;
+
+/** What an Admin can change of a League's address name: all before its date. */
+export function leagueNamePart(league: string): string {
+  return league.replace(DATE_ENDING, "");
+}
+
+/**
+ * The address name a League gets from what an Admin types: tidied like a
+ * Results slug, with its date at the end. Someone who types a whole address
+ * name, date and all, gets that one. Empty when nothing usable is typed.
+ * public.change_address repeats the rule (ADR 0004) and decides whether the
+ * League can have it.
+ */
+export function leagueAddressName(typed: string, leagueDate: string): string {
+  const tidied = normaliseSlug(typed);
+  const dateTyped = DATE_ENDING.exec(tidied)?.[1];
+  if (tidied === "" || dateTyped === leagueDate) return tidied;
+  return `${tidied}-${leagueDate}`;
 }

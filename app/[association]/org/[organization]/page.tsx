@@ -29,6 +29,7 @@ import {
   InviteForm,
 } from "@/components/invitations/invite-form";
 import { PendingInvitations } from "@/components/invitations/pending-invitations";
+import { AddressForm } from "@/components/leagues/address-form";
 import { NewLeagueButton } from "@/components/leagues/new-league-button";
 import { MembersList } from "@/components/members/members-list";
 import { AgeUpload } from "@/components/associations/age-upload";
@@ -41,8 +42,8 @@ import { cn } from "@/lib/utils";
 type Params = Promise<OrganizationNames>;
 type SearchParams = Promise<{ tab?: string | string[] }>;
 
-// The Organization page: Leagues for every Member, Members and Default team
-// for Admins, Association admins, Swim folder and Ages for Association Admins.
+// The Organization page: Leagues for every Member, Members, Default team and
+// Address for Admins, Association admins, Swim folder and Ages for Association Admins.
 // It's also where an Invitation lands someone with no League Role.
 export default function OrganizationPage({
   params,
@@ -128,6 +129,20 @@ async function OrganizationSection({
           organizationId={organizationId}
           associationId={associationId}
         />
+      )}
+      {tab === "address" && (
+        <div className="flex flex-col gap-8">
+          {association.isAssociationAdmin && (
+            <AddressForm
+              label="Association address"
+              target={{ level: "association", id: associationId, names }}
+            />
+          )}
+          <AddressForm
+            label="Organization address"
+            target={{ level: "organization", id: organizationId, names }}
+          />
+        </div>
       )}
       {tab === "admins" && (
         <AssociationAdminsTab associationId={associationId} userId={userId} />
