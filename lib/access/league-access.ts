@@ -13,7 +13,6 @@ import type { LeagueAccess } from "@/lib/access/roles";
 
 interface FoundOrganization {
   id: number;
-  name: string;
   association_id: number;
 }
 
@@ -48,7 +47,7 @@ const organizationNamed = cache(
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("organization")
-      .select("id, name, association_id, association!inner(address_name)")
+      .select("id, association_id, association!inner(address_name)")
       .eq("address_name", organization)
       .eq("association.address_name", association)
       .maybeSingle();
