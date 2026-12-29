@@ -10,7 +10,7 @@ export async function pendingInvitations(
   const { data, error } = await supabase
     .from("invitation")
     .select(
-      "id, email, role, as_admin, league_id, expires_at, invited_by_email",
+      "id, email, role, as_first_admin, league_id, expires_at, invited_by_email",
     )
     .eq(to, id)
     .is("accepted_at", null)
@@ -22,7 +22,7 @@ export async function pendingInvitations(
     id: invitation.id,
     email: invitation.email,
     role: invitation.role,
-    asAdmin: invitation.as_admin,
+    asFirstAdmin: invitation.as_first_admin,
     leagueId: invitation.league_id,
     expiresOn: expiryDate(invitation.expires_at),
     sentBy: invitation.invited_by_email,
@@ -38,7 +38,9 @@ export interface WaitingOrganization {
 
 /**
  * The Organizations of an Association that still wait for their first Admin.
- * Only an Association Admin can read whether one does.
+ * Only an Association Admin can read whether one does. invite_first_admin in
+ * supabase/schemas/ decides whether they may still invite one (Invitation in
+ * GLOSSARY.md).
  */
 export async function organizationsWithoutAdmin(
   associationId: number,
@@ -49,7 +51,7 @@ export async function organizationsWithoutAdmin(
     .select("id, organization_member(user_id), invitation(email, expires_at)")
     .eq("association_id", associationId)
     .eq("organization_member.is_admin", true)
-    .eq("invitation.as_admin", true)
+    .eq("invitation.as_first_admin", true)
     .is("invitation.accepted_at", null)
     .is("invitation.cancelled_at", null);
   if (error) throw new Error(error.message);

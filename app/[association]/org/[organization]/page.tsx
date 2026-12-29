@@ -186,7 +186,7 @@ async function MembersTab({
 
   const leagueNames = new Map((leagues ?? []).map((l) => [l.id, l.name]));
   const rows = invitations.map(
-    ({ role, leagueId, asAdmin, ...invitation }) => ({
+    ({ role, leagueId, asFirstAdmin, ...invitation }) => ({
       ...invitation,
       roleText: role
         ? `${ROLE_LABEL[role]} on ${
@@ -194,7 +194,7 @@ async function MembersTab({
               ? "the default team"
               : (leagueNames.get(leagueId) ?? "a league that's gone")
           }`
-        : asAdmin
+        : asFirstAdmin
           ? "Organization Admin"
           : "No role",
     }),

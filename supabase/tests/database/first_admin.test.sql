@@ -11,7 +11,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(58);
+select plan(65);
 
 -- Fixtures, written as the table owner so RLS doesn't apply.
 
@@ -181,7 +181,7 @@ create temporary table secret as select id, secret_hash from invitation;
 grant select on secret to authenticated;
 
 select throws_ok(
-  $$ insert into invitation (organization_id, email, as_admin, secret_hash, invited_by, invited_by_email)
+  $$ insert into invitation (organization_id, email, as_first_admin, secret_hash, invited_by, invited_by_email)
      values (pg_temp.organization_called('Imaginary Club'), 'second@first.test', true, 'hash-second', '00000000-0000-0000-0000-0000000f000a', 'boss@first.test') $$,
   '23505', null,
   'an Organization has at most one open Invitation for its first Admin'
@@ -191,7 +191,7 @@ select throws_ok(
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000f000a", "role": "authenticated", "email": "boss@first.test"}';
 select results_eq(
-  $$ select email, as_admin from invitation $$,
+  $$ select email, as_first_admin from invitation $$,
   $$ values ('invitee@first.test', true) $$,
   'the Association Admin reads the Invitation'
 );
@@ -381,7 +381,53 @@ select throws_ok(
   '23505', 'invitee@first.test is already a Member there, so make them an Admin on its Members tab',
   'someone who is already a Member isn''t invited'
 );
+
+-- Once a Member is made its Admin, the first-Admin Invitation is no longer open.
+select lives_ok(
+  $$ select public.invite_first_admin(951, pg_temp.organization_called('Mixed Club'), null, 'other@first.test', 'hash-wrong', '00000000-0000-0000-0000-0000000f000a') $$,
+  'someone else can still be'
+);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-0000000f000a", "role": "authenticated", "email": "boss@first.test"}';
+select lives_ok(
+  $$ select public.set_member_admin(pg_temp.organization_called('Mixed Club'), '00000000-0000-0000-0000-0000000f00c1', true) $$,
+  'the Association Admin makes a Member the Admin instead'
+);
 reset role;
+select results_eq(
+  $$ select admins, open_invitations from organization_now where name = 'Mixed Club' $$,
+  $$ values ('invitee@first.test', null::text) $$,
+  'which cancels the Invitation for the first one'
+);
+
+---------------------------------------------------------------------------
+-- An Association Admin who is removed can't come back as an Organization Admin.
+---------------------------------------------------------------------------
+
+set local role service_role;
+select lives_ok(
+  $$ select public.invite_first_admin(951, null, 'Left Club', 'outsider@first.test', 'hash-left', '00000000-0000-0000-0000-0000000f00aa') $$,
+  'the second Association Admin adds an Organization'
+);
+set local role authenticated;
+select lives_ok(
+  $$ select public.remove_association_admin(951, '00000000-0000-0000-0000-0000000f00aa') $$,
+  'and is removed'
+);
+reset role;
+select results_eq(
+  $$ select admins, open_invitations from organization_now where name = 'Left Club' $$,
+  $$ values (null::text, null::text) $$,
+  'the Invitation they sent for its first Admin is cancelled'
+);
+select results_eq(
+  $$ select o.name, l.actor, l.before from audit_log l join organization o on o.id = l.organization_id
+     where l.action = 'invitation.cancelled' and o.name in ('Left Club', 'Mixed Club') and l.before ->> 'email' in ('outsider@first.test', 'other@first.test') order by 1 $$,
+  $$ values
+       ('Left Club', 'boss@first.test', '{"email": "outsider@first.test", "role": "organization_admin"}'::jsonb),
+       ('Mixed Club', 'boss@first.test', '{"email": "other@first.test", "role": "organization_admin"}'::jsonb) $$,
+  'both are in the audit log'
+);
 
 select * from finish();
 rollback;

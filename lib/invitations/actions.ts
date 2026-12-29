@@ -114,7 +114,7 @@ async function storeAndEmail(
 
   const supabase = await createClient();
   const inviter = await signedInInviter(supabase);
-  if (!inviter) return { error: SIGN_IN };
+  if (!inviter) return { error: SIGN_IN_TO_INVITE };
 
   const { secret, hash } = createInvitationSecret();
   const { data: invitationId, error } = await createAdminClient().rpc(
@@ -210,10 +210,10 @@ async function inviteFirstAdmin(
 
   const supabase = await createClient();
   const inviter = await signedInInviter(supabase);
-  if (!inviter) return { error: SIGN_IN };
+  if (!inviter) return { error: SIGN_IN_TO_INVITE };
 
   const { secret, hash } = createInvitationSecret();
-  const invite = (checkOnly: boolean) =>
+  const invite = ({ checkOnly }: { checkOnly: boolean }) =>
     createAdminClient().rpc("invite_first_admin", {
       target_association_id: associationId,
       // The generated types don't know that these may be null.
@@ -229,7 +229,9 @@ async function inviteFirstAdmin(
       check_only: checkOnly,
     });
 
-  const { data: needsEmail, error: refused } = await invite(true);
+  const { data: needsEmail, error: refused } = await invite({
+    checkOnly: true,
+  });
   if (refused) return { error: refused.message };
 
   if (needsEmail) {
@@ -258,7 +260,7 @@ async function inviteFirstAdmin(
     if (unsent) return { error: unsent };
   }
 
-  const { error } = await invite(false);
+  const { error } = await invite({ checkOnly: false });
   if (error) {
     return {
       error: needsEmail
@@ -269,7 +271,7 @@ async function inviteFirstAdmin(
   return needsEmail ? { sentTo: email.toLowerCase() } : {};
 }
 
-const SIGN_IN = "Sign in to invite people.";
+const SIGN_IN_TO_INVITE = "Sign in to invite people.";
 
 async function signedInInviter(
   supabase: SupabaseClient,

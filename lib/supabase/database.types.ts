@@ -177,14 +177,14 @@ isOneToOne: false
                   ]
                 },"invitation": {
                   Row: {
-                    "accepted_at": string | null,"as_admin": boolean,"association_id": number | null,"cancelled_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"invited_by_email": string,"league_id": number | null,"organization_id": number | null,"role": Database["public"]['Enums']["league_role"] | null,"secret_hash": string
+                    "accepted_at": string | null,"as_first_admin": boolean,"association_id": number | null,"cancelled_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"invited_by_email": string,"league_id": number | null,"organization_id": number | null,"role": Database["public"]['Enums']["league_role"] | null,"secret_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"as_admin"?: boolean,"association_id"?: number | null,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"invited_by": string,"invited_by_email": string,"league_id"?: number | null,"organization_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash": string
+                    "accepted_at"?: string | null,"as_first_admin"?: boolean,"association_id"?: number | null,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"invited_by": string,"invited_by_email": string,"league_id"?: number | null,"organization_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash": string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"as_admin"?: boolean,"association_id"?: number | null,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"invited_by_email"?: string,"league_id"?: number | null,"organization_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash"?: string
+                    "accepted_at"?: string | null,"as_first_admin"?: boolean,"association_id"?: number | null,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"invited_by_email"?: string,"league_id"?: number | null,"organization_id"?: number | null,"role"?: Database["public"]['Enums']["league_role"] | null,"secret_hash"?: string
                   }
                   Relationships: [
                     {

@@ -4,7 +4,7 @@ ALTER TABLE "public"."organization"
   DROP CONSTRAINT "organization_association_id_name_key";
 
 ALTER TABLE "public"."invitation"
-  ADD COLUMN "as_admin" boolean NOT NULL DEFAULT false;
+  ADD COLUMN "as_first_admin" boolean NOT NULL DEFAULT false;
 
 CREATE OR REPLACE FUNCTION private.invitation_audit_entry (
   audited public.invitation
@@ -17,7 +17,7 @@ CREATE OR REPLACE FUNCTION private.invitation_audit_entry (
   select case
     when audited.association_id is not null then
       jsonb_build_object('email', audited.email, 'role', 'association_admin')
-    when audited.as_admin then
+    when audited.as_first_admin then
       jsonb_build_object('email', audited.email, 'role', 'organization_admin')
     else
       jsonb_build_object('email', audited.email, 'role', audited.role, 'league_id', audited.league_id)
@@ -90,7 +90,7 @@ begin
   where o.id = target.organization_id;
 
   insert into public.organization_member (organization_id, user_id, is_admin)
-  values (target.organization_id, accepting_user, target.as_admin)
+  values (target.organization_id, accepting_user, target.as_first_admin)
   on conflict (organization_id, user_id) do update
     set is_admin = true
     where excluded.is_admin;
@@ -237,7 +237,7 @@ begin
     update public.invitation i
     set cancelled_at = now()
     where i.organization_id = target_organization_id
-      and (i.as_admin or i.email = normalized)
+      and (i.as_first_admin or i.email = normalized)
       and i.accepted_at is null
       and i.cancelled_at is null
     returning i.*
@@ -263,7 +263,7 @@ begin
   end if;
 
   insert into public.invitation (
-    organization_id, email, as_admin, secret_hash, invited_by, invited_by_email
+    organization_id, email, as_first_admin, secret_hash, invited_by, invited_by_email
   )
   values (
     target_organization_id, normalized, true, new_secret_hash, inviter_id, inviter_email
@@ -280,6 +280,66 @@ end;
 $function$;
 
 REVOKE ALL ON FUNCTION "public"."invite_first_admin"(integer, integer, text, text, text, uuid, boolean) FROM PUBLIC, "anon", "authenticated";
+
+CREATE OR REPLACE FUNCTION public.remove_association_admin (
+  target_association_id integer,
+  removed_user_id       uuid
+)
+  RETURNS void
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+begin
+  perform 1 from public.association a
+  where a.id = target_association_id
+  for no key update;
+
+  if not private.is_association_admin(target_association_id) then
+    raise exception 'Only an Association Admin can remove Association Admins' using errcode = '42501';
+  end if;
+
+  delete from public.association_admin
+  where association_id = target_association_id and user_id = removed_user_id;
+  if not found then
+    raise exception 'No such Association Admin' using errcode = 'P0002';
+  end if;
+
+  insert into public.audit_log (association_id, actor, entity, action, before)
+  values (
+    target_association_id,
+    coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+    'association_admin',
+    'association_admin.removed',
+    jsonb_build_object(
+      'user_id', removed_user_id,
+      'email', (select u.email from auth.users u where u.id = removed_user_id)
+    )
+  );
+
+  with cancelled as (
+    update public.invitation i
+    set cancelled_at = now()
+    where (
+        i.association_id = target_association_id
+        or (i.as_first_admin and i.organization_id in (
+          select o.id from public.organization o where o.association_id = target_association_id
+        ))
+      )
+      and i.invited_by = removed_user_id
+      and i.accepted_at is null
+      and i.cancelled_at is null
+    returning i.organization_id, private.invitation_audit_entry(i) as entry
+  )
+  insert into public.audit_log (association_id, organization_id, actor, entity, action, before)
+  select
+    target_association_id,
+    c.organization_id,
+    coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+    'invitation', 'invitation.cancelled', c.entry
+  from cancelled c;
+end;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.send_invitation (
   target_organization_id integer,
@@ -375,7 +435,7 @@ begin
     update public.invitation
     set role = invitee_role,
         league_id = invitee_league_id,
-        as_admin = false,
+        as_first_admin = false,
         secret_hash = new_secret_hash,
         invited_by = inviter_id,
         invited_by_email = sender_email,
@@ -410,11 +470,81 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.set_member_admin (
+  target_organization_id integer,
+  member_user_id         uuid,
+  make_admin             boolean
+)
+  RETURNS void
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+declare
+  target public.organization_member;
+  member_email text;
+begin
+  perform 1 from public.organization o
+  where o.id = target_organization_id
+  for no key update;
+
+  if not private.can_manage_members(target_organization_id) then
+    raise exception 'Only an Admin can manage Members' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.organization_member m
+  where m.organization_id = target_organization_id and m.user_id = member_user_id
+  for update;
+  if not found then
+    raise exception 'No such Member' using errcode = 'P0002';
+  end if;
+  if target.is_admin = make_admin then
+    return;
+  end if;
+
+  update public.organization_member
+  set is_admin = make_admin
+  where organization_id = target_organization_id and user_id = member_user_id;
+
+  select u.email into member_email from auth.users u where u.id = member_user_id;
+  insert into public.audit_log (association_id, organization_id, actor, entity, action, before, after)
+  values (
+    (select o.association_id from public.organization o where o.id = target_organization_id),
+    target_organization_id,
+    coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+    'member',
+    case when make_admin then 'member.made-admin' else 'member.demoted' end,
+    jsonb_build_object('user_id', member_user_id, 'email', member_email, 'is_admin', target.is_admin),
+    jsonb_build_object('user_id', member_user_id, 'email', member_email, 'is_admin', make_admin)
+  );
+
+  if make_admin then
+    with cancelled as (
+      update public.invitation i
+      set cancelled_at = now()
+      where i.organization_id = target_organization_id
+        and i.as_first_admin
+        and i.accepted_at is null
+        and i.cancelled_at is null
+      returning private.invitation_audit_entry(i) as entry
+    )
+    insert into public.audit_log (association_id, organization_id, actor, entity, action, before)
+    select
+      (select o.association_id from public.organization o where o.id = target_organization_id),
+      target_organization_id,
+      coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+      'invitation', 'invitation.cancelled', c.entry
+    from cancelled c;
+  end if;
+end;
+$function$;
+
 ALTER TABLE "public"."invitation"
-  ADD CONSTRAINT "invitation_as_admin_check" CHECK (((NOT as_admin) OR ((organization_id IS NOT NULL) AND (role IS NULL))));
+  ADD CONSTRAINT "invitation_as_first_admin_check" CHECK (((NOT as_first_admin) OR ((organization_id IS NOT NULL) AND (role IS NULL))));
 
 CREATE UNIQUE INDEX invitation_open_first_admin_idx ON public.invitation USING btree (organization_id)
-  WHERE (as_admin AND (accepted_at IS NULL) AND (cancelled_at IS NULL));
+  WHERE (as_first_admin AND (accepted_at IS NULL) AND (cancelled_at IS NULL));
 
 CREATE UNIQUE INDEX organization_name_idx ON public.organization USING btree (association_id, lower(name));
 
@@ -424,6 +554,6 @@ GRANT EXECUTE ON FUNCTION "public"."invite_first_admin"(integer, integer, text, 
 
 GRANT EXECUTE ON FUNCTION "public"."invite_first_admin"(integer, integer, text, text, text, uuid, boolean) TO "service_role";
 
-REVOKE ALL ("as_admin") ON TABLE "public"."invitation" FROM "authenticated";
+REVOKE ALL ("as_first_admin") ON TABLE "public"."invitation" FROM "authenticated";
 
-GRANT SELECT ("as_admin") ON TABLE "public"."invitation" TO "authenticated";
+GRANT SELECT ("as_first_admin") ON TABLE "public"."invitation" TO "authenticated";
