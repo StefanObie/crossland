@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 
-import { associationTabs, organizationTabs } from "@/lib/associations/tabs";
+import {
+  associationTabs,
+  organizationTabs,
+  requestedTab,
+} from "@/lib/associations/tabs";
 import { anAssociation, type Held } from "@/lib/associations/testing";
 
 type Role = Held["held"] | "Association Admin";
@@ -70,4 +74,14 @@ test("with several Organizations, an Association Admin sees each tab on the page
 test("everyone else only sees the Overview of the Association", () => {
   expect(onAssociation("admin")).toEqual(["Overview"]);
   expect(onAssociation("member")).toEqual(["Overview"]);
+});
+
+test("a tab the user may not see falls back to the first", () => {
+  const member = associationTabs(association("member", 2));
+  const admin = associationTabs(association("Association Admin", 2));
+  expect(requestedTab(admin, "swim")).toBe("swim");
+  expect(requestedTab(admin, ["ages", "swim"])).toBe("ages");
+  expect(requestedTab(member, "swim")).toBe("overview");
+  expect(requestedTab(admin, "members")).toBe("overview");
+  expect(requestedTab(admin, undefined)).toBe("overview");
 });

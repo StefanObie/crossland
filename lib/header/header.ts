@@ -1,4 +1,4 @@
-import type { Landing } from "@/lib/associations/landing";
+import { organizationCookie, type Landing } from "@/lib/associations/landing";
 import {
   hasSeveralOrganizations,
   type MyAssociation,
@@ -71,7 +71,7 @@ export function openPlace(
   if (!association) return null;
   const organization = hasSeveralOrganizations(association)
     ? association.organizations.find(
-        (o) => o.canOpen && o.addressName === names?.organization,
+        (o) => o.canOpen && o.names.organization === names?.organization,
       )
     : association.organizations[0];
   return { association, organization: organization ?? null };
@@ -86,6 +86,16 @@ function associationPage(
     (a) => associationAddress(a.addressName) === pathname,
   );
   return found ? { association: found.addressName, organization: null } : null;
+}
+
+/** The Organization a page is in, as the cookie that remembers the last visit
+ * holds it. Null when it is in none, or in one the user can't open. */
+export function visitedOrganization(
+  pathname: string,
+  associations: MyAssociation[],
+): string | null {
+  const organization = openPlace(pathname, associations, null)?.organization;
+  return organization ? organizationCookie(organization.names) : null;
 }
 
 /** What the screen calls a place: an only Organization goes by its
@@ -107,7 +117,7 @@ export function leaguesIn(
       (l) =>
         l.associationId === association.id &&
         (organization === null ||
-          l.names.organization === organization.addressName),
+          l.names.organization === organization.names.organization),
     )
     .sort((a, b) => b.leagueDate.localeCompare(a.leagueDate));
 }

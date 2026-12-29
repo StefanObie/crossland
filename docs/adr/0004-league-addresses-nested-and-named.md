@@ -14,7 +14,7 @@ We first used numeric ids, because names needed a schema change. We now use name
 - An Organization's page is for its Members and the Association Admins. Someone else in the Association knows its name, so there they get "No access" too.
 - Every link, redirect and revalidated path that names a League also needs its Organization and Association.
 - Renaming a League doesn't change its address. When an Admin changes the address, the old one forwards to the same page at the new one. The database keeps every old address name, and nothing else in the same place can get it.
-- An old address forwards only for someone who may see what it belonged to: a Member for an Association or Organization, someone with a Role for a League. Everyone else gets what they get for an address that never existed. An Admin who tries a name reads "taken" whether it is in use or an old one.
+- An old address forwards only for someone who may see what it belonged to: anyone in the Association for an Association or Organization, someone with a Role for a League. Everyone else gets what they get for an address that never existed. An Admin who tries a name reads "taken" whether it is in use or an old one.
 - Associations sit at the top level, so none can take a name the app uses there, such as `results` or `auth`. A new top-level page needs its name reserved first, in `private.reserved_address_names`.
 - An address never holds anything about an athlete. An Athlete page uses a random code.
 - The old numeric addresses are not forwarded, because the app isn't live yet.

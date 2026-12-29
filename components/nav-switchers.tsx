@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   hasSeveralOrganizations,
+  openableOrganizations,
   type MyAssociation,
 } from "@/lib/associations/memberships";
 import type { HeaderLeague } from "@/lib/header/header";
@@ -62,20 +63,13 @@ export function AssociationSwitcher({
               </Link>
             </DropdownMenuItem>
             {hasSeveralOrganizations(association) &&
-              association.organizations
-                .filter((organization) => organization.canOpen)
-                .map((organization) => (
-                  <DropdownMenuItem key={organization.id} inset asChild>
-                    <Link
-                      href={organizationAddress({
-                        association: association.addressName,
-                        organization: organization.addressName,
-                      })}
-                    >
-                      <span className="truncate">{organization.name}</span>
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
+              openableOrganizations(association).map((organization) => (
+                <DropdownMenuItem key={organization.id} inset asChild>
+                  <Link href={organizationAddress(organization.names)}>
+                    <span className="truncate">{organization.name}</span>
+                  </Link>
+                </DropdownMenuItem>
+              ))}
           </Fragment>
         ))}
         {associations.length > 0 && <DropdownMenuSeparator />}
@@ -90,7 +84,8 @@ export function AssociationSwitcher({
   );
 }
 
-/** Switches League within an Organization, and offers an Admin a new one. */
+/** Switches League within the open Organization, or the Association when none
+ * is open, and offers an Admin a new one. */
 export function LeagueSwitcher({
   label,
   options,

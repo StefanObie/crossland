@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMyAssociations } from "@/lib/associations/my-associations";
 import {
   hasSeveralOrganizations,
+  openableOrganizations,
   type MyAssociation,
 } from "@/lib/associations/memberships";
 import { associationAddress, organizationAddress } from "@/lib/leagues/address";
@@ -84,18 +85,13 @@ function OrganizationGroup({ association }: { association: MyAssociation }) {
           {association.name}
         </Link>
       </h3>
-      {association.organizations
-        .filter((organization) => organization.canOpen)
-        .map((organization) => (
-          <LinkCard
-            key={organization.id}
-            href={organizationAddress({
-              association: association.addressName,
-              organization: organization.addressName,
-            })}
-            name={organization.name}
-          />
-        ))}
+      {openableOrganizations(association).map((organization) => (
+        <LinkCard
+          key={organization.id}
+          href={organizationAddress(organization.names)}
+          name={organization.name}
+        />
+      ))}
     </div>
   );
 }

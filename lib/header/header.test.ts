@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { anAssociation, type Held } from "@/lib/associations/testing";
-import { headerModel } from "@/lib/header/header";
+import { headerModel, visitedOrganization } from "@/lib/header/header";
 
 // Each has one Organization, with a name of its own.
 const associations = [
@@ -289,5 +289,21 @@ describe("headerModel in an Association with several Organizations", () => {
         remembered: { association: "fictional-north", organization: null },
       }).association.label,
     ).toBe("Fictional North");
+  });
+
+  it("remembers a visit to any page of an Organization the user can open", () => {
+    const club = "/fictional-north/org/imaginary-club";
+    const visited = "fictional-north/imaginary-club";
+    expect(visitedOrganization(club, several("member"))).toBe(visited);
+    expect(
+      visitedOrganization(
+        `${club}/leagues/club-night-2026-04-01/timer/1`,
+        several("member"),
+      ),
+    ).toBe(visited);
+    expect(visitedOrganization(club, several("nothing"))).toBeNull();
+    for (const elsewhere of ["/fictional-north", "/profile"]) {
+      expect(visitedOrganization(elsewhere, several("member"))).toBeNull();
+    }
   });
 });

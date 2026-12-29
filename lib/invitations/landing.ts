@@ -1,6 +1,6 @@
 import type { LeagueRole } from "@/lib/access/roles";
+import { landingAddress } from "@/lib/associations/landing";
 import {
-  associationAddress,
   leagueAddress,
   type LeagueNames,
   type LeagueScreenAddress,
@@ -15,20 +15,22 @@ const SCREEN: Partial<Record<LeagueRole, LeagueScreenAddress>> = {
 /**
  * Where an invitee lands once their Invitation is accepted: the League
  * screen for their Role (Caller, Timekeeper, Placer), the League page
- * (Official), or the Association address (Default team, no Role, or a League
- * that has since gone, which comes back with no league).
+ * (Official), or the Organization's page (Default team, no Role, or a League
+ * that has since gone, which comes back with no league). An Invitation to be
+ * Association Admin names no Organization, and lands on the Association's.
  */
 export function landingPath(landing: {
   association: string;
+  organization: string | null;
   role: LeagueRole | null;
   league: LeagueNames | null;
 }): string {
-  const { association, role, league } = landing;
+  const { association, organization, role, league } = landing;
   if (role !== null && league !== null) {
     const screen = SCREEN[role];
     return screen ? leagueAddress(league, screen) : leagueAddress(league);
   }
-  return associationAddress(association);
+  return landingAddress({ association, organization });
 }
 
 export type AcceptDecision =

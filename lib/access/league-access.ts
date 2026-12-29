@@ -84,7 +84,7 @@ export async function findAssociation(
 }
 
 /** Forwards to the page that was asked for when it was asked for below an old
- * address. Only for someone who may open what is there. */
+ * address. Only for someone who may know what is there. */
 export async function forwardOldAddress(
   from: string,
   to: string,

@@ -134,6 +134,18 @@ export type AddressTarget =
   | { level: "organization"; id: number; names: OrganizationNames }
   | { level: "league"; id: number; names: LeagueNames; leagueDate: string };
 
+/** The address name it has now. */
+export function addressNameNow(target: AddressTarget): string {
+  switch (target.level) {
+    case "association":
+      return target.names.association;
+    case "organization":
+      return target.names.organization;
+    case "league":
+      return target.names.league;
+  }
+}
+
 /** The whole address an Association, Organization or League has with `name` as
  * its address name. */
 export function addressWithName(target: AddressTarget, name: string): string {

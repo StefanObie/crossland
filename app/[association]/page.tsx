@@ -63,12 +63,7 @@ async function AssociationSection({
   const { id: associationId, addressName } = association;
   if (!hasSeveralOrganizations(association)) {
     const [only] = association.organizations;
-    redirect(
-      organizationAddress({
-        association: addressName,
-        organization: only.addressName,
-      }),
-    );
+    redirect(organizationAddress(only.names));
   }
   const address = associationAddress(addressName);
   await forwardOldAddress(associationAddress(asked), address);
@@ -119,10 +114,7 @@ function Organizations({ association }: { association: MyAssociation }) {
         return organization.canOpen ? (
           <Link
             key={organization.id}
-            href={organizationAddress({
-              association: association.addressName,
-              organization: organization.addressName,
-            })}
+            href={organizationAddress(organization.names)}
           >
             <Card className="hover:bg-accent transition-colors">{title}</Card>
           </Link>

@@ -1,9 +1,11 @@
+import type { OrganizationNames } from "@/lib/leagues/address";
+
 /** An Organization of an Association the signed-in user is in. */
 export interface MyOrganization {
   id: number;
   name: string;
-  /** What it is called in an address (ADR 0004). */
-  addressName: string;
+  /** What it and its Association are called in an address (ADR 0004). */
+  names: OrganizationNames;
   isMember: boolean;
   /** An Admin of either kind: what an Organization Admin may do, an
    * Association Admin may too. */
@@ -59,7 +61,10 @@ export function associationsOf(
             return {
               id: organization.id,
               name: organization.name,
-              addressName: organization.address_name,
+              names: {
+                association: association.address_name,
+                organization: organization.address_name,
+              },
               isMember: membership !== undefined,
               isAdmin: isAssociationAdmin || (membership?.is_admin ?? false),
               canOpen: isAssociationAdmin || membership !== undefined,
@@ -78,4 +83,11 @@ export function associationsOf(
  */
 export function hasSeveralOrganizations(association: MyAssociation): boolean {
   return association.organizations.length > 1;
+}
+
+/** The Organizations of the Association that the user can open, by name. */
+export function openableOrganizations(
+  association: MyAssociation,
+): MyOrganization[] {
+  return association.organizations.filter((o) => o.canOpen);
 }

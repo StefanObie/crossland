@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { AppBottomNav } from "@/components/app-bottom-nav";
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Landing } from "@/lib/associations/landing";
 import type { MyAssociation } from "@/lib/associations/memberships";
-import type { HeaderLeague } from "@/lib/header/header";
+import { visitedOrganization, type HeaderLeague } from "@/lib/header/header";
 import {
   isHeatScreen,
   navModel,
@@ -50,6 +50,11 @@ export function AppNavigation({
     today,
   });
   const { newLeagueIn } = model;
+  const visited = visitedOrganization(pathname, associations);
+  useEffect(() => {
+    // Offline it is simply not remembered.
+    if (visited) navigator.sendBeacon("/associations/visited", visited);
+  }, [visited]);
   const onCreateLeague = () => setCreating(true);
 
   return (

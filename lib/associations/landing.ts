@@ -1,4 +1,7 @@
-import type { MyAssociation } from "@/lib/associations/memberships";
+import {
+  openableOrganizations,
+  type MyAssociation,
+} from "@/lib/associations/memberships";
 import {
   associationAddress,
   organizationAddress,
@@ -32,10 +35,8 @@ export function resolveLanding(
   associations: MyAssociation[],
   remembered: string | undefined,
 ): Landing | null {
-  const openable = associations.flatMap(({ addressName, organizations }) =>
-    organizations
-      .filter((o) => o.canOpen)
-      .map((o) => ({ association: addressName, organization: o.addressName })),
+  const openable = associations.flatMap((association) =>
+    openableOrganizations(association).map((o) => o.names),
   );
   const last = openable.find((o) => organizationCookie(o) === remembered);
   if (last) return last;
@@ -43,7 +44,7 @@ export function resolveLanding(
   const own = associations.flatMap(({ addressName, organizations }) => {
     const joined: Landing[] = organizations
       .filter((o) => o.isMember)
-      .map((o) => ({ association: addressName, organization: o.addressName }));
+      .map((o) => o.names);
     return joined.length > 0
       ? joined
       : [{ association: addressName, organization: null }];

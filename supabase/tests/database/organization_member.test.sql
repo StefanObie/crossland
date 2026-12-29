@@ -10,7 +10,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(56);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000095001', 'high-admin@organization.test'),
@@ -143,6 +143,19 @@ select ok(
   'an Association Admin is Admin of every Organization without being a Member'
 );
 select ok(not private.is_organization_member(9521), 'and gets nothing in another Association');
+
+-- The Association Admin joins as an ordinary Member, for this check.
+reset role;
+insert into organization_member (organization_id, user_id) values
+  (9511, '00000000-0000-0000-0000-000000095007');
+set local role authenticated;
+select ok(
+  private.is_organization_member(9511, as_admin => true),
+  'an Association Admin who is an ordinary Member is still Admin'
+);
+reset role;
+delete from organization_member where user_id = '00000000-0000-0000-0000-000000095007';
+set local role authenticated;
 
 ---------------------------------------------------------------------------
 -- Listing Members works on one Organization, for Admins only.

@@ -33,8 +33,12 @@ test("lists Associations and their Organizations by name", () => {
       name: "Association A",
       addressName: "association-a",
       organizations: [
-        { id: 9511, name: "Fictional High", addressName: "high" },
-        { id: 9512, name: "Imaginary Club", addressName: "club" },
+        {
+          id: 9511,
+          name: "Fictional High",
+          names: { association: "association-a", organization: "high" },
+        },
+        { id: 9512, name: "Imaginary Club" },
       ],
     },
     { id: 952, organizations: [{ id: 9521 }] },

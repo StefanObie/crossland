@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 
 import { changeAddress } from "@/lib/leagues/address-actions";
 import {
+  addressNameNow,
   addressWithName,
   leagueAddressName,
   leagueNamePart,
@@ -99,15 +100,4 @@ export function AddressForm({
       </Field>
     </form>
   );
-}
-
-function addressNameNow(target: AddressTarget): string {
-  switch (target.level) {
-    case "association":
-      return target.names.association;
-    case "organization":
-      return target.names.organization;
-    case "league":
-      return target.names.league;
-  }
 }

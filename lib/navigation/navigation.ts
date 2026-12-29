@@ -161,10 +161,7 @@ export function navModel({
     organization:
       several && organization
         ? {
-            href: organizationAddress({
-              association: association.addressName,
-              organization: organization.addressName,
-            }),
+            href: organizationAddress(organization.names),
             active: isOrganizationPage,
           }
         : null,
@@ -187,7 +184,7 @@ function leagueLinks(
   pathname: string,
 ) {
   const host = association.organizations.find(
-    (o) => o.addressName === league.names.organization,
+    (o) => o.names.organization === league.names.organization,
   );
   const access: LeagueAccess = {
     isAdmin: host?.isAdmin ?? false,
