@@ -4,17 +4,18 @@
 -- Association 991 has two Organizations: Fictional High (9911) and Imaginary
 -- Club (9912) each host a "League 1" on the same date, so the two have the same
 -- address name. Fictional High also hosts "Moved League", whose date was changed
--- after its address was made. "member" belongs to Fictional High and is on no
--- team, and "club-member" is the same in Imaginary Club. "placer" is on the team
--- of Fictional High's League 1, "former" was on it, "high-admin" is Admin of
--- Fictional High, and "association-admin" is a Member of nothing.
+-- after its address was made, and which had another address before (#103).
+-- "member" belongs to Fictional High and is on no team, and "club-member" is the
+-- same in Imaginary Club. "placer" is on the team of Fictional High's League 1,
+-- "former" was on it, "high-admin" is Admin of Fictional High, and
+-- "association-admin" is a Member of nothing.
 -- Association 992 has a Member and a League of its own. "nobody" belongs to
 -- nothing.
 
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000099101', 'member@no-role.test'),
@@ -56,6 +57,8 @@ overriding system value values
   (9913, 991, 9912, 'League 1', '2027-03-06', 2027, 'public'),
   (9921, 992, 9921, 'Academy League', '2027-05-08', 2027, 'public');
 update league set league_date = '2027-04-10' where id = 9912;
+insert into old_address (association_id, organization_id, league_id, address_name) values
+  (991, 9911, 9912, 'once-2027-04-03');
 
 insert into league_team_member (league_id, user_id, role) values
   (9911, '00000000-0000-0000-0000-000000099102', 'placer'),
@@ -91,6 +94,10 @@ select is(
 select is(
   has_league_without_role(9911, 'moved-league-2027-04-10'), false,
   'its new date in the address name gets no'
+);
+select is(
+  has_league_without_role(9911, 'once-2027-04-03'), false,
+  'an old address name of a League gets no'
 );
 select is(
   has_league_without_role(9912, 'moved-league-2027-04-03'), false,
