@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 
 import { isAssociationAdmin } from "@/lib/associations/my-associations";
 import {
-  leagueDateIn,
   type LeagueIds,
   type LeagueNames,
   type LeagueRef,
@@ -92,7 +91,7 @@ const leagueNamed = cache(
 
     const found = visible.find((l) => l.organization_id === host.id);
     if (!found) {
-      if (await isHidden(host, league)) return null;
+      if (await isHidden(host.id, league)) return null;
       notFound();
     }
     return {
@@ -110,24 +109,21 @@ const leagueNamed = cache(
 );
 
 /**
- * Whether an Organization has a League with the date in this address name that
- * the signed-in user has no Role on. A Member may know the date and host of
- * those, but not their address names, so the date is what there is to go by.
+ * Whether an Organization has a League with this address name that the
+ * signed-in user has no Role on. RLS hides its row, so the database answers
+ * that question and nothing more about it (ADR 0004).
  */
 async function isHidden(
-  host: FoundOrganization,
+  organizationId: number,
   league: string,
 ): Promise<boolean> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("leagues_without_role", {
-    target_association_id: host.association_id,
+  const { data, error } = await supabase.rpc("has_league_without_role", {
+    target_organization_id: organizationId,
+    target_address_name: league,
   });
   if (error) throw new Error(error.message);
-  const date = leagueDateIn(league);
-  return data.some(
-    (hidden) =>
-      hidden.league_date === date && hidden.organization_name === host.name,
-  );
+  return data;
 }
 
 /**

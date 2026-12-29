@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   associationAddress,
   leagueAddress,
-  leagueDateIn,
   organizationAddress,
   readAddress,
   type LeagueScreenAddress,
@@ -87,20 +86,5 @@ describe("readAddress", () => {
     ]) {
       expect(readAddress(path)).toBeNull();
     }
-  });
-});
-
-describe("leagueDateIn", () => {
-  it("reads the date every League's address name holds", () => {
-    expect(leagueDateIn("league-1-2027-03-06")).toBe("2027-03-06");
-  });
-
-  it("isn't misled by a counter or by numbers in the League's name", () => {
-    expect(leagueDateIn("league-1-2027-03-06-2")).toBe("2027-03-06");
-    expect(leagueDateIn("2026-2027-03-06")).toBe("2027-03-06");
-  });
-
-  it("is null for a name without one, which no League has", () => {
-    expect(leagueDateIn("league-1")).toBeNull();
   });
 });

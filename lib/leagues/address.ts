@@ -135,11 +135,3 @@ export function readAddress(
   const [, association, organization, league] = match;
   return { association, organization, league: league ?? null };
 }
-
-/**
- * The date in a League's address name, which private.free_address_name puts
- * after the name and before any counter. Null when there is none.
- */
-export function leagueDateIn(league: string): string | null {
-  return /-(\d{4}-\d{2}-\d{2})(?:-\d+)?$/.exec(league)?.[1] ?? null;
-}

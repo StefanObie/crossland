@@ -386,6 +386,34 @@ $$;
 revoke execute on function public.leagues_without_role(integer) from public, anon;
 grant execute on function public.leagues_without_role(integer) to authenticated;
 
+-- Whether the Organization has a League with this address name that the
+-- current user has no Role on, so that findLeague in
+-- lib/access/league-access.ts can tell a hidden League from an address that
+-- doesn't exist (ADR 0004). Only yes or no, and always no for anyone outside
+-- the Organization's Association. security definer because the policy above
+-- hides the row.
+create function public.has_league_without_role(
+  target_organization_id integer,
+  target_address_name text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.league l
+    where l.organization_id = target_organization_id
+      and l.address_name = target_address_name
+      and private.is_association_member(l.association_id)
+      and not private.has_league_role(l.id)
+  );
+$$;
+
+revoke execute on function public.has_league_without_role(integer, text) from public, anon;
+grant execute on function public.has_league_without_role(integer, text) to authenticated;
+
 create policy "Admins can create leagues"
   on league for insert
   to authenticated
