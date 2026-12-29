@@ -2,7 +2,10 @@ import { cookies } from "next/headers";
 
 import { AppNavigation } from "@/components/app-navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ASSOCIATION_COOKIE, resolveLanding } from "@/lib/associations/landing";
+import {
+  ORGANIZATION_COOKIE,
+  resolveLanding,
+} from "@/lib/associations/landing";
 import { getMyAssociations } from "@/lib/associations/my-associations";
 import { leagueNames } from "@/lib/leagues/address";
 import { leagueToday } from "@/lib/leagues/today";
@@ -36,10 +39,10 @@ export async function AppHeader() {
   if (leaguesError) throw new Error(leaguesError.message);
   if (teamError) throw new Error(teamError.message);
 
-  // The remembered Association, or a Member's only one.
+  // The remembered Organization, or a Member's only one.
   const remembered = resolveLanding(
-    associations.map((a) => a.addressName),
-    cookieStore.get(ASSOCIATION_COOKIE)?.value,
+    associations,
+    cookieStore.get(ORGANIZATION_COOKIE)?.value,
   );
 
   return (

@@ -22,14 +22,11 @@ import {
 
 const initialState: CreateLeagueState = {};
 
-/**
- * `associations` are the ones the user is an Admin of, so it's never empty
- * here. With only one there's nothing to choose, so it's sent hidden.
- */
+/** Creates a League hosted by the Organization, which the user is an Admin of. */
 export function CreateLeagueForm({
-  associations,
+  organizationId,
 }: {
-  associations: { id: number; name: string }[];
+  organizationId: number;
 }) {
   const [state, formAction, pending] = useActionState(
     createLeague,
@@ -40,32 +37,7 @@ export function CreateLeagueForm({
   return (
     <form action={formAction} className="max-w-sm">
       <FieldGroup>
-        {associations.length === 1 ? (
-          <input
-            type="hidden"
-            name="associationId"
-            value={associations[0].id}
-          />
-        ) : (
-          <Field>
-            <FieldLabel htmlFor="associationId">Association</FieldLabel>
-            <Select name="associationId" required>
-              <SelectTrigger id="associationId" className="w-full">
-                <SelectValue placeholder="Select an association" />
-              </SelectTrigger>
-              <SelectContent>
-                {associations.map((association) => (
-                  <SelectItem
-                    key={association.id}
-                    value={String(association.id)}
-                  >
-                    {association.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
+        <input type="hidden" name="organizationId" value={organizationId} />
         <Field>
           <FieldLabel htmlFor="name">League name</FieldLabel>
           <Input id="name" name="name" required placeholder="GNB League 1" />

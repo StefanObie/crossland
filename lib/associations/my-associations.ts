@@ -18,21 +18,28 @@ export const getMyAssociations = cache(async (): Promise<MyAssociation[]> => {
   if (!userId) return [];
 
   const [
+    // RLS shows someone only the Associations they are in, with all of their
+    // Organizations.
+    { data: associations, error: associationsError },
     { data: memberships, error: membershipsError },
     { data: adminRoles, error: adminRolesError },
   ] = await Promise.all([
     supabase
+      .from("association")
+      .select("id, name, address_name, organization(id, name, address_name)"),
+    supabase
       .from("organization_member")
-      .select("is_admin, organization(association(id, name, address_name))")
+      .select("organization_id, is_admin")
       .eq("user_id", userId),
     supabase
       .from("association_admin")
-      .select("association(id, name, address_name)")
+      .select("association_id")
       .eq("user_id", userId),
   ]);
+  if (associationsError) throw new Error(associationsError.message);
   if (membershipsError) throw new Error(membershipsError.message);
   if (adminRolesError) throw new Error(adminRolesError.message);
-  return associationsOf(memberships, adminRoles);
+  return associationsOf(associations, memberships, adminRoles);
 });
 
 /** Whether the signed-in user is an Association Admin of the Association, for

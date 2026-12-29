@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import type { HeatMode } from "@/lib/access/roles";
 import {
   leagueAddress,
-  organizationAddress,
+  associationAddress,
   type LeagueRef,
 } from "@/lib/leagues/address";
 import { counterpartHeat, SCREEN_LABEL } from "@/lib/navigation/navigation";
@@ -214,7 +214,7 @@ export function HeatContextBar({
             <div className="grid auto-cols-fr grid-flow-col gap-2 border-t pt-4">
               <Button asChild variant="ghost" className="h-11">
                 <Link
-                  href={organizationAddress(league.names)}
+                  href={associationAddress(league.names.association)}
                   onClick={() => setOpen(false)}
                 >
                   <Building2Icon aria-hidden />

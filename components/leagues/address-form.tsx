@@ -35,10 +35,7 @@ export function AddressForm({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
 
-  const current =
-    target.level === "league"
-      ? target.names.league
-      : target.names[target.level];
+  const current = addressNameNow(target);
   const currentPart =
     target.level === "league" ? leagueNamePart(current) : current;
   const [typed, setTyped] = useState(currentPart);
@@ -102,4 +99,15 @@ export function AddressForm({
       </Field>
     </form>
   );
+}
+
+function addressNameNow(target: AddressTarget): string {
+  switch (target.level) {
+    case "association":
+      return target.names.association;
+    case "organization":
+      return target.names.organization;
+    case "league":
+      return target.names.league;
+  }
 }

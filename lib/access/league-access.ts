@@ -85,7 +85,10 @@ export async function findAssociation(
 
 /** Forwards to the page that was asked for when it was asked for below an old
  * address. Only for someone who may open what is there. */
-async function forwardOldAddress(from: string, to: string): Promise<void> {
+export async function forwardOldAddress(
+  from: string,
+  to: string,
+): Promise<void> {
   if (from === to) return;
   const asked = (await headers()).get(ASKED_PATH_HEADER);
   redirect(safeNextPath(forwardedPath(asked, from, to)) ?? to);

@@ -1,7 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Building2Icon, SettingsIcon, type LucideIcon } from "lucide-react";
+import {
+  Building2Icon,
+  SchoolIcon,
+  SettingsIcon,
+  type LucideIcon,
+} from "lucide-react";
 
 import type { NavModel } from "@/lib/navigation/navigation";
 import { cn } from "@/lib/utils";
@@ -25,6 +30,14 @@ export function AppBottomNav({ model }: { model: NavModel }) {
         icon={Building2Icon}
         label="Association"
       />
+      {model.organization && (
+        <BottomLink
+          href={model.organization.href}
+          active={model.organization.active}
+          icon={SchoolIcon}
+          label="Organization"
+        />
+      )}
       {settings && (
         <BottomLink
           href={settings.href}

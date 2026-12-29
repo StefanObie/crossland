@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Building2Icon,
   HomeIcon,
+  SchoolIcon,
   SettingsIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -14,7 +15,7 @@ import {
   LeagueSwitcher,
   AssociationSwitcher,
 } from "@/components/nav-switchers";
-import type { HeaderAssociation } from "@/lib/header/header";
+import type { MyAssociation } from "@/lib/associations/memberships";
 import type { NavModel } from "@/lib/navigation/navigation";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ export function AppSidebar({
   onCreateLeague,
 }: {
   model: NavModel;
-  associations: HeaderAssociation[];
+  associations: MyAssociation[];
   email: string | null;
   profileActive: boolean;
   onCreateLeague: () => void;
@@ -62,6 +63,14 @@ export function AppSidebar({
           icon={Building2Icon}
           label="Association"
         />
+        {model.organization && (
+          <NavRow
+            href={model.organization.href}
+            active={model.organization.active}
+            icon={SchoolIcon}
+            label="Organization"
+          />
+        )}
 
         {league && (
           <>
