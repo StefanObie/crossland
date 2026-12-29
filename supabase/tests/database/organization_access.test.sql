@@ -3,7 +3,7 @@
 -- Association A has an Admin and a plain Member; Association B has an
 -- Admin; one more user belongs to no Association. Every Association starts
 -- with one Organization of its own name. Association A gets a second one
--- halfway through, which nobody can do from the browser yet, and its Admin
+-- halfway through (first_admin.test.sql has the way to add one), and its Admin
 -- becomes Association Admin.
 
 begin;

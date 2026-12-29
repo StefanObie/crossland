@@ -9,6 +9,10 @@ import {
 } from "@/lib/associations/memberships";
 import { getMyAssociations } from "@/lib/associations/my-associations";
 import { associationTabs, requestedTab } from "@/lib/associations/tabs";
+import {
+  organizationsWithoutAdmin,
+  type WaitingOrganization,
+} from "@/lib/invitations/pending";
 import { associationAddress, organizationAddress } from "@/lib/leagues/address";
 import { createClient } from "@/lib/supabase/server";
 import { AgeUpload } from "@/components/associations/age-upload";
@@ -17,9 +21,10 @@ import {
   SwimTab,
 } from "@/components/associations/association-admin-tabs";
 import { TabNav } from "@/components/associations/tab-nav";
+import { InviteFirstAdminAgain } from "@/components/invitations/first-admin-forms";
 import { AddressForm } from "@/components/leagues/address-form";
 import { LeagueList } from "@/components/leagues/league-list";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 type Params = Promise<{ association: string }>;
 type SearchParams = Promise<{ tab?: string | string[] }>;
@@ -100,8 +105,13 @@ async function AssociationSection({
   );
 }
 
-/** All of them, but only those the user can open are links. */
-function Organizations({ association }: { association: MyAssociation }) {
+/** All of them, but only those the user can open are links. Association Admins
+ * also see which ones wait for their first Admin. */
+async function Organizations({ association }: { association: MyAssociation }) {
+  const waiting = association.isAssociationAdmin
+    ? await organizationsWithoutAdmin(association.id)
+    : [];
+
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">Organizations</h2>
@@ -111,11 +121,31 @@ function Organizations({ association }: { association: MyAssociation }) {
             <CardTitle>{organization.name}</CardTitle>
           </CardHeader>
         );
+        const address = organizationAddress(organization.names);
+        const withoutAdmin = waiting.find((w) => w.id === organization.id);
+        if (withoutAdmin) {
+          return (
+            <Card key={organization.id}>
+              <Link
+                href={address}
+                className="block rounded-t-xl transition-colors hover:bg-accent"
+              >
+                {title}
+              </Link>
+              <CardContent className="flex flex-col gap-3">
+                <WaitingForAdmin invitation={withoutAdmin.invitation} />
+                <InviteFirstAdminAgain
+                  associationId={association.id}
+                  organizationId={organization.id}
+                  organizationName={organization.name}
+                  lastEmail={withoutAdmin.invitation?.email ?? null}
+                />
+              </CardContent>
+            </Card>
+          );
+        }
         return organization.canOpen ? (
-          <Link
-            key={organization.id}
-            href={organizationAddress(organization.names)}
-          >
+          <Link key={organization.id} href={address}>
             <Card className="hover:bg-accent transition-colors">{title}</Card>
           </Link>
         ) : (
@@ -125,5 +155,22 @@ function Organizations({ association }: { association: MyAssociation }) {
         );
       })}
     </section>
+  );
+}
+
+function WaitingForAdmin({
+  invitation,
+}: Pick<WaitingOrganization, "invitation">) {
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p className="font-medium">Waiting for its first admin</p>
+      <p className="break-words text-muted-foreground">
+        {invitation === null
+          ? "There is no open invitation."
+          : invitation.hasExpired
+            ? `The invitation to ${invitation.email} expired on ${invitation.expiresOn}.`
+            : `Invitation sent to ${invitation.email}, expires ${invitation.expiresOn}.`}
+      </p>
+    </div>
   );
 }

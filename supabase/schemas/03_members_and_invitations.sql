@@ -118,7 +118,9 @@ create trigger default_team_member_audit
 --
 -- An Association Admin can also invite someone to become one (#100). That
 -- Invitation has association_id instead of organization_id, names no league_role,
--- and makes nobody a Member.
+-- and makes nobody a Member. And they invite the first Admin of an Organization
+-- they add (#105): as_first_admin makes the invitee its Organization Admin as well as
+-- a Member. An Organization has at most one open one of those.
 --
 -- "Open" means neither accepted nor cancelled, expired or not. An email has
 -- at most one open Invitation per Organization, and one to be Association
@@ -142,12 +144,16 @@ create table invitation (
   cancelled_at timestamptz,
   -- Only for an Invitation to be Association Admin.
   association_id integer references association (id),
+  -- Only for an Invitation to be an Organization's first Admin.
+  as_first_admin boolean not null default false,
   check (league_id is null or role is not null),
   check (accepted_at is null or cancelled_at is null),
   constraint invitation_to_one_check
     check (num_nonnulls(organization_id, association_id) = 1),
   constraint invitation_association_role_check
-    check (association_id is null or role is null)
+    check (association_id is null or role is null),
+  constraint invitation_as_first_admin_check
+    check (not as_first_admin or (organization_id is not null and role is null))
 );
 
 alter table invitation enable row level security;
@@ -158,12 +164,15 @@ create unique index invitation_open_idx
 create unique index invitation_open_association_idx
   on invitation (association_id, email)
   where accepted_at is null and cancelled_at is null;
+create unique index invitation_open_first_admin_idx
+  on invitation (organization_id)
+  where as_first_admin and accepted_at is null and cancelled_at is null;
 create unique index invitation_secret_hash_idx on invitation (secret_hash);
 
 revoke all on invitation from anon, authenticated;
 grant select (
   id, organization_id, email, role, league_id, invited_by, invited_by_email,
-  created_at, expires_at, accepted_at, cancelled_at, association_id
+  created_at, expires_at, accepted_at, cancelled_at, association_id, as_first_admin
 ) on invitation to authenticated;
 -- Only the Invitation link reads it with the secret key, to find an open
 -- Invitation by its hash; everything else goes through the functions below.
@@ -187,13 +196,16 @@ as $$
   select case
     when audited.association_id is not null then
       jsonb_build_object('email', audited.email, 'role', 'association_admin')
+    when audited.as_first_admin then
+      jsonb_build_object('email', audited.email, 'role', 'organization_admin')
     else
       jsonb_build_object('email', audited.email, 'role', audited.role, 'league_id', audited.league_id)
   end;
 $$;
 
 -- Sends an Invitation on behalf of inviter_id, or replaces the open one for
--- that email. It is to an Organization, or with invited_association_id and no
+-- that email, also one to be the Organization's first Admin. It is to an
+-- Organization, or with invited_association_id and no
 -- target_organization_id, to be Association Admin. Only the app's server calls this, with the
 -- service role: it makes the secret, emails it and passes only its hash.
 -- The browser must never choose the secret, or it could invite any email
@@ -296,6 +308,7 @@ begin
     update public.invitation
     set role = invitee_role,
         league_id = invitee_league_id,
+        as_first_admin = false,
         secret_hash = new_secret_hash,
         invited_by = inviter_id,
         invited_by_email = sender_email,
@@ -332,6 +345,177 @@ $$;
 
 revoke execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) from public, anon, authenticated;
 grant execute on function public.send_invitation(integer, text, league_role, integer, text, uuid, integer) to service_role;
+
+-- Invites the first Admin of an Organization (#105). With
+-- new_organization_name, it adds that Organization to the Association first.
+-- With target_organization_id, it is for one that has no Admin yet
+-- (organizationsWithoutAdmin in lib/invitations/pending.ts finds those), and
+-- replaces the open Invitation for it, whatever its email. When the email is the
+-- caller's own, they become its Admin at once and no Invitation is made.
+--
+-- Returns whether an Invitation has to be emailed. The app's server calls this
+-- twice: with check_only, which changes nothing, then without it once the email
+-- is sent. So when the email can't be sent nothing is created, and the
+-- Invitation before it still works. Only the server may call it, for the reason
+-- given at send_invitation.
+create function public.invite_first_admin(
+  target_association_id integer,
+  target_organization_id integer,
+  new_organization_name text,
+  invitee_email text,
+  new_secret_hash text,
+  inviter_id uuid,
+  check_only boolean default false
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  normalized text := lower(trim(coalesce(invitee_email, '')));
+  new_name text := trim(coalesce(new_organization_name, ''));
+  inviter_email text := (select u.email from auth.users u where u.id = inviter_id);
+  for_self boolean := coalesce(normalized = lower(inviter_email), false);
+  organization_name text;
+  same_name text;
+  replaced public.invitation;
+  sent public.invitation;
+begin
+  -- The locks come before the checks, so those see what is true after the
+  -- wait: first the one set_address_name and change_address take, then the
+  -- Association's, as in remove_association_admin, then the Organization's, as
+  -- in set_member_admin.
+  perform pg_advisory_xact_lock(hashtext('address_name'));
+  perform 1 from public.association a
+  where a.id = target_association_id
+  for no key update;
+
+  if not exists (
+    select 1 from public.association_admin a
+    where a.association_id = target_association_id and a.user_id = inviter_id
+  ) then
+    raise exception 'Only an Association Admin can add an organization' using errcode = '42501';
+  end if;
+  if target_organization_id is not null and new_organization_name is not null then
+    raise exception 'Name a new organization or choose one, not both' using errcode = '22023';
+  end if;
+
+  if target_organization_id is null then
+    if new_name = '' then
+      raise exception 'An organization needs a name' using errcode = '22023';
+    end if;
+    select o.name into same_name
+    from public.organization o
+    where o.association_id = target_association_id and lower(o.name) = lower(new_name);
+    if found then
+      raise exception 'This association already has an organization called %', same_name
+        using errcode = '23505';
+    end if;
+  else
+    select o.name into organization_name
+    from public.organization o
+    where o.id = target_organization_id and o.association_id = target_association_id
+    for no key update;
+    if not found then
+      raise exception 'No such organization' using errcode = 'P0002';
+    end if;
+    -- Waits for someone who is accepting one of these right now, who is its
+    -- Admin after that.
+    perform 1 from public.invitation i
+    where i.organization_id = target_organization_id
+      and i.accepted_at is null
+      and i.cancelled_at is null
+    for update;
+    if exists (
+      select 1 from public.organization_member m
+      where m.organization_id = target_organization_id and m.is_admin
+    ) then
+      raise exception '% already has an Admin', organization_name using errcode = '23505';
+    end if;
+    if not for_self and exists (
+      select 1
+      from public.organization_member m
+      join auth.users u on u.id = m.user_id
+      where m.organization_id = target_organization_id and lower(u.email) = normalized
+    ) then
+      raise exception '% is already a Member there, so make them an Admin on its Members tab', normalized
+        using errcode = '23505';
+    end if;
+  end if;
+
+  if normalized = '' or position('@' in normalized) = 0 then
+    raise exception 'An invitation needs an email address' using errcode = '22023';
+  end if;
+  if trim(coalesce(new_secret_hash, '')) = '' then
+    raise exception 'An invitation needs a secret' using errcode = '22023';
+  end if;
+  if check_only then
+    return not for_self;
+  end if;
+
+  if target_organization_id is null then
+    insert into public.organization (association_id, name)
+    values (target_association_id, new_name)
+    returning id into target_organization_id;
+
+    insert into public.audit_log (association_id, organization_id, actor, entity, action, after)
+    values (
+      target_association_id, target_organization_id, inviter_email, 'organization', 'organization.added',
+      jsonb_build_object('name', new_name)
+    );
+  end if;
+
+  -- An ordinary one to the same email goes too, since an email has at most one
+  -- open Invitation per Organization.
+  for replaced in
+    update public.invitation i
+    set cancelled_at = now()
+    where i.organization_id = target_organization_id
+      and (i.as_first_admin or i.email = normalized)
+      and i.accepted_at is null
+      and i.cancelled_at is null
+    returning i.*
+  loop
+    insert into public.audit_log (association_id, organization_id, actor, entity, action, before)
+    values (
+      target_association_id, target_organization_id, inviter_email, 'invitation', 'invitation.cancelled',
+      private.invitation_audit_entry(replaced)
+    );
+  end loop;
+
+  if for_self then
+    insert into public.organization_member (organization_id, user_id, is_admin)
+    values (target_organization_id, inviter_id, true)
+    on conflict (organization_id, user_id) do update set is_admin = true;
+
+    insert into public.audit_log (association_id, organization_id, actor, entity, action, after)
+    values (
+      target_association_id, target_organization_id, inviter_email, 'member', 'member.made-admin',
+      jsonb_build_object('user_id', inviter_id, 'email', inviter_email, 'is_admin', true)
+    );
+    return false;
+  end if;
+
+  insert into public.invitation (
+    organization_id, email, as_first_admin, secret_hash, invited_by, invited_by_email
+  )
+  values (
+    target_organization_id, normalized, true, new_secret_hash, inviter_id, inviter_email
+  )
+  returning * into sent;
+
+  insert into public.audit_log (association_id, organization_id, actor, entity, action, after)
+  values (
+    target_association_id, target_organization_id, inviter_email, 'invitation', 'invitation.sent',
+    private.invitation_audit_entry(sent)
+  );
+  return true;
+end;
+$$;
+
+revoke execute on function public.invite_first_admin(integer, integer, text, text, text, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.invite_first_admin(integer, integer, text, text, text, uuid, boolean) to service_role;
 
 -- Cancels a pending Invitation. Anything else, including another
 -- Organization's or Association's, is reported the same way as one that doesn't exist.
@@ -381,8 +565,8 @@ grant execute on function public.cancel_invitation(uuid) to authenticated;
 
 -- Accepts the Invitation behind a link's secret for a user whose email it
 -- names, and uses the Invitation up. One to an Organization makes them a
--- Member of it and adds the team entry if any (skipped if the League has since
--- gone). One to be Association Admin gives that Role and makes them a Member
+-- Member of it, and its Admin if it says so, and adds the team entry if any
+-- (skipped if the League has since gone). One to be Association Admin gives that Role and makes them a Member
 -- of nothing. Only the app's server calls this, with the service role, after it has worked out which user the
 -- link's email belongs to; the email check here means it can still only
 -- ever accept for the invited email. Returns where the invitee should land.
@@ -448,9 +632,11 @@ begin
   from public.organization o
   where o.id = target.organization_id;
 
-  insert into public.organization_member (organization_id, user_id)
-  values (target.organization_id, accepting_user)
-  on conflict do nothing;
+  insert into public.organization_member (organization_id, user_id, is_admin)
+  values (target.organization_id, accepting_user, target.as_first_admin)
+  on conflict (organization_id, user_id) do update
+    set is_admin = true
+    where excluded.is_admin;
 
   if target.role is not null and target.league_id is null then
     insert into public.default_team_member (organization_id, user_id, role)
@@ -521,7 +707,8 @@ grant execute on function public.my_pending_invitations() to authenticated;
 -- to the Organization, such as a new League, don't have to wait for it.
 
 -- Makes a Member an Admin, or demotes an Admin back to an ordinary Member.
--- Does nothing if they already are what was asked for. Demoting the last
+-- Does nothing if they already are what was asked for. Once there is an Admin,
+-- nobody is still invited to be the first one, so that Invitation is cancelled. Demoting the last
 -- Admin is refused by keep_last_admin.
 create function public.set_member_admin(target_organization_id integer, member_user_id uuid, make_admin boolean)
 returns void
@@ -567,6 +754,25 @@ begin
     jsonb_build_object('user_id', member_user_id, 'email', member_email, 'is_admin', target.is_admin),
     jsonb_build_object('user_id', member_user_id, 'email', member_email, 'is_admin', make_admin)
   );
+
+  if make_admin then
+    with cancelled as (
+      update public.invitation i
+      set cancelled_at = now()
+      where i.organization_id = target_organization_id
+        and i.as_first_admin
+        and i.accepted_at is null
+        and i.cancelled_at is null
+      returning private.invitation_audit_entry(i) as entry
+    )
+    insert into public.audit_log (association_id, organization_id, actor, entity, action, before)
+    select
+      (select o.association_id from public.organization o where o.id = target_organization_id),
+      target_organization_id,
+      coalesce((select auth.jwt() ->> 'email'), 'unknown'),
+      'invitation', 'invitation.cancelled', c.entry
+    from cancelled c;
+  end if;
 end;
 $$;
 
@@ -657,8 +863,9 @@ grant execute on function public.association_admins(integer) to authenticated;
 
 -- Takes the Association Admin Role from someone, who stays a Member of every
 -- Organization they are one of, with their teams. They may be the caller. The
--- open Invitations they sent to be Association Admin are cancelled, or they
--- could come back through one sent to another email of their own. Like
+-- open Invitations they sent to be Association Admin, or the first Admin of one
+-- of its Organizations, are cancelled, or they could come back through one sent
+-- to another email of their own. Like
 -- remove_member, it locks before it checks the caller, so two Association
 -- Admins who remove each other take turns. Removing the last one is refused by
 -- keep_last_association_admin.
@@ -698,18 +905,23 @@ begin
   with cancelled as (
     update public.invitation i
     set cancelled_at = now()
-    where i.association_id = target_association_id
+    where (
+        i.association_id = target_association_id
+        or (i.as_first_admin and i.organization_id in (
+          select o.id from public.organization o where o.association_id = target_association_id
+        ))
+      )
       and i.invited_by = removed_user_id
       and i.accepted_at is null
       and i.cancelled_at is null
-    returning i.*
+    returning i.organization_id, private.invitation_audit_entry(i) as entry
   )
-  insert into public.audit_log (association_id, actor, entity, action, before)
+  insert into public.audit_log (association_id, organization_id, actor, entity, action, before)
   select
     target_association_id,
+    c.organization_id,
     coalesce((select auth.jwt() ->> 'email'), 'unknown'),
-    'invitation', 'invitation.cancelled',
-    jsonb_build_object('email', c.email, 'role', 'association_admin')
+    'invitation', 'invitation.cancelled', c.entry
   from cancelled c;
 end;
 $$;

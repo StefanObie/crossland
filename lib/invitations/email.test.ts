@@ -46,6 +46,25 @@ describe("invitationEmail", () => {
     );
   });
 
+  it("names the Organization someone is the first Admin of, and its Association", () => {
+    const email = invitationEmail({
+      firstAdminOf: "Fictional High",
+      associationName: "Fictional North",
+      inviterEmail: base.inviterEmail,
+      link: base.link,
+      expiresAt: base.expiresAt,
+    });
+    expect(email.subject).toBe(
+      "You're invited as the first Admin of the organization Fictional High in Fictional North",
+    );
+    expect(email.text).toContain(
+      "admin@example.com has invited you as the first Admin of the organization Fictional High in Fictional North.",
+    );
+    expect(email.html).toContain(
+      "as the first Admin of the organization <strong>Fictional High</strong> in Fictional North.",
+    );
+  });
+
   it("escapes markup in names", () => {
     const email = invitationEmail({
       ...base,
@@ -53,5 +72,14 @@ describe("invitationEmail", () => {
     });
     expect(email.html).not.toContain("<script>");
     expect(email.html).toContain("&lt;script&gt;x&lt;/script&gt; &amp; Co");
+
+    const firstAdmin = invitationEmail({
+      firstAdminOf: "Fictional High",
+      associationName: "<b>North</b>",
+      inviterEmail: base.inviterEmail,
+      link: base.link,
+      expiresAt: base.expiresAt,
+    });
+    expect(firstAdmin.html).toContain("&lt;b&gt;North&lt;/b&gt;");
   });
 });
